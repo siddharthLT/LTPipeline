@@ -12,15 +12,20 @@ OPTION_SECONDS = {CHECK: 3, RADIO: 3, TEXT: 0}
 
 
 def _q(number, field, kind, title, options=(), other_label='Other', **extra):
-    opts = [{'key': k, 'label': label, 'detail': detail} for k, label, detail in options]
+    opts = [{'key': k, 'label': label, 'detail': detail, 'group': group[0] if group else ''} for k, label, detail, *group in options]
     if kind != TEXT:
-        opts.append({'key': OTHER, 'label': other_label, 'detail': ''})
+        opts.append({'key': OTHER, 'label': other_label, 'detail': '', 'group': ''})
     return dict(number=number, field=field, kind=kind, title=title, options=opts,
                 seconds=BASE_SECONDS[kind] + OPTION_SECONDS[kind] * len(opts), **extra)
 
 
 def _plain(*pairs):
     return [(k, label, '') for k, label in pairs]
+
+
+def _grouped(*groups):
+    """Options shown under a heading each. Keys are "group.value", e.g. "modality.biologics"."""
+    return [('%s.%s' % (group, key), label, '', heading) for group, heading, values in groups for key, label in values]
 
 
 SECTIONS = [
@@ -66,15 +71,14 @@ SECTIONS = [
             ('combined', 'Based on a combination of pipeline alignment, technical fit and commercial potential.'))),
     ]},
     {'key': 'targeting', 'tab': 'Targeting', 'title': 'Company filters and targeting criteria', 'questions': [
-        _q(6, 'filters', CHECK, 'Which of the following filters should we use to identify and qualify companies?', [
-            ('modality', 'Modality', 'Small Molecules, Biologics, mAbs, Vaccines, Peptides, Cell & Gene Therapies, Biosimilars.'),
-            ('therapeutic_area', 'Therapeutic Area', 'Oncology, Immunology, Neurology, Cardiovascular, Metabolic Disorders, Infectious Diseases, Rare Diseases, Respiratory.'),
-            ('development_stage', 'Development Stage', 'Preclinical, Phase I, Phase II, Phase III, Regulatory Submission, Commercialized.'),
-            ('product_focus', 'Service / Product Focus', 'Primary Packaging, Drug Containment, Drug Delivery, Inspection Systems, Assembly, Packaging Solutions, Contract Manufacturing.'),
-            ('geography', 'Geographic Focus', 'North America, Europe, Asia-Pacific, Latin America, Middle East & Africa.'),
-            ('manufacturing_strategy', 'Manufacturing Strategy', 'In-house, CDMO, Outsourced, Hybrid.'),
-            ('scale_up', 'Scale-up Requirements', 'Clinical-scale, Commercial-scale, High-volume manufacturing, New facility setup, Facility expansion, Technology transfer.'),
-        ], other_label='Other filters (please specify)'),
+        _q(6, 'filters', CHECK, 'Which of the following filters should we use to identify and qualify companies?', _grouped(
+            ('modality', 'Modality', [('small_molecules', 'Small Molecules'), ('biologics', 'Biologics'), ('mabs', 'mAbs'), ('vaccines', 'Vaccines'), ('peptides', 'Peptides'), ('cell_gene_therapies', 'Cell & Gene Therapies'), ('biosimilars', 'Biosimilars')]),
+            ('therapeutic_area', 'Therapeutic Area', [('oncology', 'Oncology'), ('immunology', 'Immunology'), ('neurology', 'Neurology'), ('cardiovascular', 'Cardiovascular'), ('metabolic_disorders', 'Metabolic Disorders'), ('infectious_diseases', 'Infectious Diseases'), ('rare_diseases', 'Rare Diseases'), ('respiratory', 'Respiratory')]),
+            ('development_stage', 'Development Stage', [('preclinical', 'Preclinical'), ('phase_i', 'Phase I'), ('phase_ii', 'Phase II'), ('phase_iii', 'Phase III'), ('regulatory_submission', 'Regulatory Submission'), ('commercialized', 'Commercialized')]),
+            ('product_focus', 'Service / Product Focus', [('primary_packaging', 'Primary Packaging'), ('drug_containment', 'Drug Containment'), ('drug_delivery', 'Drug Delivery'), ('inspection_systems', 'Inspection Systems'), ('assembly', 'Assembly'), ('packaging_solutions', 'Packaging Solutions'), ('contract_manufacturing', 'Contract Manufacturing')]),
+            ('geography', 'Geographic Focus', [('north_america', 'North America'), ('europe', 'Europe'), ('asia_pacific', 'Asia-Pacific'), ('latin_america', 'Latin America'), ('middle_east_africa', 'Middle East & Africa')]),
+            ('manufacturing_strategy', 'Manufacturing Strategy', [('in_house', 'In-house'), ('cdmo', 'CDMO'), ('outsourced', 'Outsourced'), ('hybrid', 'Hybrid')]),
+            ('scale_up', 'Scale-up Requirements', [('clinical_scale', 'Clinical-scale'), ('commercial_scale', 'Commercial-scale'), ('high_volume_manufacturing', 'High-volume manufacturing'), ('new_facility_setup', 'New facility setup'), ('facility_expansion', 'Facility expansion'), ('technology_transfer', 'Technology transfer')])), other_label='Other filters (please specify)'),
         _q(7, 'divisions', CHECK, 'Which Stevanato divisions should be considered when assessing company fit?', _plain(
             ('containment', 'Drug Containment Solutions'), ('delivery', 'Drug Delivery Systems'),
             ('engineering', 'Engineering Systems'), ('contract_manufacturing', 'Contract Manufacturing'))),

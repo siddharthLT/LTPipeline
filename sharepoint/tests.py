@@ -159,6 +159,16 @@ class SharepointTests(TestCase):
         self.assertEqual(self.save({'fit_method': 'combined'}).status_code, 403)
         self.assertFalse(TeamSetupResponse.objects.exists())
 
+    def test_filters_are_picked_value_by_value_within_each_group(self):
+        self.sign_in()
+        picked = ['modality.small_molecules', 'modality.biologics', 'geography.europe']
+        self.assertEqual(self.save({'filters': picked}).status_code, 200)
+        self.assertEqual(TeamSetupResponse.objects.get().filters, picked)
+        self.assertEqual(self.save({'filters': ['modality']}).status_code, 400)  # a heading is not an answer
+        page = self.client.get(PAGE)
+        self.assertContains(page, 'aria-label="Therapeutic Area"')
+        self.assertContains(page, 'value="modality.biologics" checked')
+
     def test_every_question_has_its_columns(self):
         names = {f.name for f in TeamSetupResponse._meta.get_fields()}
         for field, q in questions.QUESTIONS.items():

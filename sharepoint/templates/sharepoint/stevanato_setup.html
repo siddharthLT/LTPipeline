@@ -52,14 +52,18 @@
         {% if q.kind == 'paragraph' %}
         <textarea class="textarea ts__text" name="{{ q.field }}" rows="6" maxlength="5000" aria-label="{{ q.title }}">{{ q.value }}</textarea>
         {% else %}
-        <div class="ts__opts">
-          {% for o in q.options %}
+        {% regroup q.options by group as groups %}
+        {% for g in groups %}
+        <div class="ts__opts{% if g.grouper %} ts__opts--group{% endif %}" {% if g.grouper %}role="group" aria-label="{{ g.grouper }}"{% endif %}>
+          {% if g.grouper %}<p class="t-label ts__group" aria-hidden="true">{{ g.grouper }}</p>{% endif %}
+          {% for o in g.list %}
           <label class="ts__opt">
             <input type="{{ q.kind }}" name="{{ q.field }}" value="{{ o.key }}" {% if o.checked %}checked{% endif %}>
             <span>{{ o.label }}{% if o.detail %}<small>{{ o.detail }}</small>{% endif %}</span>
           </label>
           {% endfor %}
         </div>
+        {% endfor %}
         <input type="text" class="field__input field__input--plain ts__other" name="{{ q.field }}_other" value="{{ q.other }}" maxlength="500" placeholder="Please specify" aria-label="Other, please specify" hidden>
         {% endif %}
       </fieldset>
