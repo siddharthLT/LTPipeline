@@ -11,4 +11,5 @@ urlpatterns = [
     path('logout/', views.logout_view, name='logout'),
     path('', views.home, name='home'),
     re_path(r'^stevanato-lunartree-setup/?$', views.stevanato_setup, name='stevanato_setup'),
+    path('stevanato-lunartree-setup/save', views.stevanato_save, name='stevanato_save'),
 ]

@@ -1,20 +1,82 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Stevanato · Lunartree team setup{% endblock %}
-{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block title %}Stevanato · Team setup{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="{% static 'css/team-setup.css' %}">{% endblock %}
 {% block body %}
-<div class="auth">
-  <div class="auth__card" style="max-width:560px;">
-    <div class="brand auth__brand">
-      <img class="brand__mark" src="{% static 'img/mark.svg' %}" alt="" width="32" height="32">
-      <span class="brand__name">Lunartree <span class="sep">/</span> Stevanato</span>
+<div class="ts" data-team-setup data-save-url="{% url 'sharepoint:stevanato_save' %}">
+  <header class="ts__top">
+    <div class="ts__wrap ts__bar">
+      <div class="brand">
+        <img class="brand__mark" src="{% static 'img/mark.svg' %}" alt="" width="28" height="28">
+        <span class="brand__name">Lunartree <span class="sep">/</span> Stevanato</span>
+      </div>
+      <form method="post" action="{% url 'sharepoint:logout' %}" data-logout>{% csrf_token %}<button type="submit" class="btn btn--quiet btn--sm">Sign out</button></form>
     </div>
-    <div class="auth__head">
+  </header>
+
+  <main class="ts__wrap ts__main">
+    <div class="ts__intro">
       <span class="eyebrow">Team setup</span>
-      <h1 class="t-display">Stevanato and Lunartree team setup</h1>
-      <p class="t-body">Signed in as {{ request.user.email }}. The team setup review will appear on this page.</p>
+      <h1 class="t-h1">Company qualification and targeting</h1>
+      <p class="t-meta">One shared form for your team. Signed in as {{ request.user.email }}.</p>
     </div>
-    <form method="post" action="{% url 'sharepoint:logout' %}" class="auth__form">{% csrf_token %}<button type="submit" class="btn btn--block">Sign out</button></form>
-  </div>
+
+    <div class="ts__sticky">
+      <div class="ts__progress">
+        <div class="ts__stats">
+          <span><b class="mono" data-percent>0%</b> <span class="t-meta" data-count></span></span>
+          <span class="t-meta mono" data-time></span>
+        </div>
+        <div class="ts__track" role="progressbar" aria-label="Form completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-track><span data-fill></span></div>
+      </div>
+      <div class="seg ts__tabs" role="tablist">
+        {% for s in sections %}
+        <button type="button" class="seg__item" role="tab" id="tab-{{ s.key }}" aria-controls="panel-{{ s.key }}" data-tab="{{ s.key }}">{{ s.tab }} <span class="seg__count" data-tab-count></span></button>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% for s in sections %}
+    <section class="ts__panel" role="tabpanel" id="panel-{{ s.key }}" aria-labelledby="tab-{{ s.key }}" data-panel="{{ s.key }}" {% if not forloop.first %}hidden{% endif %}>
+      <h2 class="t-h2">{{ s.title }}</h2>
+      {% for q in s.questions %}
+      <fieldset class="card ts__q" data-question="{{ q.field }}" data-kind="{{ q.kind }}" data-seconds="{{ q.seconds }}">
+        <legend class="sr-only">{{ q.title }}</legend>
+        <div class="ts__qhead">
+          <span class="ts__num mono">{{ q.number }}</span>
+          <div>
+            <p class="t-h3" aria-hidden="true">{{ q.title }}</p>
+            <p class="t-meta">{% if q.kind == 'checkbox' %}Select all that apply{% elif q.kind == 'radio' %}Select one{% else %}{{ q.help }}{% endif %}</p>
+          </div>
+        </div>
+        {% if q.kind == 'paragraph' %}
+        <textarea class="textarea ts__text" name="{{ q.field }}" rows="6" maxlength="5000" aria-label="{{ q.title }}">{{ q.value }}</textarea>
+        {% else %}
+        <div class="ts__opts">
+          {% for o in q.options %}
+          <label class="ts__opt">
+            <input type="{{ q.kind }}" name="{{ q.field }}" value="{{ o.key }}" {% if o.checked %}checked{% endif %}>
+            <span>{{ o.label }}{% if o.detail %}<small>{{ o.detail }}</small>{% endif %}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <input type="text" class="field__input field__input--plain ts__other" name="{{ q.field }}_other" value="{{ q.other }}" maxlength="500" placeholder="Please specify" aria-label="Other, please specify" hidden>
+        {% endif %}
+      </fieldset>
+      {% endfor %}
+
+      <div class="ts__save">
+        <span class="t-meta ts__status" role="status" data-status></span>
+        <div class="ts__actions">
+          {% if not forloop.first %}<button type="button" class="btn btn--quiet" data-go="-1">Back</button>{% endif %}
+          <button type="button" class="btn" data-save>Save</button>
+          {% if not forloop.last %}<button type="button" class="btn btn--primary" data-go="1">Next</button>{% endif %}
+        </div>
+      </div>
+    </section>
+    {% endfor %}
+  </main>
 </div>
+{{ saved|json_script:"ts-saved" }}
+<script src="{% static 'js/team-setup.js' %}" defer></script>
 {% endblock %}

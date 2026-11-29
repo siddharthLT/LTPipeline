@@ -7,6 +7,8 @@ from django.utils import timezone
 
 from accounts import otp
 from accounts.models import LoginCode, User
+from sharepoint import questions
+from sharepoint.models import TeamSetupResponse
 
 PAGE = '/stevanato-lunartree-setup'
 
@@ -127,6 +129,42 @@ class SharepointTests(TestCase):
         self.assertEqual(self.client.get(PAGE).status_code, 403)
         for url in ('/admin/', '/usage/', '/actions/', '/accounts/1/'):
             self.assertEqual(self.client.get(url).status_code, 404, url)
+
+    def save(self, answers):
+        return self.client.post(PAGE + '/save', {'answers': answers}, content_type='application/json')
+
+    def test_answers_save_per_field_and_show_again(self):
+        self.sign_in()
+        self.assertEqual(self.save({'fit_factors': ['modality', 'other'], 'fit_factors_other': 'Pipeline depth'}).status_code, 200)
+        self.assertEqual(self.save({'fit_method': 'combined', 'additional_inputs': 'None'}).status_code, 200)
+        row = TeamSetupResponse.objects.get()
+        self.assertEqual(row.fit_factors, ['modality', 'other'])  # the second save left it alone
+        self.assertEqual((row.fit_factors_other, row.fit_method, row.updated_by), ('Pipeline depth', 'combined', self.customer.email))
+        page = self.client.get(PAGE)
+        self.assertContains(page, 'value="modality" checked')
+        self.assertContains(page, 'value="Pipeline depth"')
+
+    def test_bad_answers_are_rejected_and_nothing_is_stored(self):
+        self.sign_in()
+        for bad in ({'portal': 'x'}, {'fit_factors': ['nope']}, {'fit_method': ['combined']}, {'additional_inputs_other': 'x'},
+                    {'fit_method': 'combined', 'updated_by': 'a@b.co'}, {}):
+            self.assertEqual(self.save(bad).status_code, 400, bad)
+        self.assertFalse(TeamSetupResponse.objects.exists())
+
+    def test_saving_needs_a_sign_in_for_this_portal(self):
+        self.assertEqual(self.save({'fit_method': 'combined'}).status_code, 302)
+        self.sign_in()
+        self.customer.portal = 'someone-else'
+        self.customer.save()
+        self.assertEqual(self.save({'fit_method': 'combined'}).status_code, 403)
+        self.assertFalse(TeamSetupResponse.objects.exists())
+
+    def test_every_question_has_its_columns(self):
+        names = {f.name for f in TeamSetupResponse._meta.get_fields()}
+        for field, q in questions.QUESTIONS.items():
+            self.assertIn(field, names)
+            if q['kind'] != questions.TEXT:
+                self.assertIn(field + '_other', names)
 
     def test_logout(self):
         self.sign_in()

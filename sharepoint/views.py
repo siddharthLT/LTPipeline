@@ -1,6 +1,10 @@
+import json
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout
+from django.db import transaction
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
@@ -8,7 +12,9 @@ from django.views.decorators.http import require_POST
 
 from accounts import otp
 
+from . import questions
 from .decorators import portal_required
+from .models import TeamSetupResponse
 
 MESSAGES = {
     otp.DENIED: 'Access denied. This email address is not allowed to sign in.',
@@ -77,9 +83,46 @@ def logout_view(request):
     return redirect('sharepoint:login')
 
 
+def _saved(response):
+    if not response or not response.updated_by:
+        return None
+    return {'at': response.updated_at.isoformat(), 'by': response.updated_by}
+
+
 @portal_required('stevanato')
 def stevanato_setup(request):
-    return render(request, 'sharepoint/stevanato_setup.html')
+    response = TeamSetupResponse.objects.filter(portal='stevanato').first()
+    sections = []
+    for section in questions.SECTIONS:
+        items = []
+        for q in section['questions']:
+            value = getattr(response, q['field'], None)
+            chosen = value if isinstance(value, list) else [value]
+            items.append(dict(q, value=value or '', other=getattr(response, questions.other_field(q['field']), ''),
+                              options=[dict(o, checked=o['key'] in chosen) for o in q['options']]))
+        sections.append(dict(section, questions=items))
+    return render(request, 'sharepoint/stevanato_setup.html', {'sections': sections, 'saved': _saved(response)})
+
+
+@portal_required('stevanato')
+@require_POST
+def stevanato_save(request):
+    """Save only the answers sent, so people filling in different questions do not overwrite each other."""
+    try:
+        answers = json.loads(request.body)['answers']
+        if not isinstance(answers, dict) or not answers:
+            raise ValueError('answers')
+        cleaned = {name: questions.clean_value(name, value) for name, value in answers.items()}
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({'error': 'invalid answers'}, status=400)
+    with transaction.atomic():
+        TeamSetupResponse.objects.get_or_create(portal='stevanato')
+        response = TeamSetupResponse.objects.select_for_update().get(portal='stevanato')
+        for name, value in cleaned.items():
+            setattr(response, name, value)
+        response.updated_by = request.user.email
+        response.save(update_fields=[*cleaned, 'updated_by', 'updated_at'])
+    return JsonResponse({'saved': _saved(response)})
 
 
 def home(request):
