@@ -39,10 +39,10 @@ SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-local-dev-key-change-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'true').lower() in ('1', 'true', 'yes')
 
-ALLOWED_HOSTS = ['localhost', '127.0.0.1', '.vercel.app'] + [
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', '.vercel.app', '.lunartreedata.live'] + [
     h.strip() for h in os.environ.get('ALLOWED_HOSTS', '').split(',') if h.strip()
 ]
-CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app'] + [
+CSRF_TRUSTED_ORIGINS = ['https://*.vercel.app', 'https://*.lunartreedata.live'] + [
     o.strip() for o in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()
 ]
 
