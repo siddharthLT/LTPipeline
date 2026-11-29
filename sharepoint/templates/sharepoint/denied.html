@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Access denied · Lunartree{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block body %}
+<div class="auth">
+  <div class="auth__card">
+    <div class="brand auth__brand">
+      <img class="brand__mark" src="{% static 'img/mark.svg' %}" alt="" width="32" height="32">
+      <span class="brand__name">Lunartree</span>
+    </div>
+    <div class="auth__head">
+      <span class="eyebrow">Access denied</span>
+      <h1 class="t-display">This page is not available to you</h1>
+      <p class="t-body">You are signed in as {{ request.user.email }}, which does not have access to this page.</p>
+    </div>
+    <form method="post" action="{% url 'sharepoint:logout' %}" class="auth__form">{% csrf_token %}<button type="submit" class="btn btn--block">Sign out</button></form>
+  </div>
+</div>
+{% endblock %}

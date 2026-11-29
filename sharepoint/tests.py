@@ -1,0 +1,176 @@
+import datetime
+from unittest import mock
+
+from django.contrib.auth import authenticate
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from accounts import otp
+from accounts.models import LoginCode, User
+
+PAGE = '/stevanato-lunartree-setup'
+
+
+@override_settings(APP_MODE='sharepoint', ROOT_URLCONF='sharepoint.root', LOGIN_URL='sharepoint:login', LOGIN_REDIRECT_URL=PAGE)
+class SharepointTests(TestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user('customer@example.com', None, portal='stevanato')
+        self.team = User.objects.create_user('Team@lunartree.bio', 'pw-12345-xyz', is_staff=True)
+        patch = mock.patch('accounts.otp._deliver')
+        self.sent = patch.start()
+        self.addCleanup(patch.stop)
+
+    def code(self):
+        return self.sent.call_args[0][1]
+
+    def ask(self, email='customer@example.com'):
+        return self.client.post('/login/', {'email': email})
+
+    def sign_in(self, email='customer@example.com'):
+        self.ask(email)
+        return self.client.post('/login/code/', {'code': self.code()})
+
+    def test_stevanato_user_signs_in_and_lands_on_the_page(self):
+        r = self.ask()
+        self.assertRedirects(r, '/login/code/')
+        self.assertEqual(len(self.code()), 6)
+        self.assertTrue(self.code().isdigit())
+        r = self.client.post('/login/code/', {'code': self.code()})
+        self.assertRedirects(r, PAGE, fetch_redirect_response=False)
+        page = self.client.get(PAGE)
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'customer@example.com')
+        self.assertIn('noindex', page['X-Robots-Tag'])
+        self.assertIn('no-store', page['Cache-Control'])
+        self.assertEqual(self.client.get(PAGE + '/').status_code, 200)
+
+    def test_team_member_uses_the_same_code_flow_and_email_is_case_insensitive(self):
+        self.assertRedirects(self.sign_in('  TEAM@lunartree.bio '), PAGE, fetch_redirect_response=False)
+        self.assertEqual(self.client.get(PAGE).status_code, 200)
+
+    def test_any_other_email_is_denied_and_nothing_is_sent(self):
+        r = self.ask('someone@gmail.com')
+        self.assertEqual(r.status_code, 403)
+        self.assertContains(r, 'Access denied', status_code=403)
+        self.sent.assert_not_called()
+        self.assertEqual(LoginCode.objects.count(), 0)
+
+    def test_inactive_user_is_denied(self):
+        self.customer.is_active = False
+        self.customer.save()
+        self.assertEqual(self.ask().status_code, 403)
+
+    def test_the_page_needs_a_sign_in(self):
+        r = self.client.get(PAGE)
+        self.assertRedirects(r, '/login/?next=' + PAGE, fetch_redirect_response=False)
+
+    def test_code_page_without_asking_for_a_code_goes_back_to_login(self):
+        self.assertRedirects(self.client.get('/login/code/'), '/login/')
+
+    def test_wrong_code_fails_and_five_wrong_tries_burn_the_code(self):
+        self.ask()
+        good = self.code()
+        bad = '000000' if good != '000000' else '111111'
+        for _ in range(5):
+            self.assertEqual(self.client.post('/login/code/', {'code': bad}).status_code, 400)
+        self.assertEqual(self.client.post('/login/code/', {'code': good}).status_code, 400)
+        self.assertEqual(self.client.get(PAGE).status_code, 302)
+
+    def test_code_expires_after_ten_minutes(self):
+        self.ask()
+        LoginCode.objects.update(created_at=timezone.now() - datetime.timedelta(minutes=11))
+        self.assertEqual(self.client.post('/login/code/', {'code': self.code()}).status_code, 400)
+
+    def test_a_code_works_once(self):
+        self.sign_in()
+        code = self.code()
+        self.client.post('/logout/')
+        self.client.cookies.pop('sessionid', None)
+        session = self.client.session  # a fresh session that has asked for a code for this address
+        session['otp_email'] = self.customer.email
+        session.save()
+        self.assertTrue(LoginCode.objects.filter(email=self.customer.email, used=True).exists())
+        r = self.client.post('/login/code/', {'code': code})
+        self.assertEqual(r.status_code, 400, r.headers)
+
+    def test_a_new_code_replaces_the_old_one(self):
+        self.ask()
+        old = self.code()
+        LoginCode.objects.update(created_at=timezone.now() - datetime.timedelta(minutes=1))
+        self.client.post('/login/resend/')
+        new = self.code()
+        self.assertNotEqual(old, new)
+        self.assertEqual(self.client.post('/login/code/', {'code': old}).status_code, 400)
+        self.assertRedirects(self.client.post('/login/code/', {'code': new}), PAGE, fetch_redirect_response=False)
+
+    def test_asking_again_straight_away_is_refused(self):
+        self.ask()
+        self.client.post('/login/resend/')
+        self.assertEqual(self.sent.call_count, 1)
+
+    def test_at_most_five_codes_per_fifteen_minutes(self):
+        for _ in range(5):
+            self.assertIsNone(otp.request_code(self.customer.email))
+            LoginCode.objects.update(created_at=timezone.now() - datetime.timedelta(minutes=2))
+        self.assertEqual(otp.request_code(self.customer.email), otp.TOO_MANY)
+
+    def test_a_failed_send_leaves_no_usable_code(self):
+        self.sent.side_effect = RuntimeError('resend down')
+        r = self.ask()
+        self.assertContains(r, 'could not send')
+        self.assertEqual(LoginCode.objects.count(), 0)
+
+    def test_a_stevanato_login_cannot_open_another_portal_or_anything_else(self):
+        self.sign_in()
+        self.customer.portal = 'someone-else'
+        self.customer.save()
+        self.assertEqual(self.client.get(PAGE).status_code, 403)
+        for url in ('/admin/', '/usage/', '/actions/', '/accounts/1/'):
+            self.assertEqual(self.client.get(url).status_code, 404, url)
+
+    def test_logout(self):
+        self.sign_in()
+        self.client.post('/logout/')
+        self.assertEqual(self.client.get(PAGE).status_code, 302)
+
+    def test_next_is_only_followed_on_this_site(self):
+        self.client.get('/login/?next=https://evil.example/')
+        self.assertRedirects(self.sign_in(), PAGE, fetch_redirect_response=False)
+
+
+class CustomerLoginsStayOutOfTheTeamApps(TestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user('customer@example.com', 'pw-12345-xyz', portal='stevanato')
+
+    def test_a_customer_cannot_sign_in_with_a_password(self):
+        self.assertIsNone(authenticate(username='customer@example.com', password='pw-12345-xyz'))
+        r = self.client.post('/accounts/login/', {'username': self.customer.email, 'password': 'pw-12345-xyz'})
+        self.assertFalse(r.wsgi_request.user.is_authenticated)
+
+    @override_settings(APP_MODE='all')
+    def test_a_code_session_is_worthless_outside_the_sharepoint_deployment(self):
+        from django.contrib.auth import login
+        from django.test import RequestFactory
+        from django.contrib.sessions.backends.db import SessionStore
+        req = RequestFactory().get('/')
+        req.session = SessionStore()
+        login(req, self.customer, backend=otp.BACKEND)
+        req.session.save()
+        self.client.cookies['sessionid'] = req.session.session_key
+        self.assertEqual(self.client.get('/').status_code, 302)  # sent to the login page, not the dashboard
+
+    def test_a_team_member_still_signs_in_with_a_password(self):
+        User.objects.create_user('a@b.co', 'pw-12345-xyz')
+        self.assertIsNotNone(authenticate(username='a@b.co', password='pw-12345-xyz'))
+
+
+class ModeTests(TestCase):
+    def test_sharepoint_is_a_valid_mode_and_other_values_are_not(self):
+        import subprocess
+        import sys
+        import os
+        env = dict(os.environ, APP_MODE='sharepoint', DATABASE_URL='')
+        out = subprocess.run([sys.executable, 'manage.py', 'check'], env=env, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        env['APP_MODE'] = 'nonsense'
+        self.assertNotEqual(subprocess.run([sys.executable, 'manage.py', 'check'], env=env, capture_output=True, text=True).returncode, 0)

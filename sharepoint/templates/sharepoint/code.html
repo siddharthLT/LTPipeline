@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Enter your code · Lunartree{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block body %}
+<div class="auth">
+  <div class="auth__card">
+    <div class="brand auth__brand">
+      <img class="brand__mark" src="{% static 'img/mark.svg' %}" alt="" width="32" height="32">
+      <span class="brand__name">Lunartree</span>
+    </div>
+    <div class="auth__head">
+      <span class="eyebrow">Check your email</span>
+      <h1 class="t-display">Enter your code</h1>
+      <p class="t-body">We sent a 6 digit code to <strong>{{ email }}</strong>. It expires in 10 minutes.</p>
+    </div>
+    <form method="post" class="auth__form" novalidate>
+      {% csrf_token %}
+      {% for m in messages %}<div class="t-meta" role="status">{{ m }}</div>{% endfor %}
+      {% if error %}<div class="field-error" role="alert">{{ error }}</div>{% endif %}
+      <div>
+        <label class="field-label" for="code">6 digit code</label>
+        <input class="field__input field__input--plain" type="text" name="code" id="code" inputmode="numeric" pattern="[0-9]*"
+               maxlength="6" autocomplete="one-time-code" autofocus required {% if error %}aria-invalid="true"{% endif %}
+               style="letter-spacing:.35em;font-size:22px;text-align:center;">
+      </div>
+      <button type="submit" class="btn btn--primary btn--block">Sign in</button>
+    </form>
+    <form method="post" action="{% url 'sharepoint:resend' %}" class="auth__form">
+      {% csrf_token %}
+      <button type="submit" class="btn btn--block">Send a new code</button>
+      <a class="t-meta" href="{% url 'sharepoint:login' %}">Use a different email</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Sign in · Lunartree{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block body %}
+<div class="auth">
+  <div class="auth__card">
+    <div class="brand auth__brand">
+      <img class="brand__mark" src="{% static 'img/mark.svg' %}" alt="" width="32" height="32">
+      <span class="brand__name">Lunartree</span>
+    </div>
+    <div class="auth__head">
+      <span class="eyebrow">Sign in</span>
+      <h1 class="t-display">Enter your email</h1>
+      <p class="t-body">We will email you a 6 digit code. No password needed.</p>
+    </div>
+    <form method="post" class="auth__form" novalidate>
+      {% csrf_token %}
+      {% if error %}<div class="field-error" role="alert">{{ error }}</div>{% endif %}
+      <div>
+        <label class="field-label" for="email">Email</label>
+        <input class="field__input field__input--plain" type="email" name="email" id="email" value="{{ email }}"
+               autocomplete="email" autofocus required {% if error %}aria-invalid="true"{% endif %}>
+      </div>
+      <button type="submit" class="btn btn--primary btn--block">Email me a code</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

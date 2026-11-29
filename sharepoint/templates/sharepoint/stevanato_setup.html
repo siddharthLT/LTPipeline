@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Stevanato · Lunartree team setup{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow">{% endblock %}
+{% block body %}
+<div class="auth">
+  <div class="auth__card" style="max-width:560px;">
+    <div class="brand auth__brand">
+      <img class="brand__mark" src="{% static 'img/mark.svg' %}" alt="" width="32" height="32">
+      <span class="brand__name">Lunartree <span class="sep">/</span> Stevanato</span>
+    </div>
+    <div class="auth__head">
+      <span class="eyebrow">Team setup</span>
+      <h1 class="t-display">Stevanato and Lunartree team setup</h1>
+      <p class="t-body">Signed in as {{ request.user.email }}. The team setup review will appear on this page.</p>
+    </div>
+    <form method="post" action="{% url 'sharepoint:logout' %}" class="auth__form">{% csrf_token %}<button type="submit" class="btn btn--block">Sign out</button></form>
+  </div>
+</div>
+{% endblock %}

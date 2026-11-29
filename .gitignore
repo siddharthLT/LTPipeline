@@ -14,3 +14,6 @@ pipeline/management/commands/seed_*.py
 biolens-dashboard-prod.html
 client_account_status*.md
 pipeline/seeds/
+
+# Stevanato setup page: customer content, passphrase and secret stay local
+stevanato-setup/

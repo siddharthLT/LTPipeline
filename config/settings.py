@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'accounts',
     'pipeline',
+    'sharepoint',
 ]
 
 MIDDLEWARE = [
@@ -172,14 +173,23 @@ LOGIN_URL = 'accounts:login'
 #   all      everything (the default, so a deployment without the variable behaves as before)
 #   pipeline the pipeline tracker only
 #   usage    Product usage only
+#   sharepoint  customer-facing pages behind an emailed 6 digit code; no pipeline, no usage, no admin
 APP_MODE = os.environ.get('APP_MODE', 'all').strip().lower()
-if APP_MODE not in ('all', 'pipeline', 'usage'):
-    raise ValueError("APP_MODE must be 'all', 'pipeline' or 'usage', not %r" % APP_MODE)
+if APP_MODE not in ('all', 'pipeline', 'usage', 'sharepoint'):
+    raise ValueError("APP_MODE must be 'all', 'pipeline', 'usage' or 'sharepoint', not %r" % APP_MODE)
 # Where the other deployment lives (no trailing slash), so each app can link across, e.g. usage -> an account page.
 PIPELINE_URL = os.environ.get('PIPELINE_URL', '').rstrip('/')
 USAGE_URL = os.environ.get('USAGE_URL', '').rstrip('/')
-LOGIN_REDIRECT_URL = 'pipeline:usage' if APP_MODE == 'usage' else 'pipeline:dashboard'
-LOGOUT_REDIRECT_URL = 'accounts:login'
+if APP_MODE == 'sharepoint':
+    LOGIN_URL = 'sharepoint:login'
+    LOGIN_REDIRECT_URL = '/stevanato-lunartree-setup'
+    LOGOUT_REDIRECT_URL = 'sharepoint:login'
+    SESSION_COOKIE_AGE = 12 * 60 * 60  # customers sign in again after 12 hours
+else:
+    LOGIN_REDIRECT_URL = 'pipeline:usage' if APP_MODE == 'usage' else 'pipeline:dashboard'
+    LOGOUT_REDIRECT_URL = 'accounts:login'
+# Password sign-in is for the Lunartree team only; customer logins use the emailed code (sharepoint deployment only).
+AUTHENTICATION_BACKENDS = ['accounts.backends.PasswordBackend', 'accounts.backends.OTPBackend']
 
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
