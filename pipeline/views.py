@@ -687,14 +687,25 @@ def mapped_universe(request):
 
 def digest_cron(request):
     """Called by the Vercel cron (see vercel.json). Vercel sends `Authorization: Bearer $CRON_SECRET`; with no secret set the route does not exist."""
+    from . import digest_email
+    return _cron(request, digest_email.send_digest)
+
+
+def _cron(request, job):
+    """Run an email job for a Vercel cron call, which carries `Authorization: Bearer $CRON_SECRET`."""
     import hmac
     from django.http import Http404, JsonResponse
-    from . import digest_email
     secret = os.environ.get('CRON_SECRET', '')
     if not secret:
         raise Http404
     if not hmac.compare_digest(request.headers.get('Authorization', ''), 'Bearer ' + secret):
         return JsonResponse({'error': 'unauthorized'}, status=401)
-    results = digest_email.send_digest()
+    results = job()
     return JsonResponse({'sent': [e for e, r in results if not r.startswith('ERROR')], 'failed': {e: r for e, r in results if r.startswith('ERROR')}},
                         status=200 if all(not r.startswith('ERROR') for _, r in results) else 502)
+
+
+def usage_digest_cron(request):
+    """The usage digest, sent daily by the Vercel cron to the recipients listed in the admin."""
+    from . import usage_digest_email
+    return _cron(request, usage_digest_email.send_daily)

@@ -12,6 +12,7 @@ usage_urls = [
     path('usage/user/', views.usage_user, name='usage_user'),
     path('usage/live.json', views.usage_live, name='usage_live'),
     path('usage/insights/', views.usage_insights, name='usage_insights'),
+    path('usage/digest/cron/', views.usage_digest_cron, name='usage_digest_cron'),
 ]
 
 from . import doc_views as dv

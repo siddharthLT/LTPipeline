@@ -13,19 +13,19 @@ REASONS = {'user_opted_out': 'opted out', 'no_companies': 'no companies in the d
 
 def _client():
     return ("person.properties.email IS NOT NULL AND person.properties.email LIKE '%@%' "
-            "AND person.properties.email NOT LIKE '%@lunartree.bio'")
+            "AND person.properties.email NOT LIKE '%@lunartree.bio'") + posthog.not_excluded()
 
 
-def digest_rows(days):
+def digest_rows(days, client):
     """[(email, day, event, reason, n)] across both projects."""
     q = """SELECT person.properties.email, toDate(timestamp), event, properties.reason, count() FROM events
-      WHERE timestamp >= now() - INTERVAL %d DAY AND event IN ('%s', '%s') AND %s GROUP BY 1, 2, 3, 4 LIMIT 20000""" % (days, SENT, SKIPPED, _client())
+      WHERE timestamp >= now() - INTERVAL %d DAY AND event IN ('%s', '%s') AND %s GROUP BY 1, 2, 3, 4 LIMIT 20000""" % (days, SENT, SKIPPED, client)
     return [r for _, rows in posthog.hql_all(q) for r in rows]
 
 
-def last_opened():
+def last_opened(client):
     """{email: latest page view, all time}: a person with no entry has never opened the app."""
-    q = ("SELECT person.properties.email, max(timestamp) FROM events WHERE event = '$pageview' AND %s GROUP BY 1 LIMIT 20000" % _client())
+    q = ("SELECT person.properties.email, max(timestamp) FROM events WHERE event = '$pageview' AND %s GROUP BY 1 LIMIT 20000" % client)
     out = {}
     for _, rows in posthog.hql_all(q):
         for email, ts in rows:
@@ -39,8 +39,9 @@ def data(days):
     k = 'posthog-digests-%d' % days
     got = cache.get(k)
     if got is None:
+        client = _client()
         with ThreadPoolExecutor(2) as ex:
-            r, o = ex.submit(digest_rows, days), ex.submit(last_opened)
+            r, o = ex.submit(digest_rows, days, client), ex.submit(last_opened, client)
             got = {'rows': r.result(), 'opened': o.result()}
         cache.set(k, got, 300)
     return got

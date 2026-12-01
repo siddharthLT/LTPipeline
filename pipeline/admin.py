@@ -1,6 +1,6 @@
 from django.contrib import admin, messages
 
-from .models import Account, DigestRecipient
+from .models import Account, DigestRecipient, UsageAlias, UsageDigestRecipient, UsageExclusion
 
 admin.site.register(Account)
 
@@ -30,3 +30,25 @@ class DigestRecipientAdmin(admin.ModelAdmin):
     @admin.action(description='Mark selected as inactive (stop sending)')
     def deactivate(self, request, queryset):
         self.message_user(request, '%d deactivated' % queryset.update(active=False))
+
+
+@admin.register(UsageExclusion)
+class UsageExclusionAdmin(admin.ModelAdmin):
+    """Addresses kept out of the usage pages and usage digest. Pages cache PostHog data for up to 5 minutes."""
+    list_display = ('email', 'note', 'created_at')
+    search_fields = ('email', 'note')
+
+
+@admin.register(UsageAlias)
+class UsageAliasAdmin(admin.ModelAdmin):
+    """Link a client's personal address to their account, so their usage counts under it."""
+    list_display = ('email', 'account', 'created_at')
+    search_fields = ('email', 'account__name')
+
+
+@admin.register(UsageDigestRecipient)
+class UsageDigestRecipientAdmin(admin.ModelAdmin):
+    """Who gets the daily usage digest."""
+    list_display = ('email', 'name', 'active', 'last_sent_on')
+    list_filter = ('active',)
+    search_fields = ('email', 'name')

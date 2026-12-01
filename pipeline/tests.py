@@ -1042,3 +1042,137 @@ class EmailAliasTests(TestCase):
             self.assertEqual(posthog.match_account('person@gmail.com', by_domain), neuland)
             self.assertEqual(posthog.match_account('Person@Gmail.com', by_domain), neuland)  # case does not matter
             self.assertIsNone(posthog.match_account('someone.else@gmail.com', by_domain))  # other gmail users stay unmatched
+
+
+class UsageDigestTests(TestCase):
+    def data(self, rows, recordings=()):
+        from pipeline import usage_digest_email as ud
+        now = datetime.datetime(2026, 3, 10, 7, 0, tzinfo=datetime.timezone.utc)
+        accounts = [Account.objects.create(name='Acme <Labs>', domain='acme.com')]
+        recs = [dict(r, start=now - datetime.timedelta(hours=r.pop('hours'))) for r in [dict(x) for x in recordings]]
+        return ud, ud.build([(r[0], r[0], *r[1:]) for r in rows], recs, accounts, now)
+
+    def test_numbers_compare_the_last_two_days_and_name_accounts(self):
+        ud, data = self.data([
+            (0, 'jane@acme.com', 'Jane', 'outreach:email_used', 3),
+            (0, 'jane@acme.com', 'Jane', '$rageclick', 2),
+            (0, 'sam@gmail.com', 'Sam', '$pageview', 4),
+            (1, 'jane@acme.com', 'Jane', 'workspace:created', 1),
+            (3, 'old@zeta.com', 'Old', '$pageview', 1),
+        ])
+        self.assertEqual(data['stats']['users'], {'value': 2, 'delta': 1})
+        self.assertEqual(data['stats']['actions'], {'value': 3, 'delta': 2})
+        self.assertEqual([o['name'] for o in data['accounts']], ['Acme <Labs>', 'sam (personal email)'])
+        self.assertEqual(data['quiet'], ['zeta.com'])
+        self.assertTrue(any('Rage clicks' in text and attention for text, attention in data['highlights']))
+        subject, html, text = ud.render(data)
+        self.assertIn('2 users, 3 actions', subject)
+        self.assertIn('Acme &lt;Labs&gt;', html)
+        self.assertNotIn('<Labs>', html)
+
+    def test_key_sessions_are_from_the_last_day_and_at_most_two_per_account(self):
+        def rec(i, hours, active=300):
+            return {'id': str(i), 'hours': hours, 'email': 'jane@acme.com', 'name': 'Jane', 'url': 'https://replay/%d' % i, 'did': ['Sent an email'],
+                    'active': active, 'dur': 600, 'rage': 0, 'areas': ['Home'], 'marks': [{'at': 100.0, 'kind': 'act'}], 'title': 'Sent an email'}
+        ud, data = self.data([(0, 'jane@acme.com', 'Jane', 'outreach:email_used', 1)],
+                             [rec(1, 2, 900), rec(2, 3, 600), rec(3, 4, 100), rec(4, 40, 5000)])
+        self.assertEqual([s['id'] for s in data['sessions']], ['1', '2'])
+        self.assertEqual(data['stats']['sessions'], {'value': 3, 'delta': 2})
+        self.assertIn('https://replay/1', ud.render(data)[1])
+
+    def test_the_week_is_the_last_seven_calendar_days(self):
+        ud, data = self.data([
+            (0, 'jane@acme.com', 'Jane', 'outreach:email_used', 2),   # today: in the 24 hours, not yet in the week
+            (1, 'jane@acme.com', 'Jane', 'outreach:email_used', 5),
+            (4, 'jane@acme.com', 'Jane', 'outreach:email_used', 1),
+            (7, 'sam@zeta.com', 'Sam', '$pageview', 1),
+            (8, 'old@zeta.com', 'Old', 'workspace:created', 3),
+            (15, 'ancient@acme.com', 'A', 'workspace:created', 9),
+        ])
+        self.assertEqual(data['week_stats']['users'], {'value': 2, 'delta': 1})
+        self.assertEqual(data['week_stats']['actions'], {'value': 6, 'delta': 3})
+        self.assertEqual([(o['name'], o['actions'], o['active_days']) for o in data['week_accounts']], [('Acme <Labs>', 6, 2), ('zeta.com', 0, 1)])
+        self.assertEqual([(d['label'], d['date'].day, d['actions']) for d in (data['week'][0], data['week'][-1])], [('Tue', 3, 0), ('Mon', 9, 5)])
+        self.assertEqual(data['stats']['actions']['value'], 2)
+        html = ud.render(data)[1]
+        self.assertIn('Active 2 of 7 days', html)
+        self.assertIn('Mon 9', html)
+
+    def test_a_quiet_day_still_renders(self):
+        ud, data = self.data([])
+        self.assertIn('No client activity', ud.render(data)[1])
+
+
+class UsageExclusionTests(TestCase):
+    def setUp(self):
+        from pipeline.models import UsageExclusion
+        UsageExclusion.objects.create(email=' Tester@Gmail.com ')
+
+    def queries(self, call):
+        from unittest import mock
+        from django.core.cache import cache
+        from pipeline import posthog
+        cache.clear()
+        with mock.patch.object(posthog, 'hql', return_value=[]) as hql:
+            call()
+        cache.clear()
+        return [c.args[0] for c in hql.call_args_list]
+
+    def test_every_usage_query_leaves_the_address_out(self):
+        from pipeline import digests, funnel, posthog, usage_digest_email
+        calls = [lambda: posthog.usage(7), lambda: posthog.recordings(7), lambda: posthog.live([]), lambda: funnel.users(7),
+                 lambda: funnel.sessions(7), lambda: digests.data(7), usage_digest_email.event_rows, lambda: posthog.user_log('jane@acme.com', 7)]
+        for i, call in enumerate(calls[:-1]):
+            sent = self.queries(call)
+            self.assertTrue(sent, i)
+            for q in sent:
+                self.assertIn("NOT IN ('tester@gmail.com')", q, i)
+
+    def test_their_own_log_is_empty(self):
+        from pipeline import posthog
+        self.assertEqual(self.queries(lambda: posthog.user_log('TESTER@gmail.com', 7)), [])
+
+
+class UsageAliasTests(TestCase):
+    def test_a_linked_personal_address_counts_under_its_account(self):
+        from pipeline import posthog
+        from pipeline.models import UsageAlias
+        acme = Account.objects.create(name='Acme', domain='acme.com')
+        UsageAlias.objects.create(email=' Pat@Gmail.com ', account=acme)
+        by_domain = posthog.by_domain_of(Account.objects.all())
+        self.assertEqual(posthog.match_account('PAT@gmail.com', by_domain), acme)
+        self.assertEqual(posthog.match_account('jane@acme.com', by_domain), acme)
+        self.assertIsNone(posthog.match_account('someone@gmail.com', by_domain))
+
+
+class UsageDigestCronTests(TestCase):
+    def setUp(self):
+        from pipeline.models import UsageDigestRecipient
+        UsageDigestRecipient.objects.create(email='a@x.com')
+        UsageDigestRecipient.objects.create(email='paused@x.com', active=False)
+
+    def call(self, secret='s3cret'):
+        return self.client.get('/usage/digest/cron/', HTTP_AUTHORIZATION='Bearer ' + secret)
+
+    def test_sends_once_a_day_to_active_recipients_only_with_the_secret(self):
+        from unittest import mock
+        from pipeline import usage_digest_email as ud
+        with mock.patch.dict('os.environ', {'CRON_SECRET': 's3cret'}), mock.patch.object(ud, 'gather', return_value={}), \
+                mock.patch.object(ud, 'render', return_value=('s', 'h', 't')), mock.patch.object(ud, 'send', return_value='id') as send:
+            self.assertEqual(self.call('wrong').status_code, 401)
+            self.assertEqual(self.call().json()['sent'], ['a@x.com'])
+            self.assertEqual(self.call().json()['sent'], [])
+        self.assertEqual([c.args[0] for c in send.call_args_list], ['a@x.com'])
+
+    def test_a_failed_send_can_be_retried(self):
+        from unittest import mock
+        from pipeline import usage_digest_email as ud
+        with mock.patch.dict('os.environ', {'CRON_SECRET': 's3cret'}), mock.patch.object(ud, 'gather', return_value={}), \
+                mock.patch.object(ud, 'render', return_value=('s', 'h', 't')), mock.patch.object(ud, 'send', side_effect=ud.SendError('down')):
+            self.assertEqual(self.call().status_code, 502)
+        self.assertIsNone(__import__('pipeline.models').models.UsageDigestRecipient.objects.get(email='a@x.com').last_sent_on)
+
+    def test_without_a_secret_the_route_does_not_exist(self):
+        from unittest import mock
+        with mock.patch.dict('os.environ', {'CRON_SECRET': ''}):
+            self.assertEqual(self.call().status_code, 404)

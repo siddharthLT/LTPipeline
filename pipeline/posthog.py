@@ -85,13 +85,26 @@ def hql_all(query):
         return list(zip(pids, ex.map(lambda pid: hql(query, pid), pids)))
 
 
+def excluded_emails():
+    """Addresses kept out of all usage reporting (internal people on personal addresses). Managed in the admin."""
+    from .models import UsageExclusion
+    return sorted(e for e in (x.strip().lower() for x in UsageExclusion.objects.values_list('email', flat=True))
+                  if re.fullmatch(r"[^\s'\"\\%]+@[^\s'\"\\%]+", e))  # goes into query text, so nothing that could break out of it
+
+
+def not_excluded(column='person.properties.email'):
+    """HogQL to append to a WHERE clause. Reads the database, so build it before handing work to a thread."""
+    emails = excluded_emails()
+    return " AND lower(%s) NOT IN (%s)" % (column, _in(emails)) if emails else ''
+
+
 def _where(days):
     return ("timestamp >= now() - INTERVAL %d DAY AND person.properties.email IS NOT NULL "
             "AND person.properties.email LIKE '%%@%%' AND person.properties.email NOT LIKE '%%@lunartree.bio' "
-            "AND event NOT LIKE 'digest_email%%'" % days)  # the digest job writes events for people who never opened the app
+            "AND event NOT LIKE 'digest_email%%'" % days) + not_excluded()  # the digest job writes events for people who never opened the app
 
 
-def user_rows(days):
+def user_rows(days, where=None):
     q = """SELECT person.properties.email AS email, any(person.properties.name) AS name,
       countIf(event IN (%(all)s)) AS evts, countDistinct(properties.`$session_id`) AS sessions,
       countIf(event IN (%(act)s)) AS acts, countIf(event IN (%(ai)s)) AS ai,
@@ -99,7 +112,7 @@ def user_rows(days):
       countDistinct(CASE WHEN event IN (%(all)s) THEN event END) AS feats,
       max(timestamp) AS last_seen, countIf(event = 'company_profile:assessment_viewed') AS profiles
       FROM events WHERE %(w)s GROUP BY email ORDER BY evts DESC LIMIT 500""" % {
-        'all': _in(ALL_EVENTS), 'act': _in(ACTION_EVENTS), 'ai': _in(AI_EVENTS), 'w': _where(days)}
+        'all': _in(ALL_EVENTS), 'act': _in(ACTION_EVENTS), 'ai': _in(AI_EVENTS), 'w': where or _where(days)}
     keys = ['email', 'name', 'evts', 'sessions', 'acts', 'ai', 'rage', 'pvs', 'feats', 'last_seen', 'profiles']
     merged = {}
     for _, rows in hql_all(q):
@@ -117,11 +130,11 @@ def user_rows(days):
     return sorted(merged.values(), key=lambda u: -u['evts'])
 
 
-def daily_rows(days):
+def daily_rows(days, where=None):
     cols = ','.join("countIf(event = '%s')" % e for e in ACTION_EVENTS + [e for e, _ in EXTRAS])
     q = """SELECT toDate(timestamp) AS day, person.properties.email AS email, countIf(event = '$pageview') AS pvs,
       %s, countIf(event IN (%s)) AS total FROM events WHERE %s GROUP BY day, email
-      ORDER BY day DESC, total DESC LIMIT 5000""" % (cols, _in(ALL_EVENTS), _where(days))
+      ORDER BY day DESC, total DESC LIMIT 5000""" % (cols, _in(ALL_EVENTS), where or _where(days))
     merged = {}
     for _, rows in hql_all(q):
         for r in rows:
@@ -139,8 +152,9 @@ def usage(days):
     k = 'posthog-usage-%d' % days
     data = cache.get(k)
     if data is None:
+        where = _where(days)
         with ThreadPoolExecutor(2) as ex:
-            u, d = ex.submit(user_rows, days), ex.submit(daily_rows, days)
+            u, d = ex.submit(user_rows, days, where), ex.submit(daily_rows, days, where)
             data = {'users': u.result(), 'daily': d.result()}
         cache.set(k, data, 300)
     return data
@@ -151,6 +165,9 @@ def domain_of(email):
 
 
 def match_account(email, by_domain):
+    linked = by_domain.get((email or '').strip().lower())  # an address linked to an account by hand wins over its domain
+    if linked:
+        return linked
     d = EMAIL_ALIASES.get((email or '').lower()) or domain_of(email)
     d = ALIASES.get(d, d)
     if d in by_domain:
@@ -178,6 +195,11 @@ def by_domain_of(accounts):
         d = (a.domain or '').lower().replace('https://', '').replace('http://', '').replace('www.', '').strip('/')
         if d:
             out[d] = a
+    from .models import UsageAlias
+    by_pk = {a.pk: a for a in accounts}
+    for email, pk in UsageAlias.objects.values_list('email', 'account_id'):  # personal addresses linked in the admin
+        if pk in by_pk:
+            out[email.lower()] = by_pk[pk]
     return out
 
 
@@ -407,12 +429,12 @@ def recordings(days):
           argMaxIf(person.properties.`$device_type`, timestamp, person.properties.`$device_type` IS NOT NULL) AS device
         FROM events WHERE timestamp >= now() - INTERVAL %(d)d DAY GROUP BY sid) e ON s.session_id = e.sid
       WHERE s.start_time >= now() - INTERVAL %(d)d DAY AND e.email IS NOT NULL AND e.email LIKE '%%@%%'
-        AND e.email NOT LIKE '%%@lunartree.bio'
-      ORDER BY s.start_time DESC LIMIT 1500""" % {'d': days + 1}
+        AND e.email NOT LIKE '%%@lunartree.bio'%(skip)s
+      ORDER BY s.start_time DESC LIMIT 1500""" % {'d': days + 1, 'skip': not_excluded('e.email')}
     marks = defaultdict(list)
     ev_q = """SELECT properties.`$session_id`, timestamp, event FROM events
       WHERE timestamp >= now() - INTERVAL %d DAY AND event IN (%s) AND person.properties.email LIKE '%%@%%'
-        AND person.properties.email NOT LIKE '%%@lunartree.bio' ORDER BY timestamp LIMIT 40000""" % (days + 1, _in(MOMENTS))
+        AND person.properties.email NOT LIKE '%%@lunartree.bio'%s ORDER BY timestamp LIMIT 40000""" % (days + 1, _in(MOMENTS), not_excluded())
     with ThreadPoolExecutor(2) as ex:  # sessions and their marks load side by side
         got_sessions, got_marks = ex.submit(hql_all, q), ex.submit(hql_all, ev_q)
         sessions = [(pid,) + tuple(r) for pid, rows in got_sessions.result() for r in rows]
@@ -455,7 +477,7 @@ def recordings(days):
 def user_log(email, days):
     """Every page a person opened, newest first, across both projects: [{ts, path, area, sid, pid}]. Page views outlive recordings, so this reaches back further."""
     email = email.lower()
-    if not re.fullmatch(r"[^\s'\"\\]+@[^\s'\"\\]+", email):
+    if not re.fullmatch(r"[^\s'\"\\]+@[^\s'\"\\]+", email) or email in excluded_emails():
         return []
     k = 'posthog-userlog-%s-%d' % (email, days)
     out = cache.get(k)

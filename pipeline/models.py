@@ -620,3 +620,53 @@ class InternalDoc(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class UsageExclusion(models.Model):
+    """An address left out of all usage reporting, e.g. a team member testing from a personal email. @lunartree.bio is always left out."""
+    email = models.EmailField(unique=True)
+    note = models.CharField(max_length=200, blank=True, help_text='Whose it is and why it is left out')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['email']
+
+    def __str__(self):
+        return self.email
+
+    def save(self, *args, **kwargs):
+        self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
+
+
+class UsageAlias(models.Model):
+    """A single address that belongs to an account although its domain does not say so, e.g. a client using a personal email."""
+    email = models.EmailField(unique=True)
+    account = models.ForeignKey(Account, on_delete=models.CASCADE, related_name='usage_aliases')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['email']
+        verbose_name_plural = 'usage aliases'
+
+    def __str__(self):
+        return '%s -> %s' % (self.email, self.account)
+
+    def save(self, *args, **kwargs):
+        self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
+
+
+class UsageDigestRecipient(models.Model):
+    """Someone who gets the daily usage digest email. Managed in the Django admin; untick Active to pause them."""
+    email = models.EmailField(unique=True)
+    name = models.CharField(max_length=120, blank=True)
+    active = models.BooleanField(default=True, help_text='Untick to stop sending without deleting them')
+    last_sent_on = models.DateField(null=True, blank=True, editable=False)  # stops a repeated cron call sending twice
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['email']
+
+    def __str__(self):
+        return self.email
