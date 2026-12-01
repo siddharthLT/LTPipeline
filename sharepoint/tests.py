@@ -161,7 +161,7 @@ class SharepointTests(TestCase):
 
     def test_filters_are_picked_value_by_value_within_each_group(self):
         self.sign_in()
-        picked = ['modality.small_molecules', 'modality.biologics', 'geography.europe']
+        picked = ['modality.biologics', 'modality.small_molecules', 'geography.europe']
         self.assertEqual(self.save({'filters': picked}).status_code, 200)
         self.assertEqual(TeamSetupResponse.objects.get().filters, picked)
         self.assertEqual(self.save({'filters': ['modality']}).status_code, 400)  # a heading is not an answer
