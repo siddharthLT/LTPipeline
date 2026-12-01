@@ -169,6 +169,20 @@ class SharepointTests(TestCase):
         self.assertContains(page, 'aria-label="Therapeutic Area"')
         self.assertContains(page, 'value="modality.biologics" checked')
 
+    def test_each_filter_group_has_its_own_other_text(self):
+        self.sign_in()
+        self.assertEqual(self.save({'filters': ['modality.other'], 'filters_other.modality': 'Radiopharma'}).status_code, 200)
+        self.assertEqual(self.save({'filters_other.therapeutic_area': 'Ophthalmology'}).status_code, 200)
+        row = TeamSetupResponse.objects.get()
+        self.assertEqual(row.filters, ['modality.other'])
+        self.assertEqual(row.filters_group_other, {'modality': 'Radiopharma', 'therapeutic_area': 'Ophthalmology'})
+        page = self.client.get(PAGE)
+        self.assertContains(page, 'value="Radiopharma"')
+        self.assertContains(page, 'value="Ophthalmology"')
+        self.assertContains(page, 'data-other-for="', count=len(questions.GROUP_OTHERS) + 9)  # plus one per choice question
+        for bad in ({'filters_other.nope': 'x'}, {'filters_other.modality': ['x']}):
+            self.assertEqual(self.save(bad).status_code, 400, bad)
+
     def test_every_question_has_its_columns(self):
         names = {f.name for f in TeamSetupResponse._meta.get_fields()}
         for field, q in questions.QUESTIONS.items():

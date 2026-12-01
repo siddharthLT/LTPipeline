@@ -17,6 +17,7 @@ class TeamSetupResponse(models.Model):
     fit_method_other = models.CharField('Q5 other', max_length=500, default='', blank=True)
     filters = models.JSONField('Q6', default=list, blank=True, help_text='Which of the following filters should we use to identify and qualify companies?')
     filters_other = models.CharField('Q6 other', max_length=500, default='', blank=True)
+    filters_group_other = models.JSONField('Q6 other, by group', default=dict, blank=True, help_text='Text typed for "Other" under each filter group, e.g. {"modality": "..."}')
     divisions = models.JSONField('Q7', default=list, blank=True, help_text='Which Stevanato divisions should be considered when assessing company fit?')
     divisions_other = models.CharField('Q7 other', max_length=500, default='', blank=True)
     stakeholders = models.JSONField('Q8', default=list, blank=True, help_text='Which types of decision-makers or stakeholders does your team typically reach out to?')

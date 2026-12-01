@@ -24,8 +24,8 @@ def _plain(*pairs):
 
 
 def _grouped(*groups):
-    """Options shown under a heading each. Keys are "group.value", e.g. "modality.biologics"."""
-    return [('%s.%s' % (group, key), label, '', heading) for group, heading, values in groups for key, label in values]
+    """Options shown under a heading each, ending in that group's own "Other". Keys are "group.value", e.g. "modality.biologics"."""
+    return [('%s.%s' % (group, key), label, '', heading) for group, heading, values in groups for key, label in [*values, (OTHER, 'Other')]]
 
 
 SECTIONS = [
@@ -108,8 +108,23 @@ def other_field(field):
     return field + '_other'
 
 
+def group_other_name(key):
+    """The text box for a group's "Other": option "modality.other" of filters is typed into "filters_other.modality"."""
+    field, group = 'filters', key.split('.')[0]
+    return '%s.%s' % (other_field(field), group)
+
+
+# Text box name -> group. The texts are stored together in one column, keyed by group.
+GROUP_OTHERS = {group_other_name(o['key']): o['key'].split('.')[0]
+                for o in QUESTIONS['filters']['options'] if o['key'].endswith('.' + OTHER)}
+
+
 def clean_value(name, value):
-    """The value to store for one column, or ValueError. `name` is a question field or its "_other" text."""
+    """The value to store for one input, or ValueError. `name` is a question field, its "_other" text or a group's "Other" text."""
+    if name in GROUP_OTHERS:
+        if not isinstance(value, str):
+            raise ValueError(name)
+        return value[:MAX_OTHER]
     if name.endswith('_other') and name[:-6] in QUESTIONS and QUESTIONS[name[:-6]]['kind'] != TEXT:
         if not isinstance(value, str):
             raise ValueError(name)

@@ -62,9 +62,12 @@
             <span>{{ o.label }}{% if o.detail %}<small>{{ o.detail }}</small>{% endif %}</span>
           </label>
           {% endfor %}
+          {% with last=g.list|last %}{% if last.text_name %}
+          <input type="text" class="field__input field__input--plain ts__other" name="{{ last.text_name }}" data-other-for="{{ last.key }}" value="{{ last.text }}" maxlength="500" placeholder="Please specify" aria-label="Other {{ g.grouper }}, please specify" hidden>
+          {% endif %}{% endwith %}
         </div>
         {% endfor %}
-        <input type="text" class="field__input field__input--plain ts__other" name="{{ q.field }}_other" value="{{ q.other }}" maxlength="500" placeholder="Please specify" aria-label="Other, please specify" hidden>
+        <input type="text" class="field__input field__input--plain ts__other" name="{{ q.field }}_other" data-other-for="other" value="{{ q.other }}" maxlength="500" placeholder="Please specify" aria-label="Other, please specify" hidden>
         {% endif %}
       </fieldset>
       {% endfor %}

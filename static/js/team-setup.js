@@ -16,13 +16,20 @@
     return els[0].value;
   }
 
-  // Answered means something is chosen, and if "Other" is chosen its text is filled in.
+  // Each "Other" text box belongs to one option: the question's own, or the one ending a group.
+  function otherTexts(q) {
+    return Array.from(q.querySelectorAll('.ts__other')).map(function (box) {
+      return { box: box, on: q.querySelector('input[value="' + box.dataset.otherFor + '"]').checked };
+    });
+  }
+
+  // Answered means something is chosen, and every chosen "Other" has its text filled in.
   function answered(q) {
     var name = q.dataset.question, value = valueOf(name);
     if (q.dataset.kind === 'paragraph') return value.trim() !== '';
     var chosen = [].concat(value).filter(Boolean);
     if (!chosen.length) return false;
-    return chosen.indexOf('other') < 0 || valueOf(name + '_other').trim() !== '';
+    return otherTexts(q).every(function (o) { return !o.on || o.box.value.trim() !== ''; });
   }
 
   function timeLeft(seconds) {
@@ -34,8 +41,7 @@
   function update() {
     var done = 0, left = 0;
     questions.forEach(function (q) {
-      var other = q.querySelector('.ts__other');
-      if (other) other.hidden = !q.querySelector('input[value="other"]').checked;
+      otherTexts(q).forEach(function (o) { o.box.hidden = !o.on; });
       var ok = answered(q);
       q.dataset.done = ok;
       if (ok) done++; else left += Number(q.dataset.seconds);
