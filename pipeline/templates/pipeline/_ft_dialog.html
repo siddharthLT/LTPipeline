@@ -1,0 +1,85 @@
+{% comment %}Add / Edit feature. Fields are grouped into tabs; Basics holds everything that is required.{% endcomment %}
+<dialog class="modal modal--edit ft-modal" id="feature-dialog" aria-labelledby="ft-dialog-title" {% if show_form %}data-open-on-load{% endif %} data-delete-url="{% url 'pipeline:feature_delete' 0 %}">
+  <form method="post" action="{% url 'pipeline:feature_save' %}" class="editform" novalidate data-ft-form>
+    {% csrf_token %}
+    <input type="hidden" name="id" value="{% if editing %}{{ editing.pk }}{% endif %}">
+    <div class="modal__head">
+      <div>
+        <span class="eyebrow" data-ft-eyebrow>Feature track</span>
+        <h2 class="t-h2" id="ft-dialog-title" data-ft-title>Add feature</h2>
+      </div>
+      <button type="button" class="icon-btn icon-btn--sm" data-close-dialog aria-label="Close">
+        <svg class="ico ico-20" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
+      </button>
+    </div>
+    <div class="seg ft-tabs" role="tablist">
+      <button type="button" class="seg__item" role="tab" data-ft-tab="basics">Basics</button>
+      <button type="button" class="seg__item" role="tab" data-ft-tab="why">Why</button>
+      <button type="button" class="seg__item" role="tab" data-ft-tab="plan">Plan</button>
+      <button type="button" class="seg__item" role="tab" data-ft-tab="stages">Stages</button>
+      <button type="button" class="seg__item" role="tab" data-ft-tab="score">Score <span class="seg__count" data-ft-score-tab></span></button>
+      <button type="button" class="seg__item" role="tab" data-ft-tab="after" data-ft-cond="live">After release</button>
+    </div>
+    {% if form.non_field_errors %}<p class="field-error ft-formerr">{{ form.non_field_errors.0 }}</p>{% endif %}
+    <div class="modal__body ft-body">
+      <div class="ft-panel" data-ft-panel="basics">
+        {% include "pipeline/_ft_field.html" with field=form.title wide=True %}
+        {% include "pipeline/_ft_field.html" with field=form.area help="Pick an existing area or type a new one." %}
+        {% include "pipeline/_ft_field.html" with field=form.priority %}
+        <div class="ft-field ft-field--wide">
+          <span class="field-label" id="ft-goals-label">Goals it serves</span>
+          <div class="ft-chips" role="group" aria-labelledby="ft-goals-label">
+            {% for c in form.goals %}<label class="ft-chip">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}
+          </div>
+          {% for e in form.goals.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+        </div>
+        {% include "pipeline/_ft_field.html" with field=form.effort_days help="In person-days, e.g. 0.5 or 10." %}
+        {% include "pipeline/_ft_field.html" with field=form.status %}
+      </div>
+      <div class="ft-panel" data-ft-panel="why" hidden>
+        {% include "pipeline/_ft_field.html" with field=form.problem wide=True help="The problem this solves, and where the idea came from." %}
+        {% include "pipeline/_ft_field.html" with field=form.details wide=True %}
+        {% include "pipeline/_ft_field.html" with field=form.metrics wide=True help="How we will know it worked." %}
+        {% include "pipeline/_ft_field.html" with field=form.source %}
+      </div>
+      <div class="ft-panel" data-ft-panel="plan" hidden>
+        {% include "pipeline/_ft_field.html" with field=form.owner %}
+        {% include "pipeline/_ft_field.html" with field=form.start_date %}
+        {% include "pipeline/_ft_field.html" with field=form.expected_release %}
+        {% include "pipeline/_ft_field.html" with field=form.dependencies wide=True %}
+        {% include "pipeline/_ft_field.html" with field=form.risks wide=True %}
+      </div>
+      <div class="ft-panel" data-ft-panel="stages" hidden>
+        {% include "pipeline/_ft_field.html" with field=form.design_status %}
+        {% include "pipeline/_ft_field.html" with field=form.dev_status %}
+        {% include "pipeline/_ft_field.html" with field=form.qa_status %}
+        {% include "pipeline/_ft_check.html" with field=form.blocked %}
+        {% include "pipeline/_ft_field.html" with field=form.blocker_notes wide=True cond="blocked" %}
+      </div>
+      <div class="ft-panel" data-ft-panel="score" hidden>
+        {% include "pipeline/_ft_field.html" with field=form.reach help="Share of users this reaches." %}
+        {% include "pipeline/_ft_field.html" with field=form.impact %}
+        {% include "pipeline/_ft_field.html" with field=form.confidence %}
+        <div class="ft-field ft-score" aria-live="polite">
+          <span class="field-label">Priority score</span>
+          <strong class="ft-score__n mono" data-ft-score>–</strong>
+          <p class="field-help" data-ft-score-help>Reach × Impact × Confidence ÷ Effort. High, Medium and Low count as 3, 2 and 1.</p>
+        </div>
+      </div>
+      <div class="ft-panel" data-ft-panel="after" hidden>
+        {% include "pipeline/_ft_field.html" with field=form.actual_release %}
+        {% include "pipeline/_ft_field.html" with field=form.review_status %}
+        {% include "pipeline/_ft_field.html" with field=form.impact_assessment wide=True %}
+        {% include "pipeline/_ft_check.html" with field=form.communicated %}
+        {% include "pipeline/_ft_check.html" with field=form.iteration_needed %}
+        {% include "pipeline/_ft_field.html" with field=form.next_steps wide=True %}
+      </div>
+    </div>
+    <div class="modal__foot">
+      <button type="submit" class="btn btn--danger btn--quiet" data-ft-delete hidden formnovalidate>Delete</button>
+      <span class="modal__spacer"></span>
+      <button type="button" class="btn btn--quiet" data-close-dialog>Cancel</button>
+      <button type="submit" class="btn btn--primary" data-ft-submit>Add feature</button>
+    </div>
+  </form>
+</dialog>

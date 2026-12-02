@@ -2,7 +2,8 @@ import re
 
 from django import forms
 
-from .models import MEETING_PARTS, Account, MeetingNote, SentEmail, Task, TimelineEvent, UsageStage, normalize_domain
+from accounts.models import User
+from .models import MEETING_PARTS, Account, Feature, FeatureGoal, MeetingNote, SentEmail, Task, TimelineEvent, UsageStage, normalize_domain
 from .stages import CRITERIA
 
 DOMAIN_RE = re.compile(r'^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$')
@@ -253,3 +254,59 @@ class UsageStageForm(StyledModelForm):
             'gate': forms.Textarea(attrs={'rows': 6, 'placeholder': 'One point per line'}),
         }
         help_texts = {'healthy': 'One point per line.', 'gate': 'One point per line. Start a line with Guide: or Gate: to label it.'}
+
+
+class FeatureForm(StyledModelForm):
+    """The Add / Edit feature dialog. Feature, area, priority and status are required; everything else can be filled in as it is known."""
+
+    class Meta:
+        model = Feature
+        fields = ['title', 'area', 'priority', 'goals', 'effort_days', 'status', 'problem', 'details', 'metrics', 'source', 'owner',
+                  'start_date', 'expected_release', 'dependencies', 'risks', 'design_status', 'dev_status', 'qa_status', 'blocked',
+                  'blocker_notes', 'reach', 'impact', 'confidence', 'actual_release', 'review_status', 'impact_assessment',
+                  'communicated', 'iteration_needed', 'next_steps']
+        widgets = {
+            'goals': forms.CheckboxSelectMultiple,
+            'start_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'expected_release': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'actual_release': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'effort_days': forms.NumberInput(attrs={'step': '0.25', 'min': '0', 'inputmode': 'decimal'}),
+            'problem': forms.Textarea(attrs={'rows': 3}), 'details': forms.Textarea(attrs={'rows': 3}),
+            'metrics': forms.Textarea(attrs={'rows': 3}), 'dependencies': forms.Textarea(attrs={'rows': 2}),
+            'risks': forms.Textarea(attrs={'rows': 2}), 'blocker_notes': forms.Textarea(attrs={'rows': 2}),
+            'impact_assessment': forms.Textarea(attrs={'rows': 3}), 'next_steps': forms.Textarea(attrs={'rows': 2}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['goals'].widget.attrs.pop('class', None)
+        self.fields['goals'].queryset = FeatureGoal.objects.all()
+        for name in ('priority', 'impact', 'confidence', 'source', 'review_status', 'reach'):
+            self.fields[name].choices = [('', 'Choose…')] + [c for c in self.fields[name].choices if c[0] != '']
+        self.fields['priority'].required = True
+        self.fields['owner'].queryset = User.objects.filter(is_active=True, portal='').order_by('email')
+        self.fields['owner'].label_from_instance = lambda u: u.name or u.email
+        self.fields['owner'].empty_label = 'Nobody yet'
+        self.fields['effort_days'].min_value = 0
+        self.fields['area'].widget.attrs.update(list='ft-areas', autocomplete='off')
+
+    def clean_title(self):
+        return ' '.join(self.cleaned_data['title'].split())
+
+    def clean_area(self):
+        return ' '.join(self.cleaned_data['area'].split())
+
+    def clean_effort_days(self):
+        value = self.cleaned_data['effort_days']
+        if value is not None and value < 0:
+            raise forms.ValidationError('Effort cannot be negative.')
+        return value
+
+    def clean(self):
+        data = super().clean()
+        start, due = data.get('start_date'), data.get('expected_release')
+        if start and due and due < start:
+            self.add_error('expected_release', 'The release date is before the start date.')
+        if not data.get('blocked'):
+            data['blocker_notes'] = ''
+        return data

@@ -1176,3 +1176,101 @@ class UsageDigestCronTests(TestCase):
         from unittest import mock
         with mock.patch.dict('os.environ', {'CRON_SECRET': ''}):
             self.assertEqual(self.call().status_code, 404)
+
+
+class FeatureTrackTests(Base):
+    url = '/usage/features/'
+
+    def setUp(self):
+        super().setUp()
+        from .models import FeatureGoal
+        self.g0, self.g2 = FeatureGoal.objects.get(code='G0'), FeatureGoal.objects.get(code='G2')
+
+    def post(self, **extra):
+        data = {'title': 'Chat Latency', 'area': 'Agent Infrastructure', 'priority': 'high', 'status': 'not_started',
+                'design_status': 'queued', 'dev_status': 'queued', 'qa_status': 'queued'}
+        data.update(extra)
+        return self.client.post('/usage/features/save/', data)
+
+    def test_goals_come_with_the_database_and_the_page_needs_a_sign_in(self):
+        from .models import FeatureGoal
+        self.assertEqual(list(FeatureGoal.objects.values_list('code', flat=True)), ['G0', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6'])
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+
+    def test_empty_page_and_the_dialog_asks_everything(self):
+        page = self.client.get(self.url)
+        self.assertContains(page, 'No features yet')
+        for label in ('Feature', 'Area', 'Priority', 'Goals it serves', 'Effort (person-days)', 'Status', 'Genesis / problem statement', 'Details',
+                      'Success metrics / KPIs', 'Requested by / source', 'Owner', 'Implementation start', 'Expected release', 'Dependencies',
+                      'Risks / constraints', 'Design status', 'Development status', 'QA status', 'Blocked', 'Blocker notes', 'Reach', 'Impact',
+                      'Confidence', 'Actual release', 'Post-release review', 'Impact assessment', 'Communicated to the user', 'Iteration needed',
+                      'Next steps'):
+            self.assertContains(page, label)
+        for dropdown in ('Under Development', 'Partially Done', 'On Hold', 'In-Review', 'Paid User', 'PostHog', '90%', 'G3: Enterprise Readiness'):
+            self.assertContains(page, dropdown)
+
+    def test_add_a_feature_then_edit_and_delete_it(self):
+        from .models import Feature
+        r = self.post(goals=[self.g0.pk, self.g2.pk], effort_days='3', reach='90', impact='medium', confidence='medium', owner=User.objects.get().pk)
+        self.assertRedirects(r, self.url, fetch_redirect_response=False)
+        f = Feature.objects.get()
+        self.assertEqual((f.title, f.area, f.priority, f.score), ('Chat Latency', 'Agent Infrastructure', 'high', 1.2))
+        self.assertEqual(set(f.goals.all()), {self.g0, self.g2})
+        page = self.client.get(self.url)
+        self.assertContains(page, 'Chat Latency')
+        self.assertContains(page, 'Effort still open')
+        self.post(id=f.pk, status='live', title='  Chat   Latency v2 ')
+        f.refresh_from_db()
+        self.assertEqual((f.status, f.title, f.goals.count()), ('live', 'Chat Latency v2', 0))  # a save replaces the goals sent
+        self.assertEqual(Feature.objects.count(), 1)
+        self.assertRedirects(self.client.post('/usage/features/%d/delete/' % f.pk), self.url, fetch_redirect_response=False)
+        self.assertFalse(Feature.objects.exists())
+
+    def test_the_score_is_reach_times_impact_times_confidence_over_effort(self):
+        from .models import Feature
+        f = Feature(title='x', area='y', reach=90, impact='high', confidence='high', effort_days=10)
+        self.assertEqual(f.score, 0.8)  # All Companies v1: Map, from the roadmap sheet
+        f.reach, f.impact, f.confidence, f.effort_days = 50, 'medium', 'high', 7
+        self.assertEqual(f.score, 0.4)
+        f.effort_days = None
+        self.assertIsNone(f.score)
+        f.effort_days, f.impact = 2, ''
+        self.assertIsNone(f.score)
+
+    def test_required_fields_and_bad_values_are_refused_and_the_dialog_reopens(self):
+        from .models import Feature
+        r = self.post(title='', area='')
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'data-open-on-load')
+        self.assertContains(r, 'This field is required')
+        for bad in ({'priority': ''}, {'status': 'nope'}, {'effort_days': '-1'}, {'reach': '60'}, {'impact': 'huge'}, {'owner': '99999'},
+                    {'start_date': '2026-12-10', 'expected_release': '2026-12-01'}, {'design_status': 'done'}):
+            self.assertEqual(self.post(**bad).status_code, 200, bad)
+        self.assertFalse(Feature.objects.exists())
+
+    def test_blocker_notes_are_dropped_when_not_blocked(self):
+        from .models import Feature
+        self.post(blocked='on', blocker_notes='Waiting on data')
+        self.assertEqual(Feature.objects.get().blocker_notes, 'Waiting on data')
+        self.post(id=Feature.objects.get().pk, blocker_notes='stale')
+        f = Feature.objects.get()
+        self.assertEqual((f.blocked, f.blocker_notes), (False, ''))
+
+    def test_every_view_renders_with_features_in_every_state(self):
+        from .models import Feature
+        today = datetime.date.today()
+        for i, (status, priority) in enumerate([('live', 'high'), ('under_development', 'medium'), ('partially_done', 'low'), ('on_hold', ''), ('not_started', 'high')]):
+            f = Feature.objects.create(title='F%d' % i, area='Area %d' % (i % 2), priority=priority, status=status, effort_days=i + 1, reach=90, impact='high',
+                                       confidence='medium', start_date=today - datetime.timedelta(days=10 * i),
+                                       expected_release=today + datetime.timedelta(days=5 - 20 * i), blocked=i == 1)
+            f.goals.add(self.g0)
+        Feature.objects.create(title='Undated', area='Area 0', priority='low')
+        page = self.client.get(self.url)
+        self.assertEqual(page.status_code, 200)
+        for text in ('F0', 'F4', 'Undated', 'Blocked', 'ft-dot', 'ft-tl__bar', 'G0: Prevent Churn', 'No goal yet', 'Area 1', 'feature without dates'):
+            self.assertContains(page, text)
+
+    def test_feature_track_is_in_the_sidebar_not_the_usage_tabs(self):
+        self.assertContains(self.client.get(self.url), 'aria-current="page"', count=1)  # only the Feature track item is current
+        self.assertContains(self.client.get('/usage/'), 'href="/usage/features/"', count=1)  # the sidebar link; no tab in the usage bar

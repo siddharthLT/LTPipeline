@@ -670,3 +670,85 @@ class UsageDigestRecipient(models.Model):
 
     def __str__(self):
         return self.email
+
+
+# ---- Feature track: the product roadmap, shown in the usage app ----
+
+# Standard goals, created by migration 0019; more can be added in the admin.
+FEATURE_GOALS = [('G0', 'Prevent Churn'), ('G1', 'Upsell'), ('G2', 'Pilot To Contract'), ('G3', 'Enterprise Readiness'),
+                 ('G4', 'Secure Pilot'), ('G5', 'Reduce Ops'), ('G6', 'Marketing Collateral')]
+
+
+class FeatureGoal(models.Model):
+    code = models.CharField(max_length=8, unique=True, help_text='e.g. G0')
+    name = models.CharField(max_length=80)
+
+    class Meta:
+        ordering = ['code']
+
+    def __str__(self):
+        return '%s: %s' % (self.code, self.name)
+
+
+class Feature(models.Model):
+    PRIORITIES = [('high', 'High'), ('medium', 'Medium'), ('low', 'Low')]
+    STATUSES = [('not_started', 'Not started'), ('under_development', 'Under Development'), ('partially_done', 'Partially Done'),
+                ('live', 'Live'), ('on_hold', 'On Hold')]
+    STAGES = [('queued', 'Queued'), ('in_progress', 'In-progress'), ('in_review', 'In-Review'), ('completed', 'Completed')]
+    SOURCES = [('demo_user', 'Demo User'), ('internal_team', 'Internal Team'), ('paid_user', 'Paid User'), ('posthog', 'PostHog')]
+    REACHES = [(90, '90%'), (75, '75%'), (50, '50%'), (25, '25%')]
+    LEVELS = [('high', 'High'), ('medium', 'Medium'), ('low', 'Low')]
+    REVIEWS = [('not_due', 'Not due'), ('pending', 'Pending'), ('done', 'Done')]
+    LEVEL_POINTS = {'high': 3, 'medium': 2, 'low': 1}  # impact and confidence count as 3, 2, 1 in the RICE score
+
+    # what it is
+    title = models.CharField(max_length=300)
+    area = models.CharField(max_length=120, help_text='The product area it belongs to, e.g. Agent Tools')
+    priority = models.CharField(max_length=6, choices=PRIORITIES, blank=True)
+    goals = models.ManyToManyField(FeatureGoal, blank=True, related_name='features')
+    effort_days = models.DecimalField('Effort (person-days)', max_digits=6, decimal_places=2, null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUSES, default='not_started')
+    # why
+    problem = models.TextField('Genesis / problem statement', blank=True)
+    details = models.TextField(blank=True)
+    metrics = models.TextField('Success metrics / KPIs', blank=True)
+    source = models.CharField('Requested by / source', max_length=14, choices=SOURCES, blank=True)
+    # plan
+    owner = models.ForeignKey('accounts.User', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    start_date = models.DateField('Implementation start', null=True, blank=True)
+    expected_release = models.DateField(null=True, blank=True)
+    dependencies = models.TextField(blank=True)
+    risks = models.TextField('Risks / constraints', blank=True)
+    # stages
+    design_status = models.CharField(max_length=12, choices=STAGES, default='queued')
+    dev_status = models.CharField('Development status', max_length=12, choices=STAGES, default='queued')
+    qa_status = models.CharField('QA status', max_length=12, choices=STAGES, default='queued')
+    blocked = models.BooleanField(default=False)
+    blocker_notes = models.TextField(blank=True)
+    # score (RICE)
+    reach = models.PositiveSmallIntegerField('Reach', choices=REACHES, null=True, blank=True)
+    impact = models.CharField(max_length=6, choices=LEVELS, blank=True)
+    confidence = models.CharField(max_length=6, choices=LEVELS, blank=True)
+    # after release
+    actual_release = models.DateField(null=True, blank=True)
+    review_status = models.CharField('Post-release review', max_length=8, choices=REVIEWS, blank=True)
+    impact_assessment = models.TextField(blank=True)
+    communicated = models.BooleanField('Communicated to the user', default=False)
+    iteration_needed = models.BooleanField(default=False)
+    next_steps = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['title']
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def score(self):
+        """Reach x Impact x Confidence / Effort, with High, Medium and Low as 3, 2 and 1. None until all four are filled in."""
+        if not (self.reach and self.impact and self.confidence and self.effort_days):
+            return None
+        return round(self.reach / 100 * self.LEVEL_POINTS[self.impact] * self.LEVEL_POINTS[self.confidence] / float(self.effort_days), 1)

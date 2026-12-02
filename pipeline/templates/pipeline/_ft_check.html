@@ -1,0 +1,4 @@
+<div class="ft-field ft-field--wide"{% if cond %} data-ft-cond="{{ cond }}"{% endif %}>
+  <label class="check-row"><input type="checkbox" name="{{ field.html_name }}" id="{{ field.id_for_label }}" {% if field.value %}checked{% endif %}><span>{{ field.label }}</span></label>
+  {% for e in field.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+</div>

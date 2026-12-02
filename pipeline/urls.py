@@ -2,6 +2,7 @@ from django.conf import settings
 from django.urls import path
 from django.views.generic import RedirectView
 
+from . import feature_views as fv
 from . import views
 
 app_name = 'pipeline'
@@ -12,6 +13,9 @@ usage_urls = [
     path('usage/user/', views.usage_user, name='usage_user'),
     path('usage/live.json', views.usage_live, name='usage_live'),
     path('usage/insights/', views.usage_insights, name='usage_insights'),
+    path('usage/features/', fv.features, name='features'),
+    path('usage/features/save/', fv.feature_save, name='feature_save'),
+    path('usage/features/<int:pk>/delete/', fv.feature_delete, name='feature_delete'),
     path('usage/digest/cron/', views.usage_digest_cron, name='usage_digest_cron'),
 ]
 

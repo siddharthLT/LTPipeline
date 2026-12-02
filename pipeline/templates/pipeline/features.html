@@ -1,0 +1,149 @@
+{% extends "app.html" %}
+{% load static %}
+{% block title %}Feature track · Lunartree{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/features.css' %}">{% endblock %}
+{% block page_class %}page--usage page--features{% endblock %}
+{% block content %}
+<header class="thesis-head">
+  <span class="eyebrow">Roadmap</span>
+  <h1 class="t-h1">Feature track</h1>
+  <p class="t-meta">The product roadmap: what is planned, being built and live, and which goal each feature serves.</p>
+</header>
+
+<div data-features>
+  <section class="usage__stats ft-stats">
+    <div class="card usage__stat"><span class="t-meta">Features</span><strong>{{ stats.total }}</strong></div>
+    <div class="card usage__stat"><span class="t-meta">Live</span><strong>{{ stats.live }}</strong></div>
+    <div class="card usage__stat"><span class="t-meta">Being built</span><strong>{{ stats.building }}</strong></div>
+    <div class="card usage__stat"><span class="t-meta">Not started</span><strong>{{ stats.not_started }}</strong></div>
+    <div class="card usage__stat"><span class="t-meta">On hold</span><strong>{{ stats.hold }}</strong></div>
+    <div class="card usage__stat"><span class="t-meta">Effort still open</span><strong>{{ stats.open_days|floatformat:"-2" }} days</strong></div>
+    {% if stats.blocked %}<div class="card usage__stat ft-stat--warn"><span class="t-meta">Blocked</span><strong>{{ stats.blocked }}</strong></div>{% endif %}
+  </section>
+
+  <div class="ft-toolbar">
+    <nav class="seg" aria-label="Feature views">
+      <button type="button" class="seg__item" data-ft-view="board">Board</button>
+      <button type="button" class="seg__item" data-ft-view="table">Table</button>
+      <button type="button" class="seg__item" data-ft-view="goals">Goals</button>
+      <button type="button" class="seg__item" data-ft-view="map">Priority map</button>
+      <button type="button" class="seg__item" data-ft-view="timeline">Timeline</button>
+    </nav>
+    <button type="button" class="btn btn--primary btn--sm ft-add" data-ft-add>Add feature</button>
+  </div>
+
+  <div class="ft-filters" data-ft-filters>
+    <input type="search" class="field__input field__input--plain ft-search" placeholder="Search features" aria-label="Search features" data-ft-filter="text">
+    <select class="field__input field__input--plain field__select" aria-label="Priority" data-ft-filter="priority"><option value="">All priorities</option>{% for v, l in priorities %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+    <select class="field__input field__input--plain field__select" aria-label="Status" data-ft-filter="status"><option value="">All statuses</option>{% for v, l in statuses %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+    <select class="field__input field__input--plain field__select" aria-label="Area" data-ft-filter="area"><option value="">All areas</option>{% for a in areas %}<option value="{{ a }}">{{ a }}</option>{% endfor %}</select>
+    <select class="field__input field__input--plain field__select" aria-label="Goal" data-ft-filter="goal"><option value="">All goals</option>{% for g in goals %}<option value="{{ g.pk }}">{{ g }}</option>{% endfor %}</select>
+    <span class="t-meta mono" data-ft-count></span>
+  </div>
+
+  {% if not features %}
+  <section class="card ft-empty" data-ft-empty>
+    <h2 class="t-h3">No features yet</h2>
+    <p class="t-meta">Add the first feature from your roadmap. Each one gets a priority, goals, an effort estimate, stages and a score.</p>
+    <button type="button" class="btn btn--primary" data-ft-add>Add feature</button>
+  </section>
+  {% endif %}
+
+  <section data-ft-section="board" class="ft-board" aria-label="Board" {% if not features %}hidden{% endif %}>
+    {% for col in board %}
+    <div class="ft-col ft-col--{{ col.status }}">
+      <h2 class="ft-col__h"><span>{{ col.label }}</span> <span class="mono ft-col__n" data-ft-col-count="{{ col.status }}">{{ col.items|length }}</span></h2>
+      <div class="ft-col__body">
+        {% for f in col.items %}
+        <article class="ft-card ft-item" role="button" tabindex="0" data-id="{{ f.pk }}" data-priority="{{ f.priority }}" data-status="{{ f.status }}" data-area="{{ f.area }}" data-goals="{{ f.goal_ids }}" data-text="{{ f.search_text }}" aria-label="Edit {{ f.title }}">
+          <div class="ft-card__top">{% include "pipeline/_ft_priority.html" %}{% if f.blocked and f.status != 'live' %}<span class="tag ft-tag--blocked">Blocked</span>{% endif %}</div>
+          <p class="ft-card__t">{{ f.title }}</p>
+          <p class="t-meta">{{ f.area }}</p>
+          {% if f.goal_list %}<div class="tags">{% for g in f.goal_list %}<span class="tag tag--outline" title="{{ g }}">{{ g.code }}</span>{% endfor %}</div>{% endif %}
+          <div class="ft-card__foot">
+            {% include "pipeline/_ft_stages.html" %}
+            <span class="t-meta mono">{% if f.effort_days %}{{ f.effort_days|floatformat:"-2" }}d{% endif %}{% if f.score is not None %} · {{ f.score }}{% endif %}</span>
+            <span class="t-meta clamp-1 ft-card__who">{% if f.owner %}{{ f.owner.name|default:f.owner.email }}{% endif %}</span>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+
+  <section data-ft-section="table" class="card usage__card" aria-label="Table" hidden>
+    <div class="usage__scroll"><table class="rules-table ft-table">
+      <thead><tr><th>Priority</th><th>Feature</th><th>Area</th><th>Goals</th><th class="num">Effort</th><th>Status</th><th>Stages</th><th>Owner</th><th>Expected</th><th class="num">Score</th></tr></thead>
+      <tbody>{% for f in features %}
+        <tr class="ft-item ft-row" tabindex="0" role="button" data-id="{{ f.pk }}" data-priority="{{ f.priority }}" data-status="{{ f.status }}" data-area="{{ f.area }}" data-goals="{{ f.goal_ids }}" data-text="{{ f.search_text }}" aria-label="Edit {{ f.title }}">
+          <td>{% include "pipeline/_ft_priority.html" %}</td>
+          <td class="ft-table__t">{{ f.title }}{% if f.blocked and f.status != 'live' %} <span class="tag ft-tag--blocked">Blocked</span>{% endif %}</td>
+          <td>{{ f.area }}</td>
+          <td>{% for g in f.goal_list %}<span class="tag tag--outline" title="{{ g }}">{{ g.code }}</span> {% endfor %}</td>
+          <td class="num">{{ f.effort_days|default_if_none:""|floatformat:"-2" }}</td>
+          <td><span class="ft-status ft-status--{{ f.status }}">{{ f.get_status_display }}</span></td>
+          <td>{% include "pipeline/_ft_stages.html" %}</td>
+          <td class="nowrap">{% if f.owner %}{{ f.owner.name|default:f.owner.email }}{% endif %}</td>
+          <td class="nowrap">{{ f.expected_release|date:"j M Y" }}</td>
+          <td class="num">{{ f.score|default_if_none:"" }}</td>
+        </tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section data-ft-section="goals" aria-label="Goals" hidden>
+    <div class="ft-key">{% for s, l in statuses %}<span class="legend"><i class="ft-swatch ft-swatch--{{ s }}"></i>{{ l }}</span>{% endfor %}</div>
+    <div class="card ft-card-block">
+      <h2 class="t-h3">By goal</h2>
+      <p class="t-meta">How many features serve each goal, and how far along they are. A feature can serve several goals.</p>
+      {% for r in by_goal %}{% include "pipeline/_ft_breakdown_row.html" %}{% empty %}<p class="t-meta">No features yet.</p>{% endfor %}
+    </div>
+    <div class="card ft-card-block">
+      <h2 class="t-h3">By area</h2>
+      {% for r in by_area %}{% include "pipeline/_ft_breakdown_row.html" %}{% empty %}<p class="t-meta">No features yet.</p>{% endfor %}
+    </div>
+  </section>
+
+  <section data-ft-section="map" aria-label="Priority map" hidden>
+    <div class="card ft-card-block">
+      <h2 class="t-h3">Effort against score</h2>
+      <p class="t-meta">Quick wins sit top left: a high score for little effort. Only features with effort, reach, impact and confidence can be placed{% if map.unscored %}; {{ map.unscored }} of {{ stats.total }} still need scoring{% endif %}.</p>
+      {% if map.dots %}
+      <div class="ft-map" role="group" aria-label="Features by effort and score">
+        <span class="ft-map__y t-meta">Score ↑</span><span class="ft-map__x t-meta">Effort (days) →</span>
+        <span class="ft-map__lo t-meta mono">0</span><span class="ft-map__xmax t-meta mono">{{ map.xmax|floatformat:"-1" }}</span><span class="ft-map__ymax t-meta mono">{{ map.ymax|floatformat:"-1" }}</span>
+        {% for d in map.dots %}<button type="button" class="ft-dot ft-dot--{{ d.f.priority|default:'none' }}" style="left:{{ d.x }}%;bottom:{{ d.y }}%" data-ft-open="{{ d.f.pk }}" title="{{ d.f.title }}: score {{ d.f.score }}, {{ d.f.effort_days|floatformat:'-2' }} days" aria-label="{{ d.f.title }}, score {{ d.f.score }}, {{ d.f.effort_days|floatformat:'-2' }} days"></button>{% endfor %}
+      </div>
+      <div class="ft-key"><span class="legend"><i class="ft-dotkey ft-dot--high"></i>High</span><span class="legend"><i class="ft-dotkey ft-dot--medium"></i>Medium</span><span class="legend"><i class="ft-dotkey ft-dot--low"></i>Low</span><span class="legend"><i class="ft-dotkey ft-dot--none"></i>No priority</span></div>
+      {% else %}<p class="t-meta">Nothing to place yet. Fill in effort, reach, impact and confidence on a feature.</p>{% endif %}
+    </div>
+  </section>
+
+  <section data-ft-section="timeline" aria-label="Timeline" hidden>
+    <div class="card ft-card-block">
+      <h2 class="t-h3">Release timeline</h2>
+      <p class="t-meta">From implementation start to expected release, or to the actual release once it is out. Red bars are past their expected date and not live.{% if timeline.undated %} {{ timeline.undated }} feature{{ timeline.undated|pluralize }} without dates are left out.{% endif %}</p>
+      {% if timeline.rows %}
+      <div class="ft-tl">
+        <div class="ft-tl__axis">{% for m in timeline.months %}<span style="left:{{ m.left }}%">{{ m.label }}</span>{% endfor %}</div>
+        {% for r in timeline.rows %}
+        <div class="ft-tl__row">
+          <button type="button" class="ft-tl__name" data-ft-open="{{ r.f.pk }}">{{ r.f.title }}</button>
+          <div class="ft-tl__track">
+            <i class="ft-tl__today" style="left:{{ timeline.today }}%"></i>
+            <i class="ft-tl__bar ft-tl__bar--{{ r.f.status }}{% if r.late %} is-late{% endif %}" style="left:{{ r.left }}%;width:{{ r.width }}%" title="{{ r.f.title }}: {{ r.start|date:'j M' }} to {{ r.end|date:'j M Y' }}"></i>
+          </div>
+        </div>{% endfor %}
+      </div>
+      {% else %}<p class="t-meta">No dates yet. Add a start and expected release date to a feature.</p>{% endif %}
+    </div>
+  </section>
+
+  <datalist id="ft-areas">{% for a in areas %}<option value="{{ a }}">{% endfor %}</datalist>
+</div>
+
+{% include "pipeline/_ft_dialog.html" %}
+{{ features_json|json_script:"ft-data" }}
+<script src="{% static 'js/features.js' %}" defer></script>
+{% endblock %}

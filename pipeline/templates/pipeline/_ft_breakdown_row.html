@@ -1,0 +1,4 @@
+<div class="ft-brow">
+  <div class="ft-brow__name"><strong>{{ r.name }}</strong><span class="t-meta mono">{{ r.n }} feature{{ r.n|pluralize }} · {{ r.live }}% live{% if r.open_days %} · {{ r.open_days|floatformat:"-2" }}d open{% endif %}</span></div>
+  <div class="ft-bar" role="img" aria-label="{% for b in r.bars %}{{ b.n }} {{ b.status }}{% if not forloop.last %}, {% endif %}{% endfor %}">{% for b in r.bars %}<span class="ft-bar__seg ft-swatch--{{ b.status }}" style="width:{{ b.pct }}%" title="{{ b.n }} {{ b.status }}">{{ b.n }}</span>{% endfor %}</div>
+</div>

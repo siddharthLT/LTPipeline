@@ -1,8 +1,21 @@
 from django.contrib import admin, messages
 
-from .models import Account, DigestRecipient, UsageAlias, UsageDigestRecipient, UsageExclusion
+from .models import Account, DigestRecipient, Feature, FeatureGoal, UsageAlias, UsageDigestRecipient, UsageExclusion
 
 admin.site.register(Account)
+
+
+@admin.register(FeatureGoal)
+class FeatureGoalAdmin(admin.ModelAdmin):
+    """The goals a feature can serve (G0 to G6). Add or rename them here and they appear in the Feature track dialog."""
+    list_display = ('code', 'name')
+
+
+@admin.register(Feature)
+class FeatureAdmin(admin.ModelAdmin):
+    list_display = ('title', 'area', 'priority', 'status', 'effort_days', 'owner', 'expected_release')
+    list_filter = ('priority', 'status', 'area')
+    search_fields = ('title', 'area')
 
 
 @admin.register(DigestRecipient)
