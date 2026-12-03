@@ -1330,3 +1330,105 @@ class FeatureTrackTests(Base):
         self.assertEqual(sorted(set(Feature.objects.values_list('area', flat=True))),
                          ['Copilot', 'Dashboards', 'Decision Maker Agents & Outreach tools', 'Organizations Database',
                           'Signals Expansion & Enhancement', 'UI improvements'])
+
+
+class DemoTests(Base):
+    def test_needs_a_sign_in_and_home_opens_the_first_segment(self):
+        self.assertRedirects(self.client.get('/demo/'), '/demo/finding-opportunities/')
+        self.client.logout()
+        self.assertEqual(self.client.get('/demo/finding-opportunities/').status_code, 302)
+
+    def test_every_segment_has_the_sidebar_a_demo_view_and_its_steps_on_the_right(self):
+        from .demo_content import SEGMENTS
+        self.assertEqual(len(SEGMENTS), 7)
+        for s in SEGMENTS:
+            page = self.client.get('/demo/%s/' % s['slug'])
+            self.assertNotContains(page, 'Copilot messages')
+            self.assertContains(page, 'aria-label="Demo view"')
+            self.assertContains(page, 'aria-current="page"', count=2)  # the sidebar item and its small-screen tab
+            for other in SEGMENTS:
+                self.assertContains(page, '/demo/%s/' % other['slug'])
+            for step in s['steps']:
+                self.assertContains(page, step.replace('&', '&amp;'))  # in the steps list, and in the demo view until its screen is built
+
+    def test_unknown_segment_is_404_and_the_main_sidebar_links_to_the_demo(self):
+        self.assertEqual(self.client.get('/demo/nope/').status_code, 404)
+        self.assertContains(self.client.get('/'), 'href="/demo/"')
+
+    def test_finding_opportunities_step_one_shows_the_companies_table_with_filters(self):
+        from .demo_data import COMPANIES
+        page = self.client.get('/demo/finding-opportunities/')
+        self.assertEqual(len(COMPANIES), 6)
+        for c in COMPANIES:
+            self.assertContains(page, c['name'])
+            self.assertContains(page, c['country'])
+            self.assertContains(page, 'Meets %d of %d fit criteria' % (sum(f['ok'] for f in c['fit']), len(c['fit'])))
+        for header in ('Company Name', 'Company Fit', 'Region', 'Country'):
+            self.assertContains(page, '>%s</th>' % header)
+        for f in ('geo', 'fit', 'mod'):
+            self.assertContains(page, 'data-dt-filter="%s"' % f)
+        self.assertContains(page, 'data-dt-detail', count=6 + 20)  # every row opens to its assessment: this table's six, and step 2's results
+        self.assertContains(page, COMPANIES[2]['fit'][0]['why'])
+        self.assertContains(page, 'data-fit="partial"')  # at least one company that does not meet every criterion
+        self.assertContains(page, 'data-fit="strong"')
+        self.assertNotContains(self.client.get('/demo/deal-intelligence/'), 'data-dt-row')  # other segments keep their placeholders
+
+    def test_step_two_has_the_prompts_and_step_three_the_company_in_view(self):
+        from .demo_data import COMPANIES, PROMPTS
+        page = self.client.get('/demo/finding-opportunities/')
+        self.assertContains(page, 'Novel Biologics Workspace')
+        self.assertContains(page, 'data-ws-prompt=', count=len(PROMPTS))
+        self.assertContains(page, 'Recommended For You')
+        for p in PROMPTS:
+            self.assertContains(page, 'data-text="%s"' % p['text'])
+            self.assertTrue(p['companies'])
+        self.assertContains(page, 'data-ws-result=', count=len(PROMPTS))
+        self.assertContains(page, 'data-dt-row', count=len(COMPANIES) + sum(len(p['companies']) for p in PROMPTS))
+        self.assertContains(page, 'data-ft-panel=', count=len(COMPANIES))  # step 3: one panel per company, one shown
+        self.assertContains(page, 'data-ft-row=', count=len(COMPANIES))
+
+    def test_step_four_shows_decision_makers_and_every_screen_ends_with_its_button_and_the_bar(self):
+        from .demo_data import DECISION_MAKERS
+        page = self.client.get('/demo/finding-opportunities/')
+        self.assertContains(page, 'data-dm-co=', count=len(DECISION_MAKERS))
+        self.assertContains(page, 'data-dm-panel=', count=len(DECISION_MAKERS))
+        for c in DECISION_MAKERS:
+            self.assertContains(page, c['name'])
+            self.assertTrue(c['groups'])
+            for g in c['groups']:
+                self.assertContains(page, g['function'].replace('&', '&amp;'))
+        self.assertContains(page, 'Suggested for outreach')
+        self.assertContains(page, 'Enrich Email')
+        self.assertContains(page, 'Write outreach')
+        for label, goes_to in (('Show me more companies like this', 2), ('Tell me why these companies fit', 3), ('Find the decision makers', 4), ('Draft outreach', 5)):
+            self.assertContains(page, 'data-goto-step="%d">%s' % (goes_to, label))
+        self.assertContains(page, 'href="https://app.lunartree.bio"')
+        self.assertContains(page, 'Go to BioLens for Excellgene')
+        self.assertContains(self.client.get('/demo/deal-intelligence/'), 'Go to BioLens for Excellgene')  # the bar is on every segment
+
+    def test_step_four_groups_start_collapsed_with_dummy_contacts_and_step_five_drafts_the_email(self):
+        import json
+        import re
+        from .demo_data import DECISION_MAKERS
+        page = self.client.get('/demo/finding-opportunities/')
+        people = sum(c['total'] for c in DECISION_MAKERS)
+        self.assertContains(page, 'aria-expanded="false" aria-controls="dm-g-')  # the function groups start collapsed
+        self.assertNotContains(page, 'aria-expanded="true" aria-controls="dm-g-')
+        self.assertContains(page, 'class="dm__contact"', count=people)  # every contact carries a dummy email and LinkedIn
+        self.assertRegex(page.content.decode(), r'[a-z]\.[a-z]+@[a-z0-9.-]+\.[a-z]+')
+        self.assertContains(page, 'linkedin.com/in/')
+        # every "Write outreach" leads to step 5, and so does the "Draft outreach" button
+        self.assertContains(page, 'dm__btn dm__btn--write" data-goto-step="5"', count=people)
+        # step 5: the composer and a drafted email for each person, embedded for the page to type out
+        for hook in ('data-oc-company', 'data-oc-person', 'data-oc-email', 'data-oc-subject', 'data-oc-message', 'data-oc-instr', 'data-oc-copy', 'Further instructions'):
+            self.assertContains(page, hook)
+        raw = re.search(r'<script id="demo-outreach-data" type="application/json">(.*?)</script>', page.content.decode(), re.S).group(1)
+        data = json.loads(raw)
+        self.assertEqual(sum(len(c['people']) for c in data['companies']), people)
+        one = data['companies'][0]['people'][0]
+        self.assertIn(one['name'].split()[0].rstrip(','), one['draft']['body'].split('\n')[0])
+        bodies = [p['draft']['body'] for c in data['companies'] for p in c['people']]
+        self.assertEqual(len(bodies), len(set(bodies)))  # nobody gets the same email
+        self.assertContains(page, 'data-oc-copy disabled>Send Email</button>')
+        self.assertIn('Excellgene', one['draft']['body'])
+        self.assertLess(len(one['draft']['short']), len(one['draft']['body']))

@@ -1,0 +1,64 @@
+{% comment %}The companies table of the demo. Pass rows, uid (unique on the page), title, and filters (true to show the three filters).{% endcomment %}
+<div class="dt" data-demo-table>
+  <div class="dt__head"><h2 class="dt__title">{{ title }}</h2><span class="t-meta mono dt__count" data-dt-count>{{ rows|length }} companies</span></div>
+  {% if filters %}
+  <div class="dt__filters">
+    <label class="dt__f"><span class="dt__f-l">Region</span>
+      <select class="field__input field__input--plain field__select" data-dt-filter="geo">
+        <option value="">All regions</option>{% for g in geographies %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+      </select></label>
+    <label class="dt__f"><span class="dt__f-l">Company fit</span>
+      <select class="field__input field__input--plain field__select" data-dt-filter="fit">
+        <option value="">Any fit</option><option value="strong">Meets every criterion</option><option value="partial">Meets some criteria</option>
+      </select></label>
+    <label class="dt__f"><span class="dt__f-l">Modality</span>
+      <select class="field__input field__input--plain field__select" data-dt-filter="mod">
+        <option value="">All modalities</option>{% for m in modalities %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+      </select></label>
+    <button type="button" class="btn btn--quiet btn--sm" data-dt-clear hidden>Clear</button>
+  </div>
+  {% endif %}
+  <div class="dt__scroll">
+    <table class="dt__table">
+      <thead><tr>
+        <th class="dt__chk"><span class="dt__chkwrap"><input type="checkbox" class="dt__box" data-dt-all aria-label="Select all companies"><svg class="dt__chk-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></span></th>
+        <th>Company Name</th><th class="dt__c">Company Fit</th><th>Region</th><th>Country</th><th class="dt__go"></th>
+      </tr></thead>
+      <tbody>
+        <tr class="dt__group"><td colspan="6"><span class="dt__grouplabel"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg>SCORED</span></td></tr>
+        {% for c in rows %}
+        <tr class="dt__row" data-dt-row tabindex="0" aria-expanded="false" data-geo="{{ c.geography }}" data-fit="{{ c.fit_level }}" data-mods="{{ c.mods }}" aria-controls="dt-detail-{{ uid }}-{{ forloop.counter }}">
+          <td class="dt__chk"><input type="checkbox" class="dt__box" aria-label="Select {{ c.name }}"></td>
+          <td><span class="dt__co">
+            <span class="dt__logo" aria-hidden="true">{{ c.initial }}<img src="https://www.google.com/s2/favicons?domain={{ c.domain }}&amp;sz=64" alt="" width="24" height="24" loading="lazy" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"></span>
+            <span class="dt__name">{{ c.name }}</span></span></td>
+          <td class="dt__c"><span class="dt__fit" title="Meets {{ c.met }} of {{ c.total }} fit criteria">
+            <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+              <circle cx="16" cy="16" r="12" fill="none" stroke-width="6" class="dt__arc--ok"/>
+              {% for a in c.arcs %}<circle cx="16" cy="16" r="12" fill="none" stroke-width="6" class="dt__arc--no" stroke-dasharray="{{ a.dash }} {{ a.gap }}" stroke-dashoffset="{{ a.off }}" transform="rotate(-90 16 16)"/>{% endfor %}
+            </svg><span class="mono dt__fitn">{{ c.met }}/{{ c.total }}</span></span></td>
+          <td>{{ c.region }}</td>
+          <td>{{ c.country }}</td>
+          <td class="dt__go"><svg class="dt__chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></td>
+        </tr>
+        <tr class="dt__detail" id="dt-detail-{{ uid }}-{{ forloop.counter }}" data-dt-detail hidden>
+          <td colspan="6">
+            <div class="dt__assess"><div class="dt__assess-in">
+              <p class="dt__assess-h"><strong>Company fit assessment</strong><span class="t-meta">{{ c.name }} meets {{ c.met }} of {{ c.total }} criteria</span></p>
+              <ul class="dt__qs">
+                {% for f in c.fit %}
+                <li class="dt__q dt__q--{% if f.ok %}ok{% else %}no{% endif %}">
+                  <span class="dt__mark" aria-hidden="true">{% if f.ok %}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{% else %}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>{% endif %}</span>
+                  <div><p class="dt__q-t">{{ f.criterion }}<span class="sr-only">: {% if f.ok %}met{% else %}not met{% endif %}</span></p><p class="dt__q-why">{{ f.why }}</p></div>
+                </li>
+                {% endfor %}
+              </ul>
+            </div></div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if filters %}<p class="dt__none t-meta" data-dt-none hidden>No companies match these filters.</p>{% endif %}
+  </div>
+</div>

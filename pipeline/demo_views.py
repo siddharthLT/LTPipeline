@@ -1,0 +1,203 @@
+"""The demo: a guided walkthrough of BioLens with its own sidebar, a demo view and the steps of each segment on the right."""
+import math
+import re
+import unicodedata
+import zlib
+
+from django.contrib.auth.decorators import login_required
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.template import TemplateDoesNotExist
+from django.template.loader import get_template
+
+from .demo_content import BIOLENS_URL, BY_SLUG, CUSTOMER, SEGMENTS
+from .demo_data import COMPANIES, DECISION_MAKERS, PROMPTS
+
+RING_R = 11.5  # radius of the company-fit ring, in the 32px icon
+
+
+def _decorate(c):
+    """A demo company with what the page needs to draw it: a fit ring (green, with a red arc for each criterion not met)."""
+    circ = 2 * math.pi * RING_R
+    n = len(c['fit'])
+    seg = circ / n
+    met = sum(1 for f in c['fit'] if f['ok'])
+    return dict(c, met=met, total=n, fit_level='strong' if met == n else 'partial', initial=c['name'][:1].upper(),
+                arcs=[{'dash': round(seg, 2), 'gap': round(circ - seg, 2), 'off': round(-i * seg, 2)}  # a red arc for each criterion not met
+                      for i, f in enumerate(c['fit']) if not f['ok']],
+                mods='|'.join(c['modalities']))
+
+
+SUFFIX = re.compile(r'^(m\.?d\.?|ph\.?d\.?|mba|dr\.?|jr\.?|sr\.?|ii|iii)$', re.I)
+
+
+def _slug(text):
+    return re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD', text).encode('ascii', 'ignore').decode().lower())
+
+
+def _short(name):
+    """'Avenzo Therapeutics, Inc.' -> 'Avenzo': the name without its legal ending or a generic last word."""
+    name = re.sub(r',?\s+(Inc|LLC|Ltd|AG|GmbH)\.?$', '', name, flags=re.I)
+    return re.sub(r'\s+(Therapeutics|Biosciences|Bioscience|Biopharma|Biopharmaceuticals|Pharmaceuticals|Pharma)$', '', name, flags=re.I)
+
+
+def _modality(mods):
+    """The modality to write about: the first antibody-type one if there is one, in plain lower case."""
+    pick = next((m for m in mods if 'antibody' in m.lower()), mods[0] if mods else 'biologics')
+    if 'adc' in pick.lower():
+        return 'ADC'
+    return re.sub(r'\s*\(.*?\)', '', pick).strip().lower()
+
+
+def _plural(word):
+    return word[:-1] + 'ies' if word.endswith('y') else word + 's'
+
+
+# Each draft is shaped by the person's title (what they are likely to care about), then varied in wording by a stable pick per person,
+# so no two emails read the same. Only facts in the export are used: name, title, company, modalities.
+ANGLES = [
+    (r'cmc|manufactur|operations|supply|process|technical operations|quality', 'cmc'),
+    (r'chief executive|ceo|founder|president|chair|chief', 'leader'),
+    (r'clinical', 'clinical'),
+    (r'research|scien|discovery|biolog|preclinical|r&d|translational|chief scientific', 'research'),
+    (r'business|develop(ment)? officer|alliance|partner|commercial|licens', 'bd'),
+    (r'financ|legal|cfo|counsel|procure', 'finance'),
+]
+HOOKS = {
+    'cmc': ['Getting {mod} programs into dependable clinical supply usually comes down to the cell line behind them.',
+            'For {mod} programs, a cell line that scales cleanly saves a lot of rework at tech transfer.',
+            'Expression titer and clone stability tend to decide how smoothly a {mod} program moves into GMP.'],
+    'leader': ['Early cell-line decisions tend to set the timeline and cost of getting {mod} programs to the clinic.',
+               'As {short} advances its {mod} pipeline, the cell line is one of the few choices that is hard to undo later.',
+               'Most {mod} teams we talk to want the cell-line step off their critical path.'],
+    'clinical': ['Clinical supply for {mod} programs depends on a cell line that is ready when the trial is.',
+                 'A delay in cell-line development can hold up first-in-human supply for a {mod} program.',
+                 'Having clinical material on schedule for {mod} programs starts with the cell line.'],
+    'research': ['Moving a {mod} candidate from discovery to something developable often hinges on how well it expresses.',
+                 'Some {mod} candidates look great in research but turn out hard to express at scale.',
+                 'Early expression data can show quickly whether a {mod} lead is ready to progress.'],
+    'bd': ['Partnering a {mod} asset goes more smoothly when the manufacturing story is already solid.',
+           'Partners and licensees tend to ask early how a {mod} program will be manufactured.',
+           'A de-risked cell line makes a {mod} program easier to talk about with partners.'],
+    'finance': ['Cell-line development is one of the lines in a {mod} budget that can be fixed up front.',
+                'Predictable timelines and no royalties make the cost of a {mod} program easier to plan.',
+                'Royalty-free cell lines keep the long-term cost of a {mod} program simple.'],
+    'default': ['As the {mod} programs advance, expression and cell-line development can become part of the path to clinical supply.',
+                'For {mod} programs, the cell line is an early choice with long consequences.',
+                'Cell-line development often sits quietly on the critical path of a {mod} program.'],
+}
+OFFERS = [
+    'we develop CHO and HEK cell lines for complex biologics, including {mods}, with contractually guaranteed timelines and yields and no royalties.',
+    'our team builds CHO and HEK cell lines for complex biologics such as {mods}. Timelines and yields are contractually guaranteed, and there are no royalties.',
+    'we specialise in CHO and HEK cell-line development for complex biologics, {mods} included. We guarantee timelines and yields in the contract and charge no royalties.',
+]
+EXTRA = [
+    ' We can support the path from cell-line development through cGMP master cell banking and process transfer.',
+    ' We can also take it on through master cell banking and hand over to your process team.',
+    ' Work can continue through cGMP cell banking and process transfer when you are ready.',
+]
+ASKS = [
+    'Would a 20-minute conversation be useful to compare approaches for {short}\u2019s {mod} work?',
+    'Open to a short call this month to see whether this fits {short}\u2019s plans?',
+    'Would it be worth a quick chat about how this could apply to {short}?',
+    'Happy to share a few relevant case studies if that would be useful. Should I send them over?',
+]
+GREETS = ['Hi {first},', 'Hello {first},', '{first},', 'Dear {first},']
+SIGNOFFS = ['Best,', 'Kind regards,', 'Thanks,', 'Best regards,']
+SUBJECTS = [
+    'Cell-line development for {short}\u2019s {mod} programs',
+    '{short} and {mod} cell lines',
+    'Question about {short}\u2019s {mod} manufacturing',
+    'Guaranteed timelines for {short}\u2019s {mod} cell lines',
+    'Supporting {short}\u2019s {mod} programs',
+]
+OBSERVATIONS = [
+    '{short}\u2019s work on {mod} programs caught my attention.',
+    'I have been following {short}\u2019s {mod} work.',
+    'I came across {short} while looking at companies working on {mods}.',
+    '{short} stood out among the {mod} developers I have been reading about.',
+]
+
+
+def _angle(title):
+    t = title.lower()
+    return next((name for pat, name in ANGLES if re.search(pat, t)), 'default')
+
+
+def _draft(customer, company, person):
+    """The email drafted for one person: the full version, and a shorter one for 'make shorter'."""
+    short, mod = _short(company['name']), _modality(company['modalities'])
+    seed = zlib.crc32((person['name'] + company['name']).encode())
+    pick = lambda options, k=0: options[(seed >> (k * 3)) % len(options)]
+    def fmt(text):
+        out = text.format(first=person['name'].split()[0].rstrip(','), short=short, mod=mod, mods=_plural(mod))
+        return re.sub(r'\ba (?=[aeiouAEIOU])', 'an ', out)
+    hook = fmt(pick(HOOKS[_angle(person['title'])], 1))
+    offer = fmt(pick(OFFERS, 2)) + pick(EXTRA, 3)
+    ask, greet, sign = fmt(pick(ASKS, 4)), fmt(pick(GREETS, 5)), pick(SIGNOFFS, 6)
+    return {
+        'subject': fmt(pick(SUBJECTS, 7)),
+        'body': '%s\n\n%s %s\n\nAt %s, %s\n\n%s\n\n%s' % (greet, fmt(pick(OBSERVATIONS, 8)), hook, customer, offer, ask, sign),
+        'short': '%s\n\n%s At %s, %s\n\n%s\n\n%s' % (greet, fmt(pick(OBSERVATIONS, 8)), customer, fmt(pick(OFFERS, 2)), ask, sign),
+    }
+
+
+def _decision_makers():
+    """The step 4 / 5 companies: every contact gets an id, a dummy email and LinkedIn address, and a drafted email."""
+    out = []
+    for c in DECISION_MAKERS:
+        i, people = 0, []
+        groups = []
+        for g in c['groups']:
+            tiers = []
+            for t in g['tiers']:
+                contacts = []
+                for p in t['contacts']:
+                    toks = [w for w in p['name'].replace(',', ' ').split() if not SUFFIX.match(w)]
+                    first, last = _slug(toks[0]), _slug(toks[-1]) if len(toks) > 1 else ''
+                    email = ('%s.%s@%s' % (first[:1], last, c['domain'])) if last else '%s@%s' % (first, c['domain'])
+                    linkedin = 'linkedin.com/in/%s' % '-'.join(x for x in (first, last) if x)
+                    person = dict(p, id=i, function=g['function'], email=email, linkedin=linkedin)
+                    contacts.append(person)
+                    people.append(dict(person, draft=_draft(CUSTOMER, c, person)))
+                    i += 1
+                tiers.append(dict(t, contacts=contacts))
+            groups.append(dict(g, tiers=tiers))
+        out.append(dict(c, groups=groups, people=people))
+    return out
+
+
+def _companies():
+    return [_decorate(c) for c in COMPANIES]
+
+
+def _prompts():
+    return [{'text': p['text'], 'companies': [_decorate(c) for c in p['companies']]} for p in PROMPTS]
+
+
+@login_required
+def demo_home(request):
+    return redirect('pipeline:demo_segment', slug=SEGMENTS[0]['slug'])
+
+
+@login_required
+def demo_segment(request, slug):
+    segment = BY_SLUG.get(slug)
+    if segment is None:
+        raise Http404('No such demo segment')
+    steps = []
+    ctas = segment.get('ctas', [])
+    for n, text in enumerate(segment['steps'], 1):
+        path = 'pipeline/demo/%s/%d.html' % (slug, n)  # the screen for this step, once it has been built
+        try:
+            template = get_template(path).template.name
+        except TemplateDoesNotExist:
+            template = None
+        steps.append({'n': n, 'text': text, 'template': template, 'cta': ctas[n - 1] if n <= len(ctas) else None})
+    companies = _companies()
+    dms = _decision_makers()
+    return render(request, 'pipeline/demo.html', {
+        'nav': 'demo', 'segments': SEGMENTS, 'segment': segment, 'steps': steps, 'companies': companies, 'prompts': _prompts(), 'decision_makers': dms, 'outreach_json': {'customer': CUSTOMER, 'companies': [{'name': c['name'], 'short': _short(c['name']), 'people': c['people']} for c in dms]}, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL,
+        'geographies': sorted({c['geography'] for c in companies}),
+        'modalities': sorted({m for c in companies for m in c['modalities']}),
+    })

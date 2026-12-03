@@ -19,6 +19,7 @@ usage_urls = [
     path('usage/digest/cron/', views.usage_digest_cron, name='usage_digest_cron'),
 ]
 
+from . import demo_views as dm
 from . import doc_views as dv
 from . import outreach_views as ov
 
@@ -40,6 +41,8 @@ pipeline_urls = [
     path('docs/<int:pk>/', dv.doc_view, name='doc_view'),
     path('docs/<int:pk>/raw/', dv.doc_raw, name='doc_raw'),
     path('docs/<int:pk>/delete/', dv.doc_delete, name='doc_delete'),
+    path('demo/', dm.demo_home, name='demo'),
+    path('demo/<slug:slug>/', dm.demo_segment, name='demo_segment'),
     path('digest/cron/', views.digest_cron, name='digest_cron'),
     path('', views.dashboard, name='dashboard'),
     path('search.json', views.search_index, name='search'),

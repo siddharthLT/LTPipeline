@@ -1,0 +1,25 @@
+{% comment %}Finding opportunities, step 2: describe the companies you want. A suggested search is typed out, then the companies it finds appear. Data: pipeline/demo_data.py (PROMPTS){% endcomment %}
+<div class="ws" data-ws>
+  <h2 class="ws__h">Let's build your workspace<span class="ws__who">, {{ customer }}</span>!</h2>
+  <div class="ws__box">
+    <div class="ws__text" data-ws-text role="textbox" aria-readonly="true" aria-label="Describe the companies you are interested in" data-placeholder="Describe the companies you are interested in…"></div>
+    <div class="ws__row">
+      <span class="ws__clip" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7"/></svg></span>
+      <button type="button" class="ws__go" data-ws-go disabled>
+        <svg class="ws__wand" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19L15 9M14 4v3M14 11v.01M18.5 7.5h3M17 3.5l1 1M20 11l1 1M9.5 4.5l1 1"/></svg>
+        <span class="ws__spin" aria-hidden="true"></span><span data-ws-go-label>Create Workspace</span>
+      </button>
+    </div>
+  </div>
+  <p class="ws__label">Recommended For You</p>
+  <div class="ws__prompts">
+    {% for p in prompts %}<button type="button" class="ws__prompt" data-ws-prompt="{{ forloop.counter0 }}" data-text="{{ p.text }}" title="{{ p.text }}" aria-pressed="false"><span class="ws__prompt-t">{{ p.text }}</span></button>{% endfor %}
+  </div>
+  <div class="ws__results" data-ws-results hidden>
+    {% for p in prompts %}
+    <div class="ws__result" data-ws-result="{{ forloop.counter0 }}" hidden>
+      {% include "pipeline/demo/_companies_table.html" with rows=p.companies uid=forloop.counter0|add:"100" title="Companies found" filters=False %}
+    </div>
+    {% endfor %}
+  </div>
+</div>

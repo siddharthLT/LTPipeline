@@ -6,7 +6,7 @@ db.sqlite3
 staticfiles/
 .vercel/
 # Customer buying theses are confidential; keep them out of the repo.
-demo/
+/demo/
 .DS_Store
 # Seed commands hold real customer thesis content; keep local.
 pipeline/management/commands/seed_*.py
