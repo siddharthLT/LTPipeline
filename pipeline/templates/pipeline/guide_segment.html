@@ -1,0 +1,62 @@
+{% extends "pipeline/guide_base.html" %}
+{% load static %}
+{% block title %}{{ segment.title }} · BioLens guide{% endblock %}
+{% block content %}
+<header class="gd-top">
+  <p class="gd-eyebrow"><a href="{% url 'pipeline:guide' %}">Guide</a> &middot; Use case {{ n }} of {{ total }} <span class="demo-phase demo-phase--{{ segment.phase }}">Phase {{ segment.phase }}</span></p>
+  <h1 class="gd-h1">{{ segment.title }}</h1>
+  <p class="gd-lede">{{ segment.summary }}</p>
+  {% if segment.phase == 2 %}<p class="gd-note">Phase 2: to be scoped with the Excellgene team after the contract. It is shown here so you can see where this is going.</p>{% endif %}
+</header>
+
+<section class="gd-over" aria-label="Overview">
+  <article class="gd-box"><h2>Purpose</h2><p>{{ guide.purpose }}</p></article>
+  <article class="gd-box"><h2>What it does</h2><ul>{% for d in guide.does %}<li>{{ d }}</li>{% endfor %}</ul></article>
+  <article class="gd-box gd-box--solves"><h2>What it solves</h2>
+    <p class="gd-ba"><span class="gd-ba__k gd-ba__k--before">Today</span>{{ guide.before }}</p>
+    <p class="gd-ba"><span class="gd-ba__k gd-ba__k--after">With BioLens</span>{{ guide.after }}</p>
+  </article>
+</section>
+
+<section class="gd-walk" data-demo data-keep-scroll aria-label="Walkthrough">
+  <h2 class="gd-h2">Walkthrough</h2>
+  <ol class="gd-stepper">
+    {% for step in steps %}
+    <li><button type="button" class="gd-stepbtn" data-step="{{ step.n }}" {% if forloop.first %}aria-current="step"{% endif %}><span class="gd-stepbtn__n mono">{{ step.n }}</span><span>{{ step.title }}</span></button></li>
+    {% endfor %}
+  </ol>
+  {% for step in steps %}
+  <div class="gd-detail" data-detail="{{ step.n }}" {% if not forloop.first %}hidden{% endif %}>
+    <div><h3>What you do</h3><p>{{ step.do }}</p></div>
+    <div><h3>What BioLens does</h3><p>{{ step.does }}</p></div>
+    <div><h3>What you get</h3><p>{{ step.get }}</p></div>
+  </div>
+  {% endfor %}
+  <div class="gd-screen">
+    <div class="gd-screen__bar" aria-hidden="true"><i></i><i></i><i></i><span data-gd-count>Step 1 of {{ steps|length }}</span></div>
+    <section class="demo-stage" aria-label="Interactive screen">
+      {% for step in steps %}
+      <div class="demo-panel" data-step-panel="{{ step.n }}" {% if not forloop.first %}hidden{% endif %}>
+        {% if step.template %}{% include step.template %}
+        {% if step.cta %}<div class="demo-cta"><button type="button" class="demo-cta__btn" data-goto-step="{{ step.n|add:1 }}">{{ step.cta }}<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>{% endif %}
+        {% endif %}
+      </div>
+      {% endfor %}
+    </section>
+  </div>
+  <div class="gd-stepnav">
+    <button type="button" class="gd-btn gd-btn--line" data-gd-prev>&larr; Previous step</button>
+    <button type="button" class="gd-btn" data-gd-next>Next step &rarr;</button>
+  </div>
+</section>
+
+<section class="gd-out">
+  <h2 class="gd-h2">The outcome</h2>
+  <p>{{ guide.outcome }}</p>
+  <nav class="gd-pn" aria-label="Use cases">
+    {% if prev %}<a href="{% url 'pipeline:guide_segment' prev.slug %}">&larr; {{ prev.title }}</a>{% else %}<span></span>{% endif %}
+    {% if next %}<a class="gd-btn" href="{% url 'pipeline:guide_segment' next.slug %}">Next use case: {{ next.title }} &rarr;</a>{% else %}<a class="gd-btn" href="{% url 'pipeline:guide' %}">Back to the overview</a>{% endif %}
+  </nav>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/demo.js' %}?v=22" defer></script><script src="{% static 'js/guide.js' %}?v=1" defer></script>{% endblock %}

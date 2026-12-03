@@ -15,7 +15,7 @@
   function go(n) {
     n = String(n);
     pick(n); history.replaceState(null, '', '#' + n);
-    window.scrollTo({ top: 0, behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    if (!root.hasAttribute('data-keep-scroll')) window.scrollTo({ top: 0, behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
   window.demoGoto = go;
   // the button under a screen takes you to the next step

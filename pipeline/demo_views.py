@@ -10,6 +10,7 @@ from django.shortcuts import redirect, render
 from django.template import TemplateDoesNotExist
 from django.template.loader import get_template
 
+from .guide_content import GUIDE, INTRO as GUIDE_INTRO
 from .demo_content import BIOLENS_URL, BY_SLUG, CUSTOMER, SEGMENTS
 from . import demo_insights as ins
 from .demo_rfp import MEMO as RFP_MEMO, OPP as RFP_OPP, POST as RFP_POST, REQS as RFP_REQS, ROUTES as RFP_ROUTES
@@ -302,11 +303,9 @@ def demo_home(request):
     return redirect('pipeline:demo_segment', slug=SEGMENTS[0]['slug'])
 
 
-@login_required
-def demo_segment(request, slug):
-    segment = BY_SLUG.get(slug)
-    if segment is None:
-        raise Http404('No such demo segment')
+def _segment_context(segment):
+    """Everything a segment's step screens need. The demo and the guide show the same screens, so both build the context here."""
+    slug = segment['slug']
     steps = []
     ctas = segment.get('ctas', [])
     for n, text in enumerate(segment['steps'], 1):
@@ -320,8 +319,36 @@ def demo_segment(request, slug):
     dms = _decision_makers()
     signal_companies = _signal_companies(dms)
     digest = _digest(dms, signal_companies)
-    return render(request, 'pipeline/demo.html', {
-        'nav': 'demo', 'segments': SEGMENTS, 'segment': segment, 'steps': steps, 'companies': companies, 'prompts': _prompts(), 'decision_makers': dms, 'outreach_json': {'customer': CUSTOMER, 'companies': [{'name': c['name'], 'short': _short(c['name']), 'people': c['people']} for c in dms]}, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL, 'signal_companies': signal_companies, 'digest': digest, 'molecules': [dict(m, initial=m['name'][:1].upper(), rows=[dict(zip(('label', 'value', 'note', 'sources'), r)) for r in m['profile']]) for m in MOLECULES], 'brief_json': {'customer': CUSTOMER, 'companies': signal_companies}, 'rfp': _rfp(), 'ins': _insights(), 'crm_new': NEW_ACCOUNTS, 'crm_logos': CRM_LOGOS, 'crm': {'customer': CUSTOMER, 'stages': CRM_STAGES, 'existing': CRM_EXISTING, 'new': NEW_ACCOUNTS, 'contacts': CRM_CONTACTS}, 'calendar': [{'month': m, 'items': i} for m, i in CALENDAR], 'cal_year': YEAR, 'conf': _conferences(signal_companies),
+    return {
+        'nav': 'demo', 'segments': SEGMENTS, 'segment': segment, 'steps': steps, 'companies': companies, 'prompts': _prompts(), 'decision_makers': dms, 'outreach_json': {'customer': CUSTOMER, 'companies': [{'name': c['name'], 'short': _short(c['name']), 'people': c['people']} for c in dms]}, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL, 'signal_companies': signal_companies, 'digest': digest, 'molecules': [dict(m, initial=m['name'][:1].upper(), rows=[dict(zip(('label', 'value', 'note', 'sources'), r)) for r in m['profile']]) for m in MOLECULES], 'rfp': _rfp(), 'ins': _insights(), 'crm_new': NEW_ACCOUNTS, 'crm_logos': CRM_LOGOS, 'crm': {'customer': CUSTOMER, 'stages': CRM_STAGES, 'existing': CRM_EXISTING, 'new': NEW_ACCOUNTS, 'contacts': CRM_CONTACTS}, 'calendar': [{'month': m, 'items': i} for m, i in CALENDAR], 'cal_year': YEAR, 'conf': _conferences(signal_companies), 'brief_json': {'customer': CUSTOMER, 'companies': signal_companies},
         'geographies': sorted({c['geography'] for c in companies}),
         'modalities': sorted({m for c in companies for m in c['modalities']}),
-    })
+    }
+
+
+@login_required
+def demo_segment(request, slug):
+    segment = BY_SLUG.get(slug)
+    if segment is None:
+        raise Http404('No such demo segment')
+    return render(request, 'pipeline/demo.html', _segment_context(segment))
+
+
+@login_required
+def guide_home(request):
+    cards = [dict(s, n=i, guide=GUIDE[s['slug']]) for i, s in enumerate(SEGMENTS, 1)]
+    return render(request, 'pipeline/guide_home.html', {'nav': 'guide', 'segments': SEGMENTS, 'segment': None, 'intro': GUIDE_INTRO, 'cards': cards, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL})
+
+
+@login_required
+def guide_segment(request, slug):
+    segment = BY_SLUG.get(slug)
+    if segment is None:
+        raise Http404('No such guide page')
+    ctx = _segment_context(segment)
+    g = GUIDE[slug]
+    for step, gs in zip(ctx['steps'], g['steps']):
+        step.update(gs)
+    i = SEGMENTS.index(segment)
+    ctx.update(guide=g, n=i + 1, total=len(SEGMENTS), prev=SEGMENTS[i - 1] if i else None, next=SEGMENTS[i + 1] if i + 1 < len(SEGMENTS) else None, intro=GUIDE_INTRO)
+    return render(request, 'pipeline/guide_segment.html', ctx)
