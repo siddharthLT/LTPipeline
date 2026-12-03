@@ -1,0 +1,25 @@
+{% comment %}Conference prep, step 2: the companies at the chosen conference. Data: pipeline/demo_conferences.py (CPHI Milan from the CPHI list export){% endcomment %}
+<div class="cf cf2" data-demo-conf>
+  <div class="cf2__tabs" role="tablist" aria-label="Conferences">
+    {% for c in conf.conferences %}
+    <button type="button" class="cf2__tab" role="tab" data-cf-tab="{{ forloop.counter0 }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"><strong>{{ c.name }}</strong><span class="t-meta">{{ c.when }} · {{ c.city }}</span></button>
+    {% endfor %}
+  </div>
+  {% for c in conf.conferences %}
+  <div class="cf2__panel" data-cf-panel="{{ forloop.counter0 }}" role="tabpanel" {% if not forloop.first %}hidden{% endif %}>
+    <p class="cf2__sub">{{ c.companies|length }} companies from your list will be at {{ c.name }}</p>
+    <ul class="cf2__list">
+      {% for co in c.companies %}
+      <li class="cf2__row" data-cf-co="{{ forloop.counter0 }}" tabindex="0" role="button" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}">
+        <span class="dt__logo" aria-hidden="true">{{ co.short|slice:":1"|upper }}<img src="https://www.google.com/s2/favicons?domain={{ co.domain }}&amp;sz=64" alt="" width="24" height="24" loading="lazy" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"></span>
+        <span class="cf2__who"><strong>{{ co.name }}</strong><span class="t-meta">{{ co.country }} · {{ co.signals|length }} new signals</span></span>
+        <span class="cf2__role cf2__role--{{ co.role|lower }}">{{ co.role }}</span>
+        <span class="cf2__fit"><b>{{ co.met }}</b> of {{ co.fit|length }} fit criteria</span>
+        <span class="cf2__people">{% if co.contacts %}{% for p in co.contacts|slice:":2" %}<span>{{ p.name }}</span>{% endfor %}{% else %}<span class="t-meta">No contacts yet</span>{% endif %}</span>
+        <button type="button" class="cf2__go" data-cf-prep="{{ forloop.counter0 }}">Prepare</button>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+</div>

@@ -40,6 +40,7 @@ SEGMENTS = [
             'Evaluate a molecule for BD or R&D fit',
             'Find the companies working on it, when the patent expires, its regulatory status and market availability',
         ],
+        'ctas': ['Show Details', None],
     },
     {
         'slug': 'conference-prep', 'title': 'Conference prep',
@@ -49,6 +50,7 @@ SEGMENTS = [
             'See which companies are sponsoring, presenting or attending',
             'Copilot drafts the brief and what you need to prepare before you meet in person',
         ],
+        'ctas': ['Show me who is attending', 'Prepare my meeting brief', None],
     },
     {
         'slug': 'crm-sync-and-integrations', 'title': 'CRM sync and integrations',

@@ -1,0 +1,49 @@
+{% comment %}Molecule and program intelligence, step 2: the profile of the molecule(s) chosen in step 1. Data: pipeline/demo_molecules.py{% endcomment %}
+<div class="md" data-demo-mol-detail>
+  <div class="md__tabs" role="tablist" aria-label="Molecules" data-md-tabs>
+    {% for m in molecules %}<button type="button" class="md__tab" role="tab" data-md-tab="{{ forloop.counter0 }}" aria-selected="false" hidden>{{ m.name }}</button>{% endfor %}
+  </div>
+  {% for m in molecules %}
+  <section class="md__panel" data-md-panel="{{ forloop.counter0 }}" hidden aria-label="{{ m.name }}">
+    <header class="md__head">
+      <div class="md__line">
+        <h2 class="md__name">{{ m.name }}</h2>
+        <span class="md__ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></span>
+        <span class="md__owner"><i>EL</i>Excellgene Lunartree</span>
+        <span class="mt__chip mt__chip--{{ m.status_kind }} md__status">{{ m.status }}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9.500 6 6 6-6"/></svg></span>
+      </div>
+      <div class="md__tags"><span class="md__tag">{{ m.product_type }}</span><span class="md__tag md__tag--blue">{{ m.area }}</span></div>
+    </header>
+    <div class="md__score">
+      <div class="md__ring" data-md-ring data-score="{{ m.score }}">
+        <svg viewBox="0 0 200 200" width="200" height="200" aria-hidden="true"><circle cx="100" cy="100" r="82" fill="none" stroke="#DDF1E6" stroke-width="30"/><circle class="md__arc" cx="100" cy="100" r="82" fill="none" stroke="#52B788" stroke-width="30" stroke-dasharray="515.2" stroke-dashoffset="515.2" transform="rotate(-90 100 100)"/></svg>
+        <div class="md__num"><b data-md-num>{{ m.score }}</b><span>/ 10</span></div>
+      </div>
+      <div class="md__why">
+        <h3 class="md__h3">Opportunity Score <span class="md__adv">{{ m.advance }}</span></h3>
+        <p>Weighted across 1 reasoning dimension (High / Medium / Low). Hover a slice for its rationale.</p>
+        <p class="md__clone"><i></i>Clone Match <span>· High</span></p>
+      </div>
+    </div>
+    <article class="md__card">
+      <button type="button" class="md__card-h" aria-expanded="true" aria-controls="md-prof-{{ forloop.counter0 }}">
+        <span class="md__card-t"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg><strong>Product Profile</strong><em>Completed</em></span>
+        <span class="md__card-s">{{ m.rows|length|add:7 }} of {{ m.rows|length|add:7 }} fields completed</span>
+        <svg class="md__chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 14.500 6-6 6 6"/></svg>
+      </button>
+      <div class="md__rows" id="md-prof-{{ forloop.counter0 }}">
+        {% for r in m.rows %}
+        <div class="md__row">
+          <p class="md__k">{{ r.label }}</p>
+          <div class="md__v">
+            <p class="md__main">{{ r.value }}</p>
+            <p class="md__note">{{ r.note }}</p>
+            <p class="md__src">{% for d in r.sources %}<span class="md__chip"><span class="md__fav"><img src="https://www.google.com/s2/favicons?domain={{ d }}&amp;sz=32" alt="" width="18" height="18" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></span>{{ d }}</span>{% endfor %}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </article>
+  </section>
+  {% endfor %}
+</div>

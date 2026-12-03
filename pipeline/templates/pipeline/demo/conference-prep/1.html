@@ -1,0 +1,22 @@
+{% comment %}Conference prep, step 1: a calendar by month. The two tracked conferences open the next step. Data: pipeline/demo_conferences.py{% endcomment %}
+<div class="cf" data-demo-calendar>
+  <header class="cf__head">
+    <h2 class="cf__title">Conferences</h2>
+    <span class="t-meta">{{ cal_year }} · {{ conf.conferences|length }} tracked</span>
+  </header>
+  <ol class="cf__grid">
+    {% for m in calendar %}
+    <li class="cf__month{% if m.items %} has-items{% endif %}">
+      <span class="cf__mname">{{ m.month }}</span>
+      {% for it in m.items %}
+        {% if it.id %}
+        <button type="button" class="cf__ev cf__ev--tracked" data-cf-pick="{{ it.id }}"><strong>{{ it.short }}</strong><span>{{ it.name }}</span></button>
+        {% else %}
+        <span class="cf__ev"><strong>{{ it.name }}</strong>{% if it.city %}<span>{{ it.city }}</span>{% endif %}</span>
+        {% endif %}
+      {% endfor %}
+    </li>
+    {% endfor %}
+  </ol>
+  <p class="t-meta cf__hint">Select a conference to see who is going.</p>
+</div>

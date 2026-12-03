@@ -1466,3 +1466,35 @@ class DemoTests(Base):
         self.assertContains(page, 'aria-expanded="true" aria-controls="em-1"')  # the first email starts open, the rest closed
         self.assertContains(page, 'aria-expanded="false" aria-controls="em-2"')
         self.assertNotContains(page, 'Back to pipeline')
+
+    def test_conference_prep_calendar_companies_and_meeting_brief(self):
+        from .demo_conferences import CONFERENCES, CPHI_COMPANIES
+        page = self.client.get('/demo/conference-prep/')
+        self.assertContains(page, 'data-cf-pick=', count=2)
+        self.assertContains(page, 'BIO San Diego')
+        self.assertContains(page, 'CPHI Milan')
+        self.assertContains(page, 'data-cf-panel=', count=len(CONFERENCES))
+        self.assertContains(page, 'data-cf-co=', count=sum(len(c['companies']) if 'companies' in c else 4 for c in CONFERENCES))
+        for c in CPHI_COMPANIES:
+            self.assertContains(page, c['name'])
+        self.assertContains(page, 'data-goto-step="2">Show me who is attending')
+        self.assertContains(page, 'data-goto-step="3">Prepare my meeting brief')
+        self.assertContains(page, 'id="demo-conf-data"')
+        self.assertContains(page, 'data-demo-meeting')
+
+    def test_molecule_intelligence_lists_molecules_and_shows_a_profile_for_each(self):
+        from .demo_molecules import MOLECULES
+        page = self.client.get('/demo/molecule-and-program-intelligence/')
+        self.assertContains(page, 'data-mt-row=', count=len(MOLECULES))
+        self.assertContains(page, 'data-mt-box', count=len(MOLECULES))
+        self.assertContains(page, 'data-md-panel=', count=len(MOLECULES))
+        self.assertContains(page, 'data-md-tab=', count=len(MOLECULES))
+        for m in MOLECULES:
+            self.assertContains(page, '<strong>%s</strong>' % m['name'])
+        for header in ('Molecule', 'Status', 'Overall', 'Score', 'Decision', 'Product name', 'Product type'):
+            self.assertContains(page, header)
+        self.assertContains(page, 'data-goto-step="2">Show Details')
+        for label in ('Opportunity Score', 'Product Profile', 'Dosage Form', 'Manufacturer', 'Development Stage', 'Regulatory Status', 'Target Population', 'Excellgene Lunartree'):
+            self.assertContains(page, label)
+        for m in MOLECULES:
+            self.assertEqual(len(m['profile']), 5)
