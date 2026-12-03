@@ -1,0 +1,36 @@
+{% extends "pipeline/guide_base.html" %}
+{% block title %}Guide · BioLens{% endblock %}
+{% block content %}
+<section class="gd-hero">
+  <p class="gd-eyebrow">Guide</p>
+  <h1 class="gd-h1">{{ intro.title }}</h1>
+  <p class="gd-lede">{{ intro.lede }}</p>
+  <a class="gd-btn" href="{% url 'pipeline:guide_segment' cards.0.slug %}">Start with {{ cards.0.title|lower }} <span aria-hidden="true">&rarr;</span></a>
+</section>
+<section class="gd-read" aria-label="How each page is laid out">
+  <h2 class="gd-h2">How each page is laid out</h2>
+  <ol class="gd-read__list">
+    {% for name, text in intro.read %}<li><b>{{ forloop.counter }}</b><div><strong>{{ name }}</strong><span>{{ text }}</span></div></li>{% endfor %}
+  </ol>
+</section>
+{% for phase in "12" %}
+<section class="gd-group">
+  <header class="gd-group__h">
+    <span class="demo-phase demo-phase--{{ phase }}">Phase {{ phase }}</span>
+    <h2 class="gd-h2">{% if phase == "1" %}Live today{% else %}To scope with the Excellgene team after the contract{% endif %}</h2>
+  </header>
+  <ul class="gd-cards">
+    {% for c in cards %}{% if c.phase|stringformat:"s" == phase %}
+    <li class="gd-card">
+      <span class="gd-card__n mono">{{ c.n }}</span>
+      <h3><a href="{% url 'pipeline:guide_segment' c.slug %}">{{ c.title }}</a></h3>
+      <p class="gd-card__p">{{ c.guide.purpose }}</p>
+      <p class="gd-card__s"><b>Solves:</b> {{ c.guide.before }}</p>
+      <p class="gd-card__f t-meta">{{ c.steps|length }} step{{ c.steps|length|pluralize }} in the walkthrough</p>
+      <a class="gd-card__go" href="{% url 'pipeline:guide_segment' c.slug %}">Open <span aria-hidden="true">&rarr;</span></a>
+    </li>
+    {% endif %}{% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{% endblock %}

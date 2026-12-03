@@ -1481,6 +1481,21 @@ class DemoTests(Base):
             self.assertContains(page, cta)
         self.assertNotContains(page, 'Ashborne')
 
+    def test_guide_pages(self):
+        from .demo_content import SEGMENTS
+        from .guide_content import GUIDE
+        home = self.client.get('/guide/')
+        self.assertContains(home, 'How BioLens works for Excellgene')
+        for s in SEGMENTS:
+            self.assertEqual(len(GUIDE[s['slug']]['steps']), len(s['steps']))
+            page = self.client.get('/guide/%s/' % s['slug'])
+            self.assertEqual(page.status_code, 200)
+            for label in ('Purpose', 'What it does', 'What it solves', 'What you do', 'What BioLens does', 'What you get'):
+                self.assertContains(page, label)
+            self.assertContains(page, 'data-step-panel="1"')
+        self.assertEqual(self.client.get('/guide/nope/').status_code, 404)
+        self.assertContains(self.client.get('/demo/conference-prep/'), '/guide/conference-prep/')
+
     def test_insights_phases_and_trimmed_steps(self):
         from .demo_insights import REGIONS, TEAM, TRIALS
         page = self.client.get('/demo/leadership-insights/')
