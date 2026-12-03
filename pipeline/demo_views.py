@@ -12,6 +12,7 @@ from django.template.loader import get_template
 
 from .demo_content import BIOLENS_URL, BY_SLUG, CUSTOMER, SEGMENTS
 from .demo_data import COMPANIES, DECISION_MAKERS, PROMPTS
+from .demo_signals import NEWSLETTER, NEW_PIPELINE, SIGNAL_COMPANIES
 
 RING_R = 11.5  # radius of the company-fit ring, in the 32px icon
 
@@ -167,6 +168,49 @@ def _decision_makers():
     return out
 
 
+def _signal_companies(dms):
+    """Segment 2: each company with its signals (step 1) and everything the Copilot brief is made of (step 2)."""
+    people = {d['name']: d['people'] for d in dms}
+    out = []
+    for c in SIGNAL_COMPANIES:
+        contacts = [{'name': p['name'], 'title': p['title'], 'email': p['email']} for p in people.get(c['name'], [])[:3]]
+        steps = ['Reading %d recent signals on %s' % (len(c['signals']), c['short']), 'Checking pipeline and clinical stage', 'Reviewing funding and financing',
+                 'Scoring fit against %s\u2019s criteria' % CUSTOMER]
+        if contacts:
+            steps.append('Finding who to contact')
+        steps.append('Drafting the brief')
+        out.append(dict(c, contacts=contacts, steps=steps, met=sum(1 for f in c['fit'] if f['ok'])))
+    return out
+
+
+def _digest(dms, signal_companies):
+    """Segment 2, step 3: the four emails, built from the same companies, signals and contacts as the steps before."""
+    by_name = {d['name']: d for d in dms}
+    sc = {c['name']: c for c in signal_companies}
+    attention = [{'name': c['short'], 'headline': h} for c, h in (
+        (sc['Avenzo Therapeutics, Inc.'], 'Reverse merger closes with $215M financing'),
+        (sc['Adagene'], 'Sanofi\u2019s second $8M closing completes its $25M investment'),
+        (sc['Zai Lab'], 'Five medicines added to China\u2019s 2026 reimbursement list'))]
+    connect = [{'n': i, 'who': by_name[n]['people'][0]['name'], 'company': by_name[n]['name'], 'title': by_name[n]['people'][0]['title']}
+               for i, n in enumerate(('Avenzo Therapeutics, Inc.', 'Zai Lab', 'Diagonal Therapeutics'), 1)]
+    fit_of = {c['name']: c for c in COMPANIES}
+    pipeline = []
+    for n in NEW_PIPELINE:
+        fit = [f['why'] for f in fit_of[n['name']]['fit'] if f['ok']][:3]
+        pipeline.append({'name': n['name'], 'blurb': ' '.join(re.sub(r'\s+', ' ', w) for w in fit), 'updates': [{'title': t, 'date': d} for t, d in n['updates']]})
+    deep = by_name['Avenzo Therapeutics, Inc.']
+    return {
+        'monday': {'count': 4, 'attention': attention, 'more': 1, 'connect': connect, 'signals': sum(len(c['signals']) for c in signal_companies)},
+        'pipeline': pipeline,
+        'deep': {'name': 'Avenzo Therapeutics', 'blurb': 'Clinical-stage oncology company developing next-generation antibody-drug conjugates and targeted small molecules.',
+                 'hq': 'San Diego, California', 'funding': 'Public, through a reverse merger with Rallybio that closed on Nov 20, 2026', 'headcount': '45\u201360',
+                 'why': 'Avenzo\u2019s EGFR/HER3 bispecific ADC, AVZO-1418, reported a 63% response rate in EGFR-mutant lung cancer and is moving into a rapid global development plan. '
+                        '$215M of new financing and about $267M of pro forma cash fund it, so manufacturing decisions are close. That makes Avenzo a high-priority account for Excellgene.',
+                 'people': [{'name': p['name'], 'title': p['title'], 'initials': p['initials']} for p in deep['people'][:3]]},
+        'newsletter': NEWSLETTER,
+    }
+
+
 def _companies():
     return [_decorate(c) for c in COMPANIES]
 
@@ -196,8 +240,10 @@ def demo_segment(request, slug):
         steps.append({'n': n, 'text': text, 'template': template, 'cta': ctas[n - 1] if n <= len(ctas) else None})
     companies = _companies()
     dms = _decision_makers()
+    signal_companies = _signal_companies(dms)
+    digest = _digest(dms, signal_companies)
     return render(request, 'pipeline/demo.html', {
-        'nav': 'demo', 'segments': SEGMENTS, 'segment': segment, 'steps': steps, 'companies': companies, 'prompts': _prompts(), 'decision_makers': dms, 'outreach_json': {'customer': CUSTOMER, 'companies': [{'name': c['name'], 'short': _short(c['name']), 'people': c['people']} for c in dms]}, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL,
+        'nav': 'demo', 'segments': SEGMENTS, 'segment': segment, 'steps': steps, 'companies': companies, 'prompts': _prompts(), 'decision_makers': dms, 'outreach_json': {'customer': CUSTOMER, 'companies': [{'name': c['name'], 'short': _short(c['name']), 'people': c['people']} for c in dms]}, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL, 'signal_companies': signal_companies, 'digest': digest, 'brief_json': {'customer': CUSTOMER, 'companies': signal_companies},
         'geographies': sorted({c['geography'] for c in companies}),
         'modalities': sorted({m for c in companies for m in c['modalities']}),
     })

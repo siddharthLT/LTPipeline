@@ -31,6 +31,7 @@ SEGMENTS = [
             'The deal assistant acts as your analyst: it finds what is important, builds briefs and clarifies your questions',
             'Your Monday morning brief and weekly wraps compile new pipeline, existing key accounts, and an account worth a deep dive',
         ],
+        'ctas': ['Give me a brief', 'Show me my Monday brief', None],
     },
     {
         'slug': 'molecule-and-program-intelligence', 'title': 'Molecule and program intelligence',
