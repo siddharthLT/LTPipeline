@@ -10,6 +10,9 @@ from .forms import FeatureForm
 from .models import Feature, FeatureGoal
 
 PRIORITY_ORDER = {'high': 0, 'medium': 1, 'low': 2, '': 3}
+# Among features that are not live, the ones closest to shipping come first; On Hold sinks.
+STATUS_ORDER = {'partially_done': 0, 'under_development': 1, 'not_started': 2, 'on_hold': 3, 'live': 4}
+STAGE_POINTS = {'queued': 0, 'in_progress': 1, 'in_review': 2, 'completed': 3}
 # The board's columns, left to right; On Hold sits apart at the end.
 BOARD = [('not_started', 'Not started'), ('under_development', 'Under Development'), ('partially_done', 'Partially Done'), ('live', 'Live'), ('on_hold', 'On Hold')]
 
@@ -78,10 +81,20 @@ def _timeline(features, today):
     return {'rows': rows, 'months': months, 'today': pct(today), 'undated': len(features) - len(rows)}
 
 
+def sort_key(f):
+    """Live features go last, however high their priority. The rest run by priority, then goals, then score,
+    then status, then how far design / dev / QA have got, then title. Goals: ones serving a goal come before ones
+    that serve none, lowest goal code first. Score and stage progress: higher first, unscored last."""
+    codes = sorted(g.code for g in f.goals.all())
+    stages = sum(STAGE_POINTS[s] for s in (f.design_status, f.dev_status, f.qa_status))
+    return (f.status == 'live', PRIORITY_ORDER[f.priority], not codes, codes[0] if codes else '',
+            f.score is None, -(f.score or 0), STATUS_ORDER[f.status], -stages, f.title.lower())
+
+
 def _page(request, form=None, editing=None):
     today = datetime.date.today()
     features = list(Feature.objects.select_related('owner').prefetch_related('goals'))
-    features.sort(key=lambda f: (PRIORITY_ORDER[f.priority], f.area.lower(), f.title.lower()))
+    features.sort(key=sort_key)
     for f in features:
         f.goal_list = list(f.goals.all())
         f.goal_ids = ','.join(str(g.pk) for g in f.goal_list)

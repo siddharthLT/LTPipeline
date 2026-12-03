@@ -1,0 +1,50 @@
+{% comment %}Finding opportunities, step 4: pick a company, see its decision makers by function and seniority. Data: pipeline/demo_data.py (DECISION_MAKERS){% endcomment %}
+<div class="dm" data-demo-dm>
+  <div class="dm__cos" role="tablist" aria-label="Companies">
+    {% for c in decision_makers %}
+    <button type="button" class="dm__co" role="tab" data-dm-co="{{ forloop.counter0 }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">
+      <span class="dt__logo" aria-hidden="true">{{ c.name|slice:":1"|upper }}<img src="https://www.google.com/s2/favicons?domain={{ c.domain }}&amp;sz=64" alt="" width="24" height="24" loading="lazy" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"></span>
+      <span class="dm__co-t"><strong>{{ c.name }}</strong><span class="t-meta">{{ c.total }} decision maker{{ c.total|pluralize }} · {{ c.country }}</span></span>
+    </button>
+    {% endfor %}
+  </div>
+
+  {% for c in decision_makers %}
+  <div class="dm__panel" data-dm-panel="{{ forloop.counter0 }}" role="tabpanel" aria-label="{{ c.name }}: decision makers" {% if not forloop.first %}hidden{% endif %}>
+    {% for g in c.groups %}
+    <section class="dm__group dm__group--{{ g.function|slugify }}" data-dm-group>
+      <h3 class="dm__ghead-h"><button type="button" class="dm__ghead" aria-expanded="false" aria-controls="dm-g-{{ forloop.parentloop.counter0 }}-{{ forloop.counter0 }}">
+        <span class="dm__gtext"><span class="dm__gt">{{ g.function }}</span>
+        <span class="dm__gm">{{ g.count }} contact{{ g.count|pluralize }} · <span class="dm__sug">{{ g.count }} suggested</span></span></span>
+        <svg class="dm__gchev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>
+      </button></h3>
+      <div class="dm__gbody" id="dm-g-{{ forloop.parentloop.counter0 }}-{{ forloop.counter0 }}" hidden><div class="dm__gbody-in">
+      {% for t in g.tiers %}
+      <div class="dm__tier">
+        <p class="dm__tier-h"><span class="dm__badge">{{ t.tier }}</span><strong>{{ t.label }}</strong><span class="dm__n">· {{ t.contacts|length }}</span></p>
+        <p class="dm__sug-h"><span class="dm__spark" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></span>Suggested for outreach <span class="dm__n">{{ t.contacts|length }}</span></p>
+        <ul class="dm__list">
+          {% for p in t.contacts %}
+          <li class="dm__card">
+            <input type="checkbox" class="dt__box" aria-label="Select {{ p.name }}">
+            <span class="dm__av" aria-hidden="true">{{ p.initials }}</span>
+            <div class="dm__who">
+              <p class="dm__name">{{ p.name }}</p>
+              <p class="dm__title">{{ p.title }}</p>
+              <p class="dm__contact"><span><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>{{ p.email }}</span><span><span class="dm__in" aria-hidden="true">in</span>{{ p.linkedin }}</span></p>
+            </div>
+            <div class="dm__acts">
+              <span class="dm__btn dm__btn--enrich"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h13a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 16V8A1.5 1.5 0 0 1 4 6.5Z"/><path d="m3 8 7 5 7-5M20 4v5M17.5 6.5h5"/></svg>Enrich Email</span>
+              <button type="button" class="dm__btn dm__btn--write" data-goto-step="5" data-co="{{ forloop.parentloop.parentloop.parentloop.counter0 }}" data-person="{{ p.id }}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Write outreach</button>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+      </div></div>
+    </section>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
