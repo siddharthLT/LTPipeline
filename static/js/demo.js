@@ -658,3 +658,116 @@
   document.addEventListener('demo:step', function () { if (visible()) run(window.demoConf || 0, window.demoConfCo || 0); else token++; });
   if (visible()) run(window.demoConf || 0, window.demoConfCo || 0);
 })();
+
+// Segment 5, step 1: choosing "Add to Salesforce" on an account carries it into the CRM in step 2.
+(function () {
+  var root = document.querySelector('[data-demo-crm-cards]');
+  if (!root) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  root.querySelectorAll('[data-crm-add]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      window.demoCrmPick = Number(b.dataset.crmAdd);
+      b.textContent = 'Added \u2713';
+      setTimeout(function () { window.demoGoto(2); }, reduce ? 0 : 450);
+    });
+  });
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-goto-step]') && !root.closest('[hidden]') && window.demoCrmPick == null) window.demoCrmPick = 0;
+  }, true);
+  document.addEventListener('demo:step', function () {
+    if (root.closest('[hidden]')) return;
+    root.querySelectorAll('[data-crm-add]').forEach(function (b) { b.innerHTML = b.dataset.label || b.innerHTML; });
+    if (reduce) return;
+    root.querySelectorAll('.cr__card').forEach(function (c, i) { c.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 90, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards' }); });
+  });
+  root.querySelectorAll('[data-crm-add]').forEach(function (b) { b.dataset.label = b.innerHTML; });
+})();
+
+// Segment 5, step 2: the Excellgene CRM. The account pushed in step 1 appears as New; stages, search, sorting, tabs and fields all work.
+(function () {
+  var root = document.querySelector('[data-demo-crm]');
+  if (!root) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var data = JSON.parse(document.getElementById('demo-crm-data').textContent);
+  var $ = function (n) { return root.querySelector('[data-crm-' + n + ']'); };
+  var rows = [], stage = null, tab = 'accounts', sel = 0, asc = true, query = '';
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function chip(st) { return el('span', 'cr__chip cr__chip--' + st.toLowerCase(), st); }
+  function initials(n) { return n.split(' ').map(function (w) { return w[0]; }).slice(0, 2).join(''); }
+
+  function renderStages() {
+    var box = $('stages'); box.innerHTML = '';
+    data.stages.forEach(function (st) {
+      var n = rows.filter(function (r) { return r.stage === st; }).length;
+      var b = el('button', 'cr__stage' + (stage === st ? ' is-on' : '')); b.type = 'button'; b.setAttribute('aria-pressed', stage === st ? 'true' : 'false');
+      b.appendChild(el('strong', '', st)); b.appendChild(el('span', '', n + (n === 1 ? ' account' : ' accounts')));
+      b.addEventListener('click', function () { stage = stage === st ? null : st; renderStages(); renderRows(); });
+      box.appendChild(b);
+    });
+  }
+  function renderRows(flash) {
+    var body = $('rows'); body.innerHTML = '';
+    var list = rows.map(function (r, i) { return { r: r, i: i }; }).filter(function (x) {
+      return (!stage || x.r.stage === stage) && (!query || x.r.name.toLowerCase().indexOf(query) >= 0);
+    });
+    list.sort(function (a, b) { return a.r.isNew === b.r.isNew ? (asc ? 1 : -1) * a.r.name.localeCompare(b.r.name) : (a.r.isNew ? 1 : -1); });
+    $('arrow').textContent = asc ? '\u2191' : '\u2193';
+    $('empty').hidden = list.length > 0;
+    list.forEach(function (x) {
+      var tr = el('tr', x.r.isNew ? 'is-new' : ''); tr.tabIndex = 0;
+      var td = el('td', '', x.r.name); if (x.r.isNew) td.appendChild(el('span', 'cr__new', 'New')); tr.appendChild(td);
+      tr.appendChild(el('td', '', x.r.industry));
+      var st = el('td'); st.appendChild(chip(x.r.stage)); tr.appendChild(st);
+      tr.appendChild(el('td', '', x.r.owner));
+      function open() { sel = x.i; show('details'); }
+      tr.addEventListener('click', open);
+      tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') open(); });
+      body.appendChild(tr);
+      if (flash && x.r.isNew && !reduce) tr.animate([{ opacity: 0, transform: 'translateY(-10px)', backgroundColor: '#BFE3C9' }, { opacity: 1, transform: 'none', backgroundColor: '#EAF4EC' }], { duration: 900, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+    });
+  }
+  function fillForm() {
+    var r = rows[sel], f = $('form');
+    $('dtitle').textContent = 'Account details';
+    ['name', 'industry', 'owner', 'hq', 'employees', 'founded', 'next'].forEach(function (k) { f.elements[k].value = r[k] || ''; });
+    f.elements.stage.value = r.stage; $('saved').textContent = '';
+  }
+  function fillContacts() {
+    var r = rows[sel], ul = $('contacts'); ul.innerHTML = '';
+    $('ctitle').textContent = 'Contacts at ' + r.name;
+    data.contacts.forEach(function (c) {
+      var li = el('li'); li.appendChild(el('span', 'cr__av', initials(c.name)));
+      var d = el('div'); d.appendChild(el('strong', '', c.name)); d.appendChild(el('span', '', c.title)); li.appendChild(d);
+      li.appendChild(el('span', '', c.email)); ul.appendChild(li);
+    });
+  }
+  function show(t) {
+    tab = t;
+    root.querySelectorAll('[data-crm-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.crmTab === t ? 'true' : 'false'); });
+    root.querySelectorAll('[data-crm-panel]').forEach(function (p) { p.hidden = p.dataset.crmPanel !== t; });
+    if (t === 'details') fillForm(); if (t === 'contacts') fillContacts();
+    var p = root.querySelector('[data-crm-panel="' + t + '"]');
+    if (!reduce) p.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
+  }
+  var select = $('stage-select');
+  data.stages.forEach(function (st) { var o = el('option', '', st); o.value = st; select.appendChild(o); });
+  root.querySelectorAll('[data-crm-tab]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.crmTab); }); });
+  $('search').addEventListener('input', function (e) { query = e.target.value.trim().toLowerCase(); renderRows(); });
+  $('sort').addEventListener('click', function () { asc = !asc; renderRows(); });
+  $('form').addEventListener('input', function (e) {
+    var r = rows[sel]; r[e.target.name] = e.target.value;
+    $('saved').textContent = 'Saved to ' + data.customer + ' CRM';
+    renderStages(); renderRows();
+  });
+
+  function enter() {
+    var pick = window.demoCrmPick == null ? 0 : window.demoCrmPick; window.demoCrmPick = null;
+    var a = data.new[pick];
+    rows = data.existing.map(function (r) { return { name: r.name, industry: 'Biotechnology', owner: r.owner, stage: r.stage, hq: r.hq, isNew: false }; });
+    rows.push({ name: a.name.replace(/,? (Inc|Ltd)\.?$/, ''), industry: 'Biotechnology', owner: data.customer + ' BD', stage: 'Qualified', hq: a.hq, employees: a.employees, founded: a.founded, isNew: true });
+    sel = rows.length - 1; stage = null; query = ''; $('search').value = '';
+    renderStages(); show('accounts'); renderRows(true);
+  }
+  document.addEventListener('demo:step', function () { if (!root.closest('[hidden]')) enter(); });
+  if (!root.closest('[hidden]')) enter();
+})();

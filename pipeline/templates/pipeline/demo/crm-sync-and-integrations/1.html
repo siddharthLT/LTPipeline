@@ -1,0 +1,15 @@
+{% comment %}CRM sync, step 1: accounts reviewed in BioLens, ready to push to the CRM. Data: pipeline/demo_crm.py{% endcomment %}
+<div class="cr" data-demo-crm-cards>
+  <p class="cr__banner"><span class="cr__dot" aria-hidden="true"></span>Review an account in BioLens, then push it to Salesforce.</p>
+  <ul class="cr__cards">
+    {% for a in crm_new %}
+    <li class="cr__card">
+      <h3 class="cr__name">{{ a.name }}</h3>
+      <p class="cr__meta"><span aria-hidden="true">{{ a.flag }}</span> {{ a.hq }}</p>
+      <p class="cr__meta"><span>&#128197; {{ a.founded }}</span>{% if a.employees %}<span>&#128101; {{ a.employees }}</span>{% endif %}</p>
+      <p class="cr__why">{{ a.why }}</p>
+      <button type="button" class="cr__add" data-crm-add="{{ forloop.counter0 }}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.500 18.500a4 4 0 0 1-.600-7.960A5.500 5.500 0 0 1 17.500 9a4.800 4.800 0 0 1 .200 9.500H7.500Z"/></svg>Add to Salesforce</button>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
