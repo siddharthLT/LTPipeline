@@ -1,0 +1,34 @@
+{% comment %}RFP, step 4: after submission, sponsor responses are tracked and synced to the CRM. Data: pipeline/demo_rfp.py{% endcomment %}
+<div class="rf rf4" data-demo-rfp-track>
+  {% include "pipeline/demo/rfp-build-and-tracking/_stepper.html" with on=4 %}
+  <ol class="rf4__states" data-rf-states>
+    <li data-s="0">Qualified</li><li data-s="1">RFP active</li><li data-s="2">Proposal submitted</li><li data-s="3">Customer diligence</li><li data-s="4">Negotiation</li><li data-s="5">Awarded</li>
+  </ol>
+  <div class="rf4__cols">
+    <div class="rf4__main">
+      <header class="rf3__head"><h2 class="rf3__title">Sponsor responses</h2><p class="t-meta"><span data-rf-open>{{ rfp.post.clar|length }}</span> open · submitted {{ rfp.post.submitted }}</p></header>
+      <ul class="rf4__list">
+        {% for c in rfp.post.clar %}
+        <li class="rf4__item" data-rf-clar="{{ forloop.counter0 }}">
+          <div class="rf4__top"><span class="t-meta">{{ c.date }} · from the {{ c.from }}</span><span class="rf4__status" data-rf-status>{{ c.status }}</span></div>
+          <p class="rf4__q">{{ c.question }}</p>
+          <div class="rf4__bot"><span class="rf3__av">{{ c.initials }}</span><span class="t-meta">{{ c.owner }}, {{ c.role }} · due {{ c.due }}</span><button type="button" class="rf__btn rf__btn--line" data-rf-answer>Mark answered</button></div>
+        </li>
+        {% endfor %}
+        {% for c in rfp.post.scope %}
+        <li class="rf4__item rf4__item--scope">
+          <div class="rf4__top"><span class="t-meta">{{ c.date }} · scope change from the {{ c.by }}</span><span class="rf4__status rf4__status--scope">Scope change</span></div>
+          <p class="rf4__q">{{ c.change }}</p>
+          <p class="t-meta">Affects {{ c.affects|join:", " }} · {{ c.owner }} · {{ c.status }}</p>
+        </li>
+        {% endfor %}
+      </ul>
+      <section class="rf__card"><h3>Path to award</h3><p><b>Next milestone:</b> {{ rfp.post.milestone }}</p><p class="t-meta">{{ rfp.post.award }}</p></section>
+    </div>
+    <aside class="rf__card rf4__sync">
+      <h3>Synced to Salesforce</h3>
+      <p class="t-meta">Every response, owner and date is written back to the account as it happens.</p>
+      <ol class="rf4__log" data-rf-log aria-live="polite"></ol>
+    </aside>
+  </div>
+</div>

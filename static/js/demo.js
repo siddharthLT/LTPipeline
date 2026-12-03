@@ -771,3 +771,174 @@
   document.addEventListener('demo:step', function () { if (!root.closest('[hidden]')) enter(); });
   if (!root.closest('[hidden]')) enter();
 })();
+
+// Segment 6: RFP build and tracking. Shared helpers.
+var rfUtil = (function () {
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return {
+    reduce: reduce,
+    el: function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; },
+    rise: function (nodes, step) {
+      if (reduce) return;
+      Array.from(nodes).forEach(function (n, i) { n.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: i * (step || 60), easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards' }); });
+    },
+    count: function (node, to) {
+      if (reduce) { node.textContent = to; return; }
+      var t0 = performance.now();
+      (function tick() { var k = Math.max(0, Math.min(1, (performance.now() - t0) / 900)); node.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); })();
+    },
+    wait: function (ms, ok) { return new Promise(function (res) { setTimeout(function () { res(ok()); }, reduce ? 0 : ms); }); }
+  };
+})();
+
+// Step 1: the opportunity record. The Salesforce card syncs on request.
+(function () {
+  var root = document.querySelector('[data-demo-rfp-opp]');
+  if (!root) return;
+  var msg = root.querySelector('[data-rf-sync-msg]'), sync = root.querySelector('[data-rf-sync]');
+  sync.addEventListener('click', function () {
+    sync.disabled = true; sync.textContent = 'Syncing\u2026'; msg.textContent = '';
+    setTimeout(function () { sync.disabled = false; sync.textContent = 'Sync to Salesforce'; msg.textContent = 'Synced just now: account, contacts and RFP state are up to date.'; }, rfUtil.reduce ? 0 : 900);
+  });
+  root.querySelector('[data-rf-open-sf]').addEventListener('click', function () { msg.textContent = 'In the live product this opens the account in Salesforce.'; });
+  document.addEventListener('demo:step', function () {
+    if (root.closest('[hidden]')) return;
+    msg.textContent = '';
+    rfUtil.rise(root.querySelectorAll('.rf1__inbound, .rf1__facts li, .rf1__next, .rf__card'), 55);
+  });
+})();
+
+// Step 2: Copilot reads the RFP, fills the requirements matrix and writes the bid memo.
+(function () {
+  var root = document.querySelector('[data-demo-rfp-build]');
+  if (!root) return;
+  var $ = function (n) { return root.querySelector('[data-rf-' + n + ']'); };
+  var steps = $('steps'), answer = $('answer'), result = $('result'), token = 0;
+  var STEPS = ['Reading ADC-RFP-2026-011 (60 pages)', 'Extracting 28 requirements with section, site and owner', 'Matching each requirement to approved content',
+               'Running the feasibility pass: what we can and cannot answer', 'Drafting answers with citations', 'Writing the bid decision memo'];
+  var TEXT = 'I found 28 requirements. 13 are confirmed from approved content, 8 need review, 3 have no approved answer yet and 2 need a decision. The recommended route is S10, S03, then S07, and the posture is Bid, conditional. Here is the response workspace and the bid decision memo.';
+  function tab(name) {
+    root.querySelectorAll('[data-rf-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.rfTab === name ? 'true' : 'false'); });
+    root.querySelectorAll('[data-rf-panel]').forEach(function (p) { p.hidden = p.dataset.rfPanel !== name; });
+    var p = root.querySelector('[data-rf-panel="' + name + '"]'); rfUtil.rise(p.children, 40);
+  }
+  root.querySelectorAll('[data-rf-tab]').forEach(function (b) { b.addEventListener('click', function () { tab(b.dataset.rfTab); }); });
+  root.querySelectorAll('[data-rf-filter]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      root.querySelectorAll('[data-rf-filter]').forEach(function (o) { o.classList.toggle('is-on', o === b); });
+      root.querySelectorAll('.rf2__row').forEach(function (r) {
+        var show = !b.dataset.rfFilter || r.dataset.rfRow === b.dataset.rfFilter;
+        r.hidden = !show; var more = r.nextElementSibling; if (!show) { more.hidden = true; r.setAttribute('aria-expanded', 'false'); }
+      });
+    });
+  });
+  root.querySelectorAll('.rf2__row').forEach(function (r) {
+    function toggle() { var more = r.nextElementSibling, open = more.hidden; more.hidden = !open; r.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+    r.addEventListener('click', toggle);
+    r.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  });
+  async function run() {
+    var my = ++token, ok = function () { return my === token; };
+    steps.innerHTML = ''; answer.textContent = ''; answer.classList.remove('is-typing'); result.hidden = true;
+    root.querySelectorAll('[data-rf-filter]')[0].click(); tab('req');
+    if (!(await rfUtil.wait(450, ok))) return;
+    for (var k = 0; k < STEPS.length; k++) {
+      var li = rfUtil.el('li', 'cp__step cp__rise is-active'); li.appendChild(rfUtil.el('span', 'cp__tick')); li.appendChild(rfUtil.el('span', '', STEPS[k])); steps.appendChild(li);
+      if (!(await rfUtil.wait(700, ok))) return;
+      li.classList.remove('is-active'); li.classList.add('is-done');
+    }
+    answer.classList.add('is-typing');
+    for (var n = 4; n < TEXT.length + 4; n += 4) { answer.textContent = TEXT.slice(0, n); if (rfUtil.reduce) break; if (!(await rfUtil.wait(14, ok))) return; }
+    answer.textContent = TEXT; answer.classList.remove('is-typing');
+    if (!(await rfUtil.wait(250, ok))) return;
+    result.hidden = false;
+    rfUtil.count($('count'), 28); root.querySelectorAll('[data-rf-n]').forEach(function (n) { rfUtil.count(n, Number(n.dataset.rfN)); });
+    rfUtil.rise(root.querySelectorAll('.rf2__row'), 25);
+    result.scrollIntoView({ behavior: rfUtil.reduce ? 'auto' : 'smooth', block: 'nearest' });
+  }
+  function visible() { return !root.closest('[hidden]'); }
+  document.addEventListener('demo:step', function () { if (visible()) run(); else token++; });
+  if (visible()) run();
+})();
+
+// Step 3: each question and decision is routed to the person responsible.
+(function () {
+  var root = document.querySelector('[data-demo-rfp-route]');
+  if (!root) return;
+  var items = Array.from(root.querySelectorAll('.rf3__item')), msg = root.querySelector('[data-rf-routed-msg]'), people = root.querySelector('[data-rf-people]'), token = 0;
+  items.forEach(function (it) {
+    var row = it.querySelector('.rf3__row'), more = it.querySelector('.rf3__more');
+    row.addEventListener('click', function () { var open = more.hidden; more.hidden = !open; row.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+  });
+  root.querySelectorAll('[data-rf-rfilter]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      root.querySelectorAll('[data-rf-rfilter]').forEach(function (o) { o.classList.toggle('is-on', o === b); });
+      items.forEach(function (it) { it.hidden = !!b.dataset.rfRfilter && it.dataset.rfItem !== b.dataset.rfRfilter; });
+    });
+  });
+  function setRouted(it, on) { it.querySelector('.rf3__wait').hidden = on; it.querySelector('.rf3__who').hidden = !on; }
+  async function run() {
+    var my = ++token, ok = function () { return my === token; };
+    items.forEach(function (it) { setRouted(it, false); }); people.hidden = true; msg.textContent = items.length + ' items found while drafting';
+    root.querySelector('[data-rf-rfilter=""]').click();
+    rfUtil.rise(items, 45);
+    if (!(await rfUtil.wait(900, ok))) return;
+    for (var i = 0; i < items.length; i++) {
+      setRouted(items[i], true);
+      var who = items[i].querySelector('.rf3__who');
+      if (!rfUtil.reduce) who.animate([{ opacity: 0, transform: 'translateX(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+      msg.textContent = 'Routing\u2026 ' + (i + 1) + ' of ' + items.length;
+      if (!(await rfUtil.wait(420, ok))) return;
+    }
+    msg.textContent = 'All ' + items.length + ' items routed, and everyone has been notified';
+    people.hidden = false; rfUtil.rise([people], 0);
+  }
+  function visible() { return !root.closest('[hidden]'); }
+  document.addEventListener('demo:step', function () { if (visible()) run(); else token++; });
+  if (visible()) run();
+})();
+
+// Step 4: sponsor responses are tracked and every change is synced to the CRM.
+(function () {
+  var root = document.querySelector('[data-demo-rfp-track]');
+  if (!root) return;
+  var states = Array.from(root.querySelectorAll('[data-rf-states] li')), log = root.querySelector('[data-rf-log]'), openN = root.querySelector('[data-rf-open]'), token = 0;
+  var items = Array.from(root.querySelectorAll('[data-rf-clar]'));
+  var START = [
+    ['1 Oct', 'Proposal submitted', 'Account stage set to Proposal submitted'],
+    ['9 Oct', 'Sponsor question from the CTO', 'Routed to Arjun Mehta, due 16 Oct'],
+    ['9 Oct', 'Record moved to Customer diligence', 'State synced to Salesforce'],
+    ['12 Oct', 'Sponsor question from Quality', 'Routed to Ingrid Larsen, due 19 Oct'],
+    ['14 Oct', 'Sponsor question from Outsourcing', 'Routed to Sofie Van Damme, due 21 Oct'],
+    ['14 Oct', 'Scope change logged', 'S07 is assessing; commercial re-prices after the technical answer']
+  ];
+  function addLog(when, head, sub) {
+    var li = rfUtil.el('li'); li.appendChild(document.createTextNode(head)); li.appendChild(rfUtil.el('span', '', when + ' \u00b7 ' + sub)); log.insertBefore(li, log.firstChild);
+    if (!rfUtil.reduce) li.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
+  }
+  function recount() { openN.textContent = items.filter(function (it) { return !it.querySelector('[data-rf-status]').classList.contains('is-done'); }).length; }
+  items.forEach(function (it, i) {
+    var btn = it.querySelector('[data-rf-answer]'), st = it.querySelector('[data-rf-status]');
+    btn.addEventListener('click', function () {
+      st.textContent = 'Answered'; st.classList.add('is-done'); btn.disabled = true; btn.textContent = 'Answered \u2713';
+      addLog('Just now', 'Answer sent to the sponsor', 'Salesforce updated for ' + it.querySelector('.t-meta:last-of-type').textContent.split(',')[0]);
+      recount();
+      if (!openN.textContent || openN.textContent === '0') addLog('Just now', 'All sponsor questions answered', 'Next milestone: site audits, 2 to 13 Nov');
+    });
+  });
+  async function run() {
+    var my = ++token, ok = function () { return my === token; };
+    log.innerHTML = ''; states.forEach(function (s) { s.className = ''; });
+    items.forEach(function (it) { var st = it.querySelector('[data-rf-status]'); st.textContent = st.dataset.orig || st.textContent; st.dataset.orig = st.textContent; st.classList.remove('is-done'); var b = it.querySelector('[data-rf-answer]'); b.disabled = false; b.textContent = 'Mark answered'; });
+    recount(); rfUtil.rise(root.querySelectorAll('.rf4__item, .rf4__sync, .rf__card'), 70);
+    for (var i = 0; i < START.length; i++) {
+      if (!(await rfUtil.wait(i === 0 ? 700 : 650, ok))) return;
+      addLog(START[i][0], START[i][1], START[i][2]);
+      if (i === 0) { states[0].className = 'is-done'; states[1].className = 'is-done'; states[2].className = 'is-now'; }
+      if (i === 2) { states[2].className = 'is-done'; states[3].className = 'is-now'; }
+    }
+  }
+  function visible() { return !root.closest('[hidden]'); }
+  document.addEventListener('demo:step', function () { if (visible()) run(); else token++; });
+  if (visible()) run();
+})();

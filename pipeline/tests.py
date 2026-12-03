@@ -1467,6 +1467,20 @@ class DemoTests(Base):
         self.assertContains(page, 'aria-expanded="false" aria-controls="em-2"')
         self.assertNotContains(page, 'Back to pipeline')
 
+    def test_rfp_steps_show_opportunity_requirements_routing_and_tracking(self):
+        from .demo_rfp import POST, REQS, ROUTES
+        page = self.client.get('/demo/rfp-build-and-tracking/')
+        self.assertContains(page, 'Adcendo ApS')
+        self.assertContains(page, 'Account and Contact pushed')
+        self.assertContains(page, 'data-rf-row=', count=len(REQS))
+        self.assertContains(page, 'data-rf-item=', count=len(ROUTES))
+        self.assertContains(page, 'data-rf-clar=', count=len(POST['clar']))
+        self.assertContains(page, 'Bid decision memo')
+        self.assertContains(page, 'Synced to Salesforce')
+        for cta in ('Draft the RFP', 'Route the questions', 'Track the sponsor responses'):
+            self.assertContains(page, cta)
+        self.assertNotContains(page, 'Ashborne')
+
     def test_crm_sync_cards_and_crm_view(self):
         from .demo_crm import LOGOS, NEW_ACCOUNTS, STAGES
         page = self.client.get('/demo/crm-sync-and-integrations/')
