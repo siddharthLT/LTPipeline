@@ -1,5 +1,5 @@
 {% comment %}Add / Edit feature. Fields are grouped into tabs; Basics holds everything that is required.{% endcomment %}
-<dialog class="modal modal--edit ft-modal" id="feature-dialog" aria-labelledby="ft-dialog-title" {% if show_form %}data-open-on-load{% endif %} data-delete-url="{% url 'pipeline:feature_delete' 0 %}">
+<dialog class="modal modal--edit ft-modal" id="feature-dialog" aria-labelledby="ft-dialog-title" {% if show_form %}data-open-on-load{% endif %} data-ft-delete-url="{% url 'pipeline:feature_delete' 0 %}">
   <form method="post" action="{% url 'pipeline:feature_save' %}" class="editform" novalidate data-ft-form>
     {% csrf_token %}
     <input type="hidden" name="id" value="{% if editing %}{{ editing.pk }}{% endif %}">
@@ -24,7 +24,8 @@
     <div class="modal__body ft-body">
       <div class="ft-panel" data-ft-panel="basics">
         {% include "pipeline/_ft_field.html" with field=form.title wide=True %}
-        {% include "pipeline/_ft_field.html" with field=form.area help="Pick an existing area or type a new one." %}
+        {% include "pipeline/_ft_field.html" with field=form.area help="Pick an area, or choose Add new area at the bottom of the list." %}
+        {% include "pipeline/_ft_field.html" with field=form.new_area cond="new_area" %}
         {% include "pipeline/_ft_field.html" with field=form.priority %}
         <div class="ft-field ft-field--wide">
           <span class="field-label" id="ft-goals-label">Goals it serves</span>

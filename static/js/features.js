@@ -30,10 +30,18 @@
       if (ok && el.tagName === 'ARTICLE') { shown[el.dataset.status] = (shown[el.dataset.status] || 0) + 1; board++; }
     });
     root.querySelectorAll('[data-ft-col-count]').forEach(function (n) { n.textContent = shown[n.dataset.ftColCount] || 0; });
+    var clear = root.querySelector('[data-ft-clear]');
+    if (clear) clear.hidden = !Object.keys(filters).some(function (k) { return filters[k]; });
     var c = root.querySelector('[data-ft-count]');
     if (c) c.textContent = board + ' of ' + total + ' features';
   }
   var total = Object.keys(data).length;
+  var clearBtn = root.querySelector('[data-ft-clear]');
+  if (clearBtn) clearBtn.addEventListener('click', function () {
+    filters = {};
+    root.querySelectorAll('[data-ft-filter]').forEach(function (el) { el.value = ''; });
+    apply();
+  });
   root.querySelectorAll('[data-ft-filter]').forEach(function (el) {
     el.addEventListener('input', function () {
       filters[el.dataset.ftFilter] = el.dataset.ftFilter === 'text' ? el.value.trim().toLowerCase() : el.value;
@@ -49,15 +57,17 @@
     tabs.forEach(function (t) { t.setAttribute('aria-pressed', t.dataset.ftTab === current); t.setAttribute('aria-selected', t.dataset.ftTab === current); });
     panels.forEach(function (p) { p.hidden = p.dataset.ftPanel !== current; });
     body.scrollTop = 0;
+    var d = dlg.querySelector('[data-ft-delete]');
+    if (d && d.dataset.armed) { d.dataset.armed = ''; d.textContent = 'Delete'; }
   }
   tabs.forEach(function (t) { t.addEventListener('click', function () { tab(t.dataset.ftTab); }); });
 
   function field(name) { return form.elements[name]; }
   var LEVEL = { high: 3, medium: 2, low: 1 };
   function conditions() {
-    var live = field('status').value === 'live', blocked = field('blocked').checked;
+    var live = field('status').value === 'live', blocked = field('blocked').checked, newArea = field('area').value === '__new__';
     dlg.querySelectorAll('[data-ft-cond]').forEach(function (el) {
-      var on = el.dataset.ftCond === 'live' ? live : blocked;
+      var on = { live: live, blocked: blocked, new_area: newArea }[el.dataset.ftCond];
       el.hidden = !on;
     });
     if (!live && dlg.querySelector('[data-ft-panel="after"]:not([hidden])')) tab('basics');
@@ -93,7 +103,7 @@
     dlg.querySelector('[data-ft-submit]').textContent = f ? 'Save changes' : 'Add feature';
     var del = dlg.querySelector('[data-ft-delete]');
     del.hidden = !f; del.textContent = 'Delete'; del.dataset.armed = '';
-    del.formAction = f ? dlg.dataset.deleteUrl.replace(/0\/delete\/$/, f.id + '/delete/') : '';
+    del.formAction = f ? dlg.dataset.ftDeleteUrl.replace(/0\/delete\/$/, f.id + '/delete/') : '';
     conditions(); score(); tab('basics');
   }
   function open(f) {
@@ -120,9 +130,15 @@
   });
   // Required fields are checked in the browser first, so the person lands on the tab that needs them.
   form.addEventListener('submit', function (e) {
-    if (e.submitter && e.submitter.hasAttribute('data-ft-delete')) return;
-    var missing = ['title', 'area', 'priority', 'status'].filter(function (n) { return !field(n).value.trim(); });
-    if (!missing.length) return;
+    if (e.submitter && e.submitter.hasAttribute('data-ft-delete')) { setTimeout(function () { if (dlg.open) dlg.close(); }, 0); return; }
+    var needed = ['title', 'area', 'priority', 'status'];
+    if (field('area').value === '__new__') needed.push('new_area');
+    var missing = needed.filter(function (n) { return !field(n).value.trim(); });
+    if (!missing.length) {
+      // A modal sits above everything, the page loader included, so step it aside while the save or delete goes through.
+      setTimeout(function () { if (dlg.open) dlg.close(); }, 0);
+      return;
+    }
     e.preventDefault();
     tab('basics');
     missing.forEach(function (n) {
@@ -141,7 +157,7 @@
     dlg.querySelector('[data-ft-title]').textContent = edit ? 'Edit feature' : 'Add feature';
     dlg.querySelector('[data-ft-submit]').textContent = edit ? 'Save changes' : 'Add feature';
     var del0 = dlg.querySelector('[data-ft-delete]');
-    if (edit) { del0.hidden = false; del0.formAction = dlg.dataset.deleteUrl.replace(/0\/delete\/$/, edit.id + '/delete/'); }
+    if (edit) { del0.hidden = false; del0.formAction = dlg.dataset.ftDeleteUrl.replace(/0\/delete\/$/, edit.id + '/delete/'); }
     conditions(); score();
     var bad = dlg.querySelector('.field-error');
     tab(bad ? bad.closest('[data-ft-panel]').dataset.ftPanel : 'basics');

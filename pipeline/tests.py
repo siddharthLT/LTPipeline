@@ -1187,7 +1187,7 @@ class FeatureTrackTests(Base):
         self.g0, self.g2 = FeatureGoal.objects.get(code='G0'), FeatureGoal.objects.get(code='G2')
 
     def post(self, **extra):
-        data = {'title': 'Chat Latency', 'area': 'Agent Infrastructure', 'priority': 'high', 'status': 'not_started',
+        data = {'title': 'Chat Latency', 'area': '__new__', 'new_area': 'Agent Infrastructure', 'priority': 'high', 'status': 'not_started',
                 'design_status': 'queued', 'dev_status': 'queued', 'qa_status': 'queued'}
         data.update(extra)
         return self.client.post('/usage/features/save/', data)
@@ -1274,3 +1274,59 @@ class FeatureTrackTests(Base):
     def test_feature_track_is_in_the_sidebar_not_the_usage_tabs(self):
         self.assertContains(self.client.get(self.url), 'aria-current="page"', count=1)  # only the Feature track item is current
         self.assertContains(self.client.get('/usage/'), 'href="/usage/features/"', count=1)  # the sidebar link; no tab in the usage bar
+
+    def test_features_sort_live_last_then_priority_goals_score_status_stages_title(self):
+        from .feature_views import sort_key
+        from .models import Feature, FeatureGoal
+        g0, g1 = FeatureGoal.objects.get_or_create(code='G0', defaults={'name': 'a'})[0], FeatureGoal.objects.get_or_create(code='G1', defaults={'name': 'b'})[0]
+
+        def make(title, goal=None, **kw):
+            f = Feature.objects.create(title=title, area='x', **kw)
+            if goal:
+                f.goals.add(goal)
+            return f
+        scored = dict(reach=90, impact='high', confidence='high')
+        make('live high', g0, priority='high', status='live')
+        make('low goal', g0, priority='low')
+        make('high no goal', priority='high')
+        make('high G1', g1, priority='high')
+        make('high G0 low score', g0, priority='high', effort_days=10, **scored)
+        make('high G0 top score', g0, priority='high', effort_days=1, **scored)
+        make('high G0 unscored B', g0, priority='high', status='under_development')
+        make('high G0 unscored A', g0, priority='high', status='partially_done')
+        make('high G0 unscored C', g0, priority='high', status='under_development', dev_status='in_review')
+        make('high G0 unscored D', g0, priority='high', status='under_development')
+        order = [f.title for f in sorted(Feature.objects.prefetch_related('goals'), key=sort_key)]
+        self.assertEqual(order, ['high G0 top score', 'high G0 low score', 'high G0 unscored A', 'high G0 unscored C', 'high G0 unscored B',
+                                 'high G0 unscored D', 'high G1', 'high no goal', 'low goal', 'live high'])
+
+    def test_area_is_picked_from_existing_ones_or_added_new(self):
+        from .models import Feature
+        Feature.objects.create(title='a', area='Copilot')
+        page = self.client.get(self.url).content.decode()
+        self.assertIn('<option value="Copilot">Copilot</option>', page)
+        self.assertLess(page.index('<option value="Copilot">'), page.index('<option value="__new__">'))
+        self.assertEqual(self.post(area='Made up').status_code, 200)  # not in the list, not Add new
+        self.assertEqual(Feature.objects.count(), 1)
+        self.assertEqual(self.post(title='b', area='Copilot', new_area='ignored').status_code, 302)
+        self.assertEqual(Feature.objects.get(title='b').area, 'Copilot')
+        r = self.post(title='c', area='__new__', new_area='  ')
+        self.assertContains(r, 'Type the new area name')
+        self.assertEqual(self.post(title='d', area='__new__', new_area='  copilot ').status_code, 302)  # same as an existing one: reuse it
+        self.assertEqual(Feature.objects.get(title='d').area, 'Copilot')
+        self.assertEqual(self.post(title='e', area='__new__', new_area='Brand new').status_code, 302)
+        self.assertEqual(Feature.objects.get(title='e').area, 'Brand new')
+        self.assertIn('<option value="Brand new">', self.client.get(self.url).content.decode())
+
+    def test_area_rename_migration(self):
+        import importlib
+        from .models import Feature
+        mig = importlib.import_module('pipeline.migrations.0020_feature_area_names')
+        for i, a in enumerate(['UI', 'Chat Agent', 'Signals Expansion', 'Signals Enhancement', 'Organizations Search', 'Decision Maker',
+                               'People Profiling Agent', 'Outreach', 'Dashboards']):
+            Feature.objects.create(title='f%d' % i, area=a)
+        from django.apps import apps
+        mig.rename_areas(apps, None)
+        self.assertEqual(sorted(set(Feature.objects.values_list('area', flat=True))),
+                         ['Copilot', 'Dashboards', 'Decision Maker Agents & Outreach tools', 'Organizations Database',
+                          'Signals Expansion & Enhancement', 'UI improvements'])

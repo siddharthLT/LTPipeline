@@ -277,8 +277,16 @@ class FeatureForm(StyledModelForm):
             'impact_assessment': forms.Textarea(attrs={'rows': 3}), 'next_steps': forms.Textarea(attrs={'rows': 2}),
         }
 
+    NEW_AREA = '__new__'
+    area = forms.ChoiceField(label='Area')
+    new_area = forms.CharField(label='New area name', max_length=120, required=False)
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Areas are whatever the features already use; Add new area, last, is the only way to make another.
+        areas = sorted(set(Feature.objects.exclude(area='').values_list('area', flat=True)), key=str.lower)
+        self.fields['area'].choices = [('', 'Choose…')] + [(a, a) for a in areas] + [(self.NEW_AREA, 'Add new area…')]
+        self.fields['area'].widget.attrs.pop('list', None)
         self.fields['goals'].widget.attrs.pop('class', None)
         self.fields['goals'].queryset = FeatureGoal.objects.all()
         for name in ('priority', 'impact', 'confidence', 'source', 'review_status', 'reach'):
@@ -288,13 +296,13 @@ class FeatureForm(StyledModelForm):
         self.fields['owner'].label_from_instance = lambda u: u.name or u.email
         self.fields['owner'].empty_label = 'Nobody yet'
         self.fields['effort_days'].min_value = 0
-        self.fields['area'].widget.attrs.update(list='ft-areas', autocomplete='off')
+        self.fields['new_area'].widget.attrs.update(autocomplete='off')
 
     def clean_title(self):
         return ' '.join(self.cleaned_data['title'].split())
 
-    def clean_area(self):
-        return ' '.join(self.cleaned_data['area'].split())
+    def clean_new_area(self):
+        return ' '.join(self.cleaned_data['new_area'].split())
 
     def clean_effort_days(self):
         value = self.cleaned_data['effort_days']
@@ -304,6 +312,13 @@ class FeatureForm(StyledModelForm):
 
     def clean(self):
         data = super().clean()
+        if data.get('area') == self.NEW_AREA:
+            name = data.get('new_area', '')
+            if not name:
+                self.add_error('new_area', 'Type the new area name.')
+            else:
+                known = {v.lower(): v for v, _ in self.fields['area'].choices if v and v != self.NEW_AREA}
+                data['area'] = known.get(name.lower(), name)
         start, due = data.get('start_date'), data.get('expected_release')
         if start and due and due < start:
             self.add_error('expected_release', 'The release date is before the start date.')

@@ -1,7 +1,7 @@
 {% extends "app.html" %}
 {% load static %}
 {% block title %}Feature track · Lunartree{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/features.css' %}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/features.css' %}?v=3">{% endblock %}
 {% block page_class %}page--usage page--features{% endblock %}
 {% block content %}
 <header class="thesis-head">
@@ -38,6 +38,7 @@
     <select class="field__input field__input--plain field__select" aria-label="Status" data-ft-filter="status"><option value="">All statuses</option>{% for v, l in statuses %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
     <select class="field__input field__input--plain field__select" aria-label="Area" data-ft-filter="area"><option value="">All areas</option>{% for a in areas %}<option value="{{ a }}">{{ a }}</option>{% endfor %}</select>
     <select class="field__input field__input--plain field__select" aria-label="Goal" data-ft-filter="goal"><option value="">All goals</option>{% for g in goals %}<option value="{{ g.pk }}">{{ g }}</option>{% endfor %}</select>
+    <button type="button" class="btn btn--quiet btn--sm" data-ft-clear hidden>Clear filters</button>
     <span class="t-meta mono" data-ft-count></span>
   </div>
 
@@ -140,10 +141,9 @@
     </div>
   </section>
 
-  <datalist id="ft-areas">{% for a in areas %}<option value="{{ a }}">{% endfor %}</datalist>
 </div>
 
 {% include "pipeline/_ft_dialog.html" %}
 {{ features_json|json_script:"ft-data" }}
-<script src="{% static 'js/features.js' %}" defer></script>
+<script src="{% static 'js/features.js' %}?v=3" defer></script>
 {% endblock %}

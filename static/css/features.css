@@ -3,12 +3,14 @@
 .ft-stat--warn strong { color: #A23B00; }
 .ft-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); margin-bottom: var(--s-3); }
 .ft-toolbar .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-.ft-toolbar .seg__item { white-space: nowrap; }
+.ft-toolbar .seg { grid-auto-columns: auto; }
+.ft-toolbar .seg__item { white-space: nowrap; padding: 0 20px; }
 .ft-add { margin-left: auto; }
 .ft-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-bottom: var(--s-4); }
-.ft-filters .field__input { width: auto; min-width: 0; min-height: var(--control-sm); }
+.ft-filters .field__input { width: auto; min-width: 0; max-width: 200px; min-height: var(--control-sm); text-overflow: ellipsis; }
 .ft-search { flex: 1 1 180px; max-width: 280px; }
-.ft-filters [data-ft-count] { margin-left: auto; }
+.ft-filters [data-ft-clear] { white-space: nowrap; }
+.ft-filters [data-ft-count] { margin-left: auto; white-space: nowrap; }
 .ft-empty { padding: var(--s-8); display: grid; gap: var(--s-3); justify-items: start; border-style: dashed; background: var(--teal-50); }
 [hidden] { display: none !important; }
 
@@ -22,12 +24,21 @@
 .ft-key { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-bottom: var(--s-3); }
 
 /* board */
-.ft-board { display: grid; grid-template-columns: repeat(5, minmax(240px, 1fr)); gap: var(--s-3); overflow-x: auto; padding-bottom: var(--s-2); align-items: start; }
+.ft-board { display: grid; grid-template-columns: repeat(5, minmax(280px, 1fr)); gap: var(--s-3); overflow-x: auto; padding-bottom: var(--s-2); align-items: start; }
+.ft-col, .ft-col__body, .ft-card { min-width: 0; }
 .ft-col { background: var(--surface-2); border-radius: var(--r-md); padding: var(--s-2); display: grid; gap: var(--s-2); align-content: start; min-height: 120px; }
 .ft-col--on_hold { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
 .ft-col__h { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: var(--s-2) var(--s-2) 0; font-size: var(--fs-label); font-weight: 600; text-transform: none; }
 .ft-col__n { color: var(--ink-2); font-weight: 400; }
-.ft-col__body { display: grid; gap: var(--s-2); }
+/* each column keeps its heading in view and scrolls on its own; a coloured edge says which stage it is */
+.ft-col { border-top: 3px solid var(--ft-edge, var(--line)); }
+.ft-col--not_started { --ft-edge: var(--ink-ctl); }
+.ft-col--under_development { --ft-edge: var(--teal-300); }
+.ft-col--partially_done { --ft-edge: var(--teal); }
+.ft-col--live { --ft-edge: var(--teal-deep); }
+.ft-col--on_hold { --ft-edge: var(--ink-3); }
+.ft-col__body { display: grid; gap: var(--s-2); max-height: calc(100vh - 300px); min-height: 80px; overflow-y: auto; align-content: start; padding: 2px; scrollbar-width: thin; }
+.ft-col__body:not(:has(.ft-item:not([hidden])))::after { content: "No features"; color: var(--ink-2); font-size: var(--fs-label); text-align: center; padding: var(--s-5) 0; }
 .ft-card { background: var(--canvas); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--s-3); display: grid; gap: var(--s-2); cursor: pointer; box-shadow: var(--sh-1); }
 .ft-card:hover { border-color: var(--ink-ctl); }
 .ft-card:focus-visible, .ft-row:focus-visible, .ft-dot:focus-visible, .ft-tl__name:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -46,6 +57,7 @@
 .ft-stage--completed { background: var(--teal-deep); box-shadow: none; }
 
 /* table */
+.ft-table thead th { position: sticky; top: 0; z-index: 2; background: var(--canvas); box-shadow: inset 0 -1px 0 var(--line); }
 .ft-row { cursor: pointer; }
 .ft-row:hover td { background: var(--teal-50); }
 .ft-table__t { font-weight: 600; min-width: 220px; }
@@ -102,7 +114,7 @@
 .ft-tabs { margin: 0 var(--s-6); max-width: calc(100% - 2 * var(--s-6)); overflow-x: auto; scrollbar-width: none; }
 .ft-tabs .seg__item { white-space: nowrap; }
 .ft-formerr { margin: var(--s-2) var(--s-6) 0; }
-.ft-body { min-height: 340px; }
+.ft-body { height: min(440px, calc(100vh - 280px)); min-height: 220px; }
 .ft-panel { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4); align-content: start; }
 .ft-field { min-width: 0; }
 .ft-field--wide { grid-column: 1 / -1; }
