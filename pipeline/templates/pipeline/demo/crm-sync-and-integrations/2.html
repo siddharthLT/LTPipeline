@@ -1,0 +1,48 @@
+{% comment %}CRM sync, step 2: the Excellgene CRM with the pushed account. Stages, tabs, search and fields all work. Data: pipeline/demo_crm.py{% endcomment %}
+{{ crm|json_script:"demo-crm-data" }}
+<div class="cr cr2" data-demo-crm>
+  <div class="cr__win">
+    <div class="cr__nav"><span class="cr__brand"><span aria-hidden="true">&#9889;</span> {{ customer }}</span><span class="cr__links">Home · Accounts · Contacts · Opportunities · Reports</span></div>
+    <div class="cr__pulse"><span class="cr__beat" aria-hidden="true"></span><strong>BioLens CRM Keeper</strong><span>Monitoring</span></div>
+    <div class="cr__stages" role="group" aria-label="Opportunity stage" data-crm-stages></div>
+    <div class="cr__tabs" role="tablist">
+      <button type="button" role="tab" data-crm-tab="accounts" aria-selected="true">Accounts</button>
+      <button type="button" role="tab" data-crm-tab="details" aria-selected="false">Details</button>
+      <button type="button" role="tab" data-crm-tab="contacts" aria-selected="false">Contacts</button>
+    </div>
+    <div class="cr__body">
+      <section data-crm-panel="accounts">
+        <div class="cr__bar"><h4 class="cr__h">Accounts · recently viewed</h4><input type="search" class="cr__search" placeholder="Search accounts" aria-label="Search accounts" data-crm-search></div>
+        <table class="cr__table"><thead><tr><th><button type="button" data-crm-sort>Account name <span aria-hidden="true" data-crm-arrow></span></button></th><th>Industry</th><th>Stage</th><th>Owner</th></tr></thead><tbody data-crm-rows></tbody></table>
+        <p class="t-meta cr__empty" data-crm-empty hidden>No accounts in this stage.</p>
+      </section>
+      <section data-crm-panel="details" hidden>
+        <h4 class="cr__h" data-crm-dtitle></h4>
+        <form class="cr__form" data-crm-form onsubmit="return false">
+          <label>Account name<input name="name"></label>
+          <label>Industry<input name="industry"></label>
+          <label>Stage<select name="stage" data-crm-stage-select></select></label>
+          <label>Owner<input name="owner"></label>
+          <label>Headquarters<input name="hq"></label>
+          <label>Employees<input name="employees" inputmode="numeric"></label>
+          <label>Founded<input name="founded" inputmode="numeric"></label>
+          <label class="cr__wide">Next step<input name="next" placeholder="e.g. Intro call with technical operations"></label>
+        </form>
+        <p class="t-meta cr__saved" data-crm-saved aria-live="polite"></p>
+      </section>
+      <section data-crm-panel="contacts" hidden>
+        <h4 class="cr__h" data-crm-ctitle></h4>
+        <ul class="cr__contacts" data-crm-contacts></ul>
+      </section>
+    </div>
+  </div>
+  <div class="cr__logos" aria-label="Works with">
+    <span class="t-meta">Keeps these in sync</span>
+    <ul>
+      {% for l in crm_logos %}
+      <li class="cr__logo" title="{{ l.name }}"><span class="cr__lmark" aria-hidden="true">{{ l.name|slice:":1" }}<img src="https://www.google.com/s2/favicons?domain={{ l.domain }}&amp;sz=64" alt="" width="28" height="28" loading="lazy" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"></span><span>{{ l.name }}</span></li>
+      {% endfor %}
+      <li class="cr__logo cr__logo--more" title="More"><span class="cr__lmark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5.500" cy="12" r="1.800"/><circle cx="12" cy="12" r="1.800"/><circle cx="18.500" cy="12" r="1.800"/></svg></span><span>More</span></li>
+    </ul>
+  </div>
+</div>

@@ -1467,6 +1467,21 @@ class DemoTests(Base):
         self.assertContains(page, 'aria-expanded="false" aria-controls="em-2"')
         self.assertNotContains(page, 'Back to pipeline')
 
+    def test_crm_sync_cards_and_crm_view(self):
+        from .demo_crm import LOGOS, NEW_ACCOUNTS, STAGES
+        page = self.client.get('/demo/crm-sync-and-integrations/')
+        self.assertContains(page, 'data-crm-add=', count=len(NEW_ACCOUNTS))
+        for a in NEW_ACCOUNTS:
+            self.assertContains(page, a['name'])
+        self.assertContains(page, 'Add to Salesforce')
+        self.assertContains(page, 'BioLens CRM Keeper')
+        for s in STAGES:
+            self.assertIn(s, page.content.decode())
+        for l in LOGOS:
+            self.assertContains(page, l['name'])
+        self.assertContains(page, 'id="demo-crm-data"')
+        self.assertNotContains(page, 'WuXi')
+
     def test_conference_prep_calendar_companies_and_meeting_brief(self):
         from .demo_conferences import CONFERENCES, CPHI_COMPANIES
         page = self.client.get('/demo/conference-prep/')
