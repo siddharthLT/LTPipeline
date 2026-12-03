@@ -1,0 +1,10 @@
+{% comment %}Insights, step 1: Copilot is asked a market question, reads several databases, then shows the table and chart. Data: pipeline/demo_insights.py{% endcomment %}
+{{ ins.js|json_script:"demo-ins-data" }}
+<div class="cp in" data-demo-ins="market">
+  <div class="cp__head"><span class="cp__mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500l1.700 4.800 4.800 1.700-4.800 1.700L12 16.500l-1.700-4.800L5.500 10l4.800-1.700L12 3.500ZM18.500 15.500l.7 1.800 1.800.7-1.800.7-.7 1.800-.7-1.800-1.800-.7 1.800-.7.7-1.800Z"/></svg></span><strong>Copilot</strong></div>
+  <div class="cp__thread" aria-live="polite">
+    <div class="cp__user" data-in-user></div>
+    <div class="cp__reply"><ul class="cp__steps" data-in-steps></ul><p class="cp__answer" data-in-answer></p></div>
+    <div class="in__res" data-in-result hidden>{% include "pipeline/demo/leadership-insights/_market.html" %}</div>
+  </div>
+</div>

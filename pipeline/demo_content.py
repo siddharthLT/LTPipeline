@@ -58,7 +58,6 @@ SEGMENTS = [
         'steps': [
             'Track existing opportunities across territories, your service segments, conferences and internal sources such as emails and databases',
             'Evaluate and sync new high and medium fit opportunities to your CRM',
-            'The CRM keeper syncs updates for existing accounts: stage changes, company program updates, fit changes, timing and actions',
         ],
     },
     {
@@ -78,10 +77,14 @@ SEGMENTS = [
         'steps': [
             'Ask what kind of trends you would want to see in your market',
             'Or ask how your team acted on new opportunities last quarter, month on month',
-            'Get dashboards set up so your team has visibility',
-            'Leadership tracks both market shifts and team actions',
+            'Get dashboards set up so your team has visibility, and share them with teammates',
         ],
+        'ctas': ['Show me how my team is doing', 'Build me a dashboard', None],
     },
 ]
+
+# Phase 1 is what is live today; Phase 2 is scoped with the Excellgene team after the contract is signed.
+for _i, _s in enumerate(SEGMENTS):
+    _s['phase'] = 1 if _i < 4 else 2
 
 BY_SLUG = {s['slug']: s for s in SEGMENTS}

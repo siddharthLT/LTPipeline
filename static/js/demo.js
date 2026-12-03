@@ -942,3 +942,79 @@ var rfUtil = (function () {
   document.addEventListener('demo:step', function () { if (visible()) run(); else token++; });
   if (visible()) run();
 })();
+
+// Segment 7: growing bars and counters, shared by the insight views and the dashboard.
+function inAnimate(root) {
+  if (rfUtil.reduce) return;
+  root.querySelectorAll('[data-in-grow]').forEach(function (b, i) {
+    var y = b.dataset.inGrow === 'y';
+    b.animate(y ? [{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }] : [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 700, delay: 150 + i * 60, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards' });
+  });
+  root.querySelectorAll('.in__rise').forEach(function (n, i) { n.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 70, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards' }); });
+  root.querySelectorAll('[data-in-count]').forEach(function (n) { rfUtil.count(n, Number(n.dataset.inCount)); });
+}
+
+// Steps 1 and 2: Copilot is asked a question, reads a few databases, answers, then the views appear.
+(function () {
+  var roots = document.querySelectorAll('[data-demo-ins]');
+  if (!roots.length) return;
+  var data = JSON.parse(document.getElementById('demo-ins-data').textContent);
+  Array.prototype.forEach.call(roots, function (root) {
+    var d = data[root.dataset.demoIns], token = 0, $ = function (n) { return root.querySelector('[data-in-' + n + ']'); };
+    var user = $('user'), steps = $('steps'), answer = $('answer'), result = $('result');
+    async function run() {
+      var my = ++token, ok = function () { return my === token; };
+      user.textContent = d.q; steps.innerHTML = ''; answer.textContent = ''; answer.classList.remove('is-typing'); result.hidden = true;
+      if (!(await rfUtil.wait(500, ok))) return;
+      for (var k = 0; k < d.steps.length; k++) {
+        var li = rfUtil.el('li', 'cp__step cp__rise is-active'); li.appendChild(rfUtil.el('span', 'cp__tick')); li.appendChild(rfUtil.el('span', '', d.steps[k])); steps.appendChild(li);
+        if (!(await rfUtil.wait(700, ok))) return;
+        li.classList.remove('is-active'); li.classList.add('is-done');
+      }
+      answer.classList.add('is-typing');
+      for (var n = 4; n < d.answer.length + 4; n += 4) { answer.textContent = d.answer.slice(0, n); if (rfUtil.reduce) break; if (!(await rfUtil.wait(14, ok))) return; }
+      answer.textContent = d.answer; answer.classList.remove('is-typing');
+      if (!(await rfUtil.wait(250, ok))) return;
+      result.hidden = false; inAnimate(result);
+      result.scrollIntoView({ behavior: rfUtil.reduce ? 'auto' : 'smooth', block: 'nearest' });
+    }
+    function visible() { return !root.closest('[hidden]'); }
+    document.addEventListener('demo:step', function () { if (visible()) run(); else token++; });
+    if (visible()) run();
+  });
+})();
+
+// Step 3: the dashboard, with Export and Share.
+(function () {
+  var root = document.querySelector('[data-demo-dash]');
+  if (!root) return;
+  var $ = function (n) { return root.querySelector('[data-in-' + n + ']'); };
+  var pop = $('pop'), btn = $('share'), msg = $('msg'), toast = $('toast'), avatars = $('avatars');
+  var shared = [];
+  function setOpen(open) { pop.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) msg.textContent = ''; }
+  btn.addEventListener('click', function (e) { e.stopPropagation(); setOpen(pop.hidden); });
+  pop.addEventListener('click', function (e) { e.stopPropagation(); });
+  document.addEventListener('click', function () { if (!pop.hidden) setOpen(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pop.hidden) { setOpen(false); btn.focus(); } });
+  $('copy').addEventListener('click', function () {
+    try { navigator.clipboard.writeText(location.href); } catch (e) { /* not available */ }
+    msg.textContent = 'Link copied';
+  });
+  $('send').addEventListener('click', function () {
+    var names = Array.from(pop.querySelectorAll('[data-in-mate]:checked')).map(function (c) { return c.value; });
+    if (!names.length) { msg.textContent = 'Choose at least one teammate'; return; }
+    shared = names; avatars.innerHTML = '';
+    names.forEach(function (n) { var s = rfUtil.el('span', 'rf3__av', n.split(' ').map(function (w) { return w[0]; }).join('')); s.title = n; avatars.appendChild(s); });
+    setOpen(false);
+    toast.textContent = 'Shared with ' + names.join(', ') + '. They have been emailed a link.'; toast.hidden = false;
+    if (!rfUtil.reduce) toast.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
+  });
+  $('export').addEventListener('click', function () {
+    var rows = [['Metric', 'Value']];
+    root.querySelectorAll('.in__kpi').forEach(function (k) { rows.push([k.querySelector('.rf__k').textContent, k.querySelector('strong').textContent]); });
+    root.querySelectorAll('.in__bars li').forEach(function (li) { var r = li.querySelector('.in__row'); if (r) rows.push([r.children[0].textContent, r.children[1].textContent]); });
+    var blob = new Blob([rows.map(function (r) { return r.map(function (c) { return '"' + c.replace(/"/g, '""') + '"'; }).join(','); }).join('\n') + '\n'], { type: 'text/csv' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'dashboard.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  document.addEventListener('demo:step', function () { if (!root.closest('[hidden]')) { toast.hidden = !shared.length; setOpen(false); inAnimate(root); } });
+})();

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{{ segment.title }} · BioLens demo{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/demo.css' %}?v=25">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/demo.css' %}?v=26">{% endblock %}
 {% block body %}
 <div class="shell shell--demo" data-shell>
   <aside class="sidenav">
@@ -14,6 +14,7 @@
       <a class="navitem demo-seg" href="{% url 'pipeline:demo_segment' s.slug %}" {% if s.slug == segment.slug %}aria-current="page"{% endif %}>
         <span class="demo-seg__n mono">{{ forloop.counter }}</span>
         <span class="demo-seg__t">{{ s.title }}</span>
+        <span class="demo-phase demo-phase--{{ s.phase }}">Phase {{ s.phase }}</span>
       </a>
       {% endfor %}
     </nav>
@@ -28,7 +29,7 @@
     </header>
     <main id="main" class="page page--wide page--demo">
       <nav class="demo-tabs" aria-label="Demo segments">
-        {% for s in segments %}<a class="demo-tab" href="{% url 'pipeline:demo_segment' s.slug %}" {% if s.slug == segment.slug %}aria-current="page"{% endif %}>{{ forloop.counter }}. {{ s.title }}</a>{% endfor %}
+        {% for s in segments %}<a class="demo-tab" href="{% url 'pipeline:demo_segment' s.slug %}" {% if s.slug == segment.slug %}aria-current="page"{% endif %}>{{ forloop.counter }}. {{ s.title }} <span class="demo-phase demo-phase--{{ s.phase }}">P{{ s.phase }}</span></a>{% endfor %}
       </nav>
       <div class="demo-layout" data-demo>
         <section class="demo-stage" aria-label="Demo view">
@@ -45,6 +46,7 @@
         </section>
         <aside class="demo-steps" aria-label="{{ segment.title }}: steps">
           <h2 class="demo-steps__h">{{ segment.title }}</h2>
+          <p class="demo-steps__phase"><span class="demo-phase demo-phase--{{ segment.phase }}">Phase {{ segment.phase }}</span><span class="t-meta">{% if segment.phase == 1 %}Live today{% else %}To scope with the Excellgene team after contract{% endif %}</span></p>
           <ol class="demo-steps__list">
             {% for step in steps %}
             <li><button type="button" class="demo-step" data-step="{{ step.n }}" {% if forloop.first %}aria-current="step"{% endif %}>
@@ -62,5 +64,5 @@
     </a>
   </div>
 </div>
-<script src="{% static 'js/demo.js' %}?v=20" defer></script>
+<script src="{% static 'js/demo.js' %}?v=21" defer></script>
 {% endblock %}

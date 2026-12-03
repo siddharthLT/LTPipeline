@@ -1,0 +1,32 @@
+<div class="in__kpis">
+  <div class="in__kpi in__rise"><span class="rf__k">Leads showed up</span><strong data-in-count="{{ ins.leads.total }}">{{ ins.leads.total }}</strong><span class="t-meta">{{ ins.leads.change }} on the quarter before</span></div>
+  <div class="in__kpi in__rise"><span class="rf__k">High fit</span><strong class="in__hi" data-in-count="{{ ins.leads.high }}">{{ ins.leads.high }}</strong><span class="t-meta">{{ ins.leads.hw }}% of leads</span></div>
+  <div class="in__kpi in__rise"><span class="rf__k">Medium fit</span><strong class="in__md" data-in-count="{{ ins.leads.medium }}">{{ ins.leads.medium }}</strong><span class="t-meta">{{ ins.leads.mw }}% of leads</span></div>
+  <div class="in__kpi in__rise"><span class="rf__k">Low fit</span><strong class="in__lo" data-in-count="{{ ins.leads.low }}">{{ ins.leads.low }}</strong><span class="t-meta">{{ ins.leads.lw }}% of leads</span></div>
+  <div class="in__kpi in__rise"><span class="rf__k">Actioned</span><strong data-in-count="{{ ins.leads.actioned }}">{{ ins.leads.actioned }}</strong><span class="t-meta">{{ ins.leads.pct }}% of leads</span></div>
+</div>
+<div class="in__grid in__grid--team">
+  <section class="in__card in__rise">
+    <header class="in__ch"><h3>Leads actioned by team member</h3><p class="t-meta">Actioned out of assigned, last quarter.</p></header>
+    <ul class="in__bars">
+      {% for t in ins.team %}<li><span class="rf3__av">{{ t.initials }}</span><div><div class="in__row"><strong>{{ t.name }}</strong><span>{{ t.actioned }} of {{ t.assigned }}</span></div><div class="in__track" style="width: {{ t.w }}%"><i class="in__fill" style="width: calc(100% * {{ t.actioned }} / {{ t.assigned }})" data-in-grow="x"></i></div></div></li>{% endfor %}
+    </ul>
+  </section>
+  <section class="in__card in__rise">
+    <header class="in__ch"><h3>Leads by region</h3><p class="t-meta">Where new leads came from.</p></header>
+    <ul class="in__bars in__bars--plain">
+      {% for r in ins.regions %}<li><div><div class="in__row"><strong>{{ r.name }}</strong><span>{{ r.n }}</span></div><div class="in__track"><i class="in__fill in__fill--blue" style="width: {{ r.w }}%" data-in-grow="x"></i></div></div></li>{% endfor %}
+    </ul>
+  </section>
+  <section class="in__card in__card--wide in__rise">
+    <header class="in__ch"><h3>Leads month on month, by fit</h3><p class="t-meta">Last quarter.</p></header>
+    <div class="in__cols in__cols--short">
+      {% for m in ins.months %}
+      <div class="in__col"><span class="in__tot">{{ m.total }}</span>
+        <div class="in__stack" style="height: {{ m.h }}%" data-in-grow="y"><i class="in__f-lo" style="height: {{ m.lh }}%" title="Low: {{ m.low }}"></i><i class="in__f-md" style="height: {{ m.mh }}%" title="Medium: {{ m.medium }}"></i><i class="in__f-hi" style="height: {{ m.hh }}%" title="High: {{ m.high }}"></i></div>
+        <span class="in__q">{{ m.m }}</span></div>
+      {% endfor %}
+    </div>
+    <p class="in__legend"><span><i class="in__f-hi"></i>High</span><span><i class="in__f-md"></i>Medium</span><span><i class="in__f-lo"></i>Low</span></p>
+  </section>
+</div>
