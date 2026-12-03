@@ -1,0 +1,37 @@
+{% comment %}RFP, step 3: Copilot routes each open question and decision to the person responsible. Data: pipeline/demo_rfp.py{% endcomment %}
+<div class="rf rf3" data-demo-rfp-route>
+  {% include "pipeline/demo/rfp-build-and-tracking/_stepper.html" with on=3 %}
+  <header class="rf3__head">
+    <h2 class="rf3__title">Questions and decisions</h2>
+    <p class="t-meta" data-rf-routed-msg>{{ rfp.routes|length }} items found while drafting</p>
+  </header>
+  <div class="rf2__filters" role="group" aria-label="Filter">
+    <button type="button" class="rf2__f is-on" data-rf-rfilter="">All</button>
+    <button type="button" class="rf2__f" data-rf-rfilter="question-to-expert">To our experts</button>
+    <button type="button" class="rf2__f" data-rf-rfilter="question-to-sponsor">To the sponsor</button>
+    <button type="button" class="rf2__f" data-rf-rfilter="decision">Decisions</button>
+  </div>
+  <ul class="rf3__list">
+    {% for r in rfp.routes %}
+    <li class="rf3__item" data-rf-item="{{ r.slug }}">
+      <button type="button" class="rf3__row" aria-expanded="false">
+        <span class="rf3__kind rf3__kind--{{ r.slug }}">{{ r.kind }}</span>
+        <span class="rf3__topic"><strong>{{ r.topic }}</strong><span class="t-meta">{% if r.reqs %}{{ r.reqs|join:", " }}{% endif %}</span></span>
+        <span class="rf3__to" data-rf-to>
+          <span class="rf3__wait"><i></i>Routing</span>
+          <span class="rf3__who" hidden><span class="rf3__av{% if not r.internal %} rf3__av--ext{% endif %}">{{ r.initials }}</span><span><strong>{{ r.to }}</strong><span class="t-meta">{% if r.internal %}due {{ r.due }}{% else %}in the clarification letter, by {{ r.due }}{% endif %}</span></span><span class="rf3__ok" aria-label="Notified">&#10003;</span></span>
+        </span>
+      </button>
+      <div class="rf3__more" hidden>
+        <p class="rf3__q"><b>{% if r.kind == 'Decision' %}First option on the table{% else %}Drafted question{% endif %}</b>{{ r.question }}</p>
+        <p class="t-meta">{{ r.why }}</p>
+        <p class="t-meta">Routed to {{ r.to }}, {{ r.role }}.</p>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <section class="rf__card rf3__people" data-rf-people hidden>
+    <h3>Who has been asked</h3>
+    <ul>{% for p in rfp.people %}<li><span class="rf3__av">{{ p.initials }}</span><span><strong>{{ p.name }}</strong><span class="t-meta">{{ p.role }}</span></span><b>{{ p.n }} item{{ p.n|pluralize }}</b></li>{% endfor %}</ul>
+  </section>
+</div>

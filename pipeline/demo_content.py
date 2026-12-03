@@ -70,6 +70,7 @@ SEGMENTS = [
             'It routes questions to the person responsible',
             'After submission, it tracks responses from sponsors',
         ],
+        'ctas': ['Draft the RFP', 'Route the questions', 'Track the sponsor responses', None],
     },
     {
         'slug': 'leadership-insights', 'title': 'Leadership insights and deal assessment',

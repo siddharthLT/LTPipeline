@@ -11,6 +11,7 @@ from django.template import TemplateDoesNotExist
 from django.template.loader import get_template
 
 from .demo_content import BIOLENS_URL, BY_SLUG, CUSTOMER, SEGMENTS
+from .demo_rfp import MEMO as RFP_MEMO, OPP as RFP_OPP, POST as RFP_POST, REQS as RFP_REQS, ROUTES as RFP_ROUTES
 from .demo_crm import CONTACTS as CRM_CONTACTS, EXISTING as CRM_EXISTING, LOGOS as CRM_LOGOS, NEW_ACCOUNTS, STAGES as CRM_STAGES
 from .demo_conferences import CALENDAR, CONFERENCES, CPHI_COMPANIES, YEAR
 from .demo_data import COMPANIES, DECISION_MAKERS, PROMPTS
@@ -223,6 +224,23 @@ def _conferences(signal_companies):
     return {'customer': CUSTOMER, 'year': YEAR, 'conferences': confs}
 
 
+def _rfp():
+    """Segment 6: the opportunity, requirements, bid memo, routed questions and post-submission tracking, with the counts the screens show."""
+    counts = {}
+    for r in RFP_REQS:
+        counts[r['status']] = counts.get(r['status'], 0) + 1
+    statuses = [{'name': n, 'slug': n.lower().replace(' ', '-'), 'n': counts[n]} for n in ('Confirmed', 'Review', 'Pending', 'Question drafted', 'Decision needed') if n in counts]
+    initials = lambda n: ''.join(w[0] for w in n.split()[:2])
+    routes = [dict(r, n=i, initials=initials(r['to']), slug=r['kind'].lower().replace(' ', '-')) for i, r in enumerate(RFP_ROUTES)]
+    people = {}
+    for r in routes:
+        if r['internal']:
+            people.setdefault(r['to'], {'name': r['to'], 'role': r['role'], 'initials': r['initials'], 'n': 0})['n'] += 1
+    return {'opp': RFP_OPP, 'reqs': [dict(r, slug=r['status'].lower().replace(' ', '-')) for r in RFP_REQS], 'statuses': statuses, 'total': len(RFP_REQS), 'memo': RFP_MEMO,
+            'routes': routes, 'people': sorted(people.values(), key=lambda p: -p['n']), 'post': dict(RFP_POST, clar=[dict(c, initials=initials(c['owner'])) for c in RFP_POST['clar']]),
+            'customer': CUSTOMER}
+
+
 def _digest(dms, signal_companies):
     """Segment 2, step 3: the four emails, built from the same companies, signals and contacts as the steps before."""
     by_name = {d['name']: d for d in dms}
@@ -283,7 +301,7 @@ def demo_segment(request, slug):
     signal_companies = _signal_companies(dms)
     digest = _digest(dms, signal_companies)
     return render(request, 'pipeline/demo.html', {
-        'nav': 'demo', 'segments': SEGMENTS, 'segment': segment, 'steps': steps, 'companies': companies, 'prompts': _prompts(), 'decision_makers': dms, 'outreach_json': {'customer': CUSTOMER, 'companies': [{'name': c['name'], 'short': _short(c['name']), 'people': c['people']} for c in dms]}, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL, 'signal_companies': signal_companies, 'digest': digest, 'molecules': [dict(m, initial=m['name'][:1].upper(), rows=[dict(zip(('label', 'value', 'note', 'sources'), r)) for r in m['profile']]) for m in MOLECULES], 'brief_json': {'customer': CUSTOMER, 'companies': signal_companies}, 'crm_new': NEW_ACCOUNTS, 'crm_logos': CRM_LOGOS, 'crm': {'customer': CUSTOMER, 'stages': CRM_STAGES, 'existing': CRM_EXISTING, 'new': NEW_ACCOUNTS, 'contacts': CRM_CONTACTS}, 'calendar': [{'month': m, 'items': i} for m, i in CALENDAR], 'cal_year': YEAR, 'conf': _conferences(signal_companies),
+        'nav': 'demo', 'segments': SEGMENTS, 'segment': segment, 'steps': steps, 'companies': companies, 'prompts': _prompts(), 'decision_makers': dms, 'outreach_json': {'customer': CUSTOMER, 'companies': [{'name': c['name'], 'short': _short(c['name']), 'people': c['people']} for c in dms]}, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL, 'signal_companies': signal_companies, 'digest': digest, 'molecules': [dict(m, initial=m['name'][:1].upper(), rows=[dict(zip(('label', 'value', 'note', 'sources'), r)) for r in m['profile']]) for m in MOLECULES], 'brief_json': {'customer': CUSTOMER, 'companies': signal_companies}, 'rfp': _rfp(), 'crm_new': NEW_ACCOUNTS, 'crm_logos': CRM_LOGOS, 'crm': {'customer': CUSTOMER, 'stages': CRM_STAGES, 'existing': CRM_EXISTING, 'new': NEW_ACCOUNTS, 'contacts': CRM_CONTACTS}, 'calendar': [{'month': m, 'items': i} for m, i in CALENDAR], 'cal_year': YEAR, 'conf': _conferences(signal_companies),
         'geographies': sorted({c['geography'] for c in companies}),
         'modalities': sorted({m for c in companies for m in c['modalities']}),
     })

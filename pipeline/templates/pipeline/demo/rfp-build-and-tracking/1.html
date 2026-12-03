@@ -1,0 +1,37 @@
+{% comment %}RFP, step 1: the opportunity record and the RFP that just arrived. Data: pipeline/demo_rfp.py (from rfp.html){% endcomment %}
+<div class="rf rf1" data-demo-rfp-opp>
+  {% include "pipeline/demo/rfp-build-and-tracking/_stepper.html" with on=1 %}
+  <header class="rf1__head">
+    <p class="rf__eyebrow">Opportunity record</p>
+    <h2 class="rf1__title">{{ rfp.opp.account }} · {{ rfp.opp.program }}</h2>
+    <p class="rf1__sub">Phase 2 dose expansion and registration-enabling clinical supply (mAb drug substance, payload-linker, conjugation, lyophilized drug product)</p>
+  </header>
+  <p class="rf1__inbound"><span class="rf__pill rf__pill--new">New RFP</span><strong>ADC-RFP-2026-011</strong><span>received 8 Sep 2026 · 60 pages · 28 requirements · questions by 18 Sep</span></p>
+  <ul class="rf1__facts">
+    <li><span class="rf__k">State</span><span class="rf__pill rf__pill--active">{{ rfp.opp.state }}</span><span class="t-meta">entered {{ rfp.opp.entered }}</span></li>
+    <li><span class="rf__k">Owner</span><strong>{{ rfp.opp.owner.name }}</strong><span class="t-meta">{{ rfp.opp.owner.role }}</span></li>
+    <li><span class="rf__k">Pre-sales PM</span><strong>{{ rfp.opp.pm }}</strong><span class="t-meta">{{ rfp.opp.pm_role }}</span></li>
+    <li><span class="rf__k">Due</span><strong>{{ rfp.opp.due }}</strong><span class="t-meta">proposal due date</span></li>
+    <li><span class="rf__k">Value</span><strong class="rf1__small">Not estimated</strong><span class="t-meta">pricing is built by the commercial function</span></li>
+    <li><span class="rf__k">Account</span><strong>{{ rfp.opp.hq }}</strong><span class="t-meta">{{ rfp.opp.indication }}</span></li>
+  </ul>
+  <p class="rf1__next"><b>Next action:</b> {{ rfp.opp.next_action }}</p>
+  <div class="rf1__cols">
+    <section class="rf__card">
+      <h3>Why it entered</h3>
+      <p class="t-meta">Prior states on this record: {{ rfp.opp.prior }}.</p>
+      <ul class="rf1__sigs">
+        {% for s in rfp.opp.signals %}
+        <li><strong>{{ s.headline }}</strong><span class="t-meta">{{ s.date }} · {{ s.type }} · <a href="{{ s.url }}" target="_blank" rel="noopener noreferrer">Source &#8599;</a></span></li>
+        {% endfor %}
+      </ul>
+    </section>
+    <section class="rf__card rf1__sf">
+      <h3>Salesforce</h3>
+      <p><span class="rf__pill rf__pill--ok" data-rf-sf-state>Account and Contact pushed</span></p>
+      <p class="rf1__sfnote">The record is linked to the account in Salesforce, and updates as the bid moves.</p>
+      <div class="rf1__btns"><button type="button" class="rf__btn rf__btn--line" data-rf-open-sf>Open in Salesforce &#8599;</button><button type="button" class="rf__btn" data-rf-sync>Sync to Salesforce</button></div>
+      <p class="t-meta" data-rf-sync-msg aria-live="polite"></p>
+    </section>
+  </div>
+</div>
