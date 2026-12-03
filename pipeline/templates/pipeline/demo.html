@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{{ segment.title }} · BioLens demo{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/demo.css' %}?v=14">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/demo.css' %}?v=18">{% endblock %}
 {% block body %}
 <div class="shell shell--demo" data-shell>
   <aside class="sidenav">
@@ -17,9 +17,6 @@
       </a>
       {% endfor %}
     </nav>
-    <div class="sidenav__foot">
-      <a class="btn btn--quiet btn--sm btn--block" href="{% url 'pipeline:dashboard' %}">Back to pipeline</a>
-    </div>
   </aside>
 
   <div class="main-col">
@@ -28,7 +25,6 @@
         <img class="brand__mark" src="{% static 'img/mark.svg' %}" alt="" width="28" height="28">
         <span class="brand__name">BioLens <span class="sep">/</span> Demo</span>
       </a>
-      <a class="btn btn--quiet btn--sm appbar__end" href="{% url 'pipeline:dashboard' %}">Back to pipeline</a>
     </header>
     <main id="main" class="page page--wide page--demo">
       <nav class="demo-tabs" aria-label="Demo segments">

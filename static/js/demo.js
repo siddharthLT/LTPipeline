@@ -315,3 +315,125 @@
   document.addEventListener('demo:step', function () { if (visible()) enter(); else { token++; root.classList.remove('is-drafting'); } });
   if (visible()) enter();
 })();
+
+// Segment 2, step 1: choosing a company shows its signals.
+(function () {
+  var root = document.querySelector('[data-demo-signals]');
+  if (!root) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var EASE = 'cubic-bezier(.2, .7, .2, 1)';
+  var tabs = Array.from(root.querySelectorAll('[data-sg-co]')), panels = Array.from(root.querySelectorAll('[data-sg-panel]'));
+  var current = 0;
+  function bring(panel) {
+    if (reduce) return;
+    panel.querySelectorAll('.sg__item').forEach(function (el, i) {
+      el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: i * 70, easing: EASE, fill: 'backwards' });
+    });
+  }
+  function show(i) {
+    current = i;
+    tabs.forEach(function (t, k) { t.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
+    panels.forEach(function (p, k) { p.hidden = k !== i; });
+    bring(panels[i]);
+  }
+  tabs.forEach(function (t) { t.addEventListener('click', function () { show(Number(t.dataset.sgCo)); }); });
+  document.addEventListener('demo:step', function () { if (!root.closest('[hidden]')) bring(panels[current]); });
+})();
+
+// Segment 2, step 2: Copilot works through "Give me a brief" for the company chosen in step 1, answers, then shows the brief.
+(function () {
+  var root = document.querySelector('[data-demo-brief]');
+  if (!root) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var data = JSON.parse(document.getElementById('demo-brief-data').textContent);
+  var $ = function (n) { return root.querySelector('[data-cp-' + n + ']'); };
+  var user = $('user'), steps = $('steps'), answer = $('answer'), brief = $('brief'), body = $('brief-body');
+  var token = 0, shown = null;
+  function sleep(ms, t) { return new Promise(function (res) { setTimeout(function () { res(t === token); }, reduce ? 0 : ms); }); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function section(title) { var s = el('section', 'cp__sec cp__rise'); s.appendChild(el('h4', '', title)); body.appendChild(s); return s; }
+
+  function renderBrief(c) {
+    body.innerHTML = '';
+    $('brief-title').textContent = c.name + ' \u2014 account brief';
+    $('brief-meta').textContent = 'Prepared for ' + data.customer + ' \u00b7 ' + c.signals.length + ' signals \u00b7 ' + c.met + ' of ' + c.fit.length + ' fit criteria met';
+    var s;
+    s = section('Why now'); var ul = el('ul'); c.bullets.forEach(function (b) { ul.appendChild(el('li', '', b)); }); s.appendChild(ul);
+    s = section('Recent signals'); ul = el('ul', 'cp__sigs');
+    c.signals.forEach(function (g) { var li = el('li'); li.appendChild(el('strong', '', g.title)); li.appendChild(el('span', '', g.when + ' \u00b7 ' + g.source)); ul.appendChild(li); }); s.appendChild(ul);
+    s = section('Fit with ' + data.customer); ul = el('ul', 'cp__fit');
+    c.fit.forEach(function (f) { var li = el('li'); li.appendChild(el('span', 'cp__chk' + (f.ok ? '' : ' cp__chk--no'), f.ok ? '\u2713' : '\u2715')); var d = el('div'); d.appendChild(el('b', '', f.criterion + '. ')); d.appendChild(document.createTextNode(f.why)); li.appendChild(d); ul.appendChild(li); }); s.appendChild(ul);
+    if (c.contacts.length) { s = section('Who to talk to'); ul = el('ul'); c.contacts.forEach(function (p) { ul.appendChild(el('li', '', p.name + ' \u2014 ' + p.title)); }); s.appendChild(ul); }
+    s = section('Company profile'); var dl = el('dl', 'cp__facts'); c.profile.forEach(function (r) { if (r[1]) { dl.appendChild(el('dt', '', r[0])); dl.appendChild(el('dd', '', r[1])); } }); s.appendChild(dl);
+  }
+  function markdown(c) {
+    var t = ['# ' + c.name + ' \u2014 account brief', '', 'Prepared for ' + data.customer, '', '## Summary', c.response.replace(/ (I\u2019ve|I\'ve|Here is the brief)[^.]*\.?$/, '').trim(), '', '## Why now'];
+    c.bullets.forEach(function (b) { t.push('- ' + b); });
+    t.push('', '## Recent signals'); c.signals.forEach(function (g) { t.push('- ' + g.title + ' (' + g.when + ', ' + g.source + ')'); });
+    t.push('', '## Fit with ' + data.customer); c.fit.forEach(function (f) { t.push('- ' + (f.ok ? '[met] ' : '[not met] ') + f.criterion + ': ' + f.why); });
+    if (c.contacts.length) { t.push('', '## Who to talk to'); c.contacts.forEach(function (p) { t.push('- ' + p.name + ', ' + p.title); }); }
+    t.push('', '## Company profile'); c.profile.forEach(function (r) { if (r[1]) t.push('- ' + r[0] + ': ' + r[1]); });
+    return t.join('\n') + '\n';
+  }
+  $('download').addEventListener('click', function () {
+    if (shown === null) return;
+    var c = data.companies[shown], blob = new Blob([markdown(c)], { type: 'text/markdown' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = c.short.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-brief.md';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  async function run(i) {
+    var my = ++token, c = data.companies[i]; shown = null;
+    user.textContent = 'Give me a brief on ' + c.short; user.classList.remove('cp__rise'); void user.offsetWidth; user.classList.add('cp__rise');
+    steps.innerHTML = ''; answer.textContent = ''; answer.classList.remove('is-typing'); brief.hidden = true;
+    if (!(await sleep(500, my))) return;
+    for (var k = 0; k < c.steps.length; k++) {
+      var li = el('li', 'cp__step cp__rise is-active'); li.appendChild(el('span', 'cp__tick')); li.appendChild(el('span', '', c.steps[k])); steps.appendChild(li);
+      if (!(await sleep(750, my))) return;
+      li.classList.remove('is-active'); li.classList.add('is-done');
+    }
+    answer.classList.add('is-typing');
+    for (var n = 3; n < c.response.length + 3; n += 3) {
+      answer.textContent = c.response.slice(0, n);
+      if (reduce) break;
+      if (!(await sleep(14, my))) return;
+    }
+    answer.textContent = c.response; answer.classList.remove('is-typing');
+    if (!(await sleep(300, my))) return;
+    renderBrief(c); brief.hidden = false; shown = i;
+    brief.classList.remove('cp__rise'); void brief.offsetWidth; brief.classList.add('cp__rise');
+    brief.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+  }
+  function visible() { return !root.closest('[hidden]'); }
+  function enter() { var sel = document.querySelector('[data-sg-co][aria-selected="true"]'); run(sel ? Number(sel.dataset.sgCo) : 0); }
+  document.addEventListener('demo:step', function () { if (visible()) enter(); else token++; });
+  if (visible()) enter();
+})();
+
+// Segment 2, step 3: each email opens and closes.
+(function () {
+  var root = document.querySelector('[data-demo-emails]');
+  if (!root) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var EASE = 'cubic-bezier(.2, .7, .2, 1)';
+  root.querySelectorAll('[data-em]').forEach(function (row) {
+    var btn = row.querySelector('.em__btn'), panel = document.getElementById(btn.getAttribute('aria-controls'));
+    btn.addEventListener('click', function () {
+      var open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      row.classList.toggle('is-open', open);
+      if (panel._anim) panel._anim.cancel();
+      if (open) {
+        panel.hidden = false;
+        if (reduce) return;
+        var h = panel.offsetHeight;
+        panel._anim = panel.animate([{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }], { duration: 340, easing: EASE });
+        panel._anim.onfinish = function () { panel._anim = null; };
+      } else if (reduce) { panel.hidden = true; }
+      else {
+        panel._anim = panel.animate([{ height: panel.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 240, easing: EASE });
+        panel._anim.onfinish = function () { panel.hidden = true; panel._anim = null; };
+      }
+    });
+  });
+})();

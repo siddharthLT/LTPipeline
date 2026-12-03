@@ -1,0 +1,119 @@
+{% comment %}Deal intelligence, step 3: the emails BioLens sends, each one opens and closes. Data: pipeline/demo_signals.py, built in pipeline/demo_views.py (_digest){% endcomment %}
+<div class="em" data-demo-emails>
+  {# 1. Monday brief for existing accounts #}
+  <section class="em__row is-open" data-em>
+    <h3 class="em__h"><button type="button" class="em__btn" aria-expanded="true" aria-controls="em-1">
+      <span class="em__ico em__ico--teal" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5.500" width="17" height="13" rx="2.500"/><path d="m4 7.500 8 5.500 8-5.500"/></svg></span>
+      <span class="em__who"><strong>Monday Brief for Existing Accounts</strong><span>Your week: {{ digest.monday.count }} opportunities need attention</span></span>
+      <span class="em__when">Mon 7:30 AM</span>
+      <svg class="em__chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.500l6 6 6-6"/></svg>
+    </button></h3>
+    <div class="em__panel" id="em-1"><div class="em__panel-in"><article class="em__mail">
+      <h4 class="em__big">Your week: {{ digest.monday.count }} opportunities need attention</h4>
+      <p class="em__line"><span class="em__kick">Weekly recap</span><span class="em__date">Week of Nov 30, 2026</span></p>
+      <div class="em__banner" aria-hidden="true">
+        <div><strong>{{ digest.monday.count }}</strong><span>accounts with new signals</span></div>
+        <div><strong>{{ digest.monday.signals }}</strong><span>signals this week</span></div>
+        <div><strong>{{ digest.monday.connect|length }}</strong><span>people to reach out to</span></div>
+      </div>
+      <h5 class="em__sec">Needs your attention</h5>
+      <ul class="em__card em__list">
+        {% for a in digest.monday.attention %}
+        <li class="em__li"><div><p class="em__name">{{ a.name }}</p><p class="em__sub">{{ a.headline }}</p></div><span class="em__go" aria-hidden="true">›</span></li>
+        {% endfor %}
+      </ul>
+      <p class="em__more">+{{ digest.monday.more }} more opportunity</p>
+      <h5 class="em__sec">Who should you connect with</h5>
+      <ol class="em__card em__list">
+        {% for c in digest.monday.connect %}
+        <li class="em__li"><span class="em__num" aria-hidden="true">{{ c.n }}</span><div class="em__grow"><p class="em__name">Reach out to {{ c.who }} at {{ c.company }}</p><p class="em__sub">{{ c.title }}.</p></div><span class="em__go" aria-hidden="true">›</span></li>
+        {% endfor %}
+      </ol>
+    </article></div></div>
+  </section>
+
+  {# 2. New pipeline digest #}
+  <section class="em__row" data-em>
+    <h3 class="em__h"><button type="button" class="em__btn" aria-expanded="false" aria-controls="em-2">
+      <span class="em__ico em__ico--green" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/></svg></span>
+      <span class="em__who"><strong>New Pipeline Digest</strong><span>{{ digest.pipeline|length }} new companies worth a look</span></span>
+      <span class="em__when">Tue 8:00 AM</span>
+      <svg class="em__chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.500l6 6 6-6"/></svg>
+    </button></h3>
+    <div class="em__panel" id="em-2" hidden><div class="em__panel-in"><article class="em__mail">
+      {% for c in digest.pipeline %}
+      <div class="em__card em__co">
+        <div class="em__co-h"><p class="em__co-n">{{ c.name }}</p><span class="em__pill">HIGH</span></div>
+        <p class="em__blurb">{{ c.blurb }}</p>
+        <hr class="em__rule">
+        <p class="em__upd">Intelligence updates</p>
+        <ul class="em__ups">
+          {% for u in c.updates %}<li><span class="em__dot" aria-hidden="true"></span><span class="em__ut">{{ u.title }}</span><span class="em__ud">{{ u.date }}</span></li>{% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </article></div></div>
+  </section>
+
+  {# 3. Account deep dive #}
+  <section class="em__row" data-em>
+    <h3 class="em__h"><button type="button" class="em__btn" aria-expanded="false" aria-controls="em-3">
+      <span class="em__ico em__ico--violet" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4 4"/></svg></span>
+      <span class="em__who"><strong>Account Deep Dive</strong><span>{{ digest.deep.name }}: why it matters and who to reach</span></span>
+      <span class="em__when">Wed 8:00 AM</span>
+      <svg class="em__chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.500l6 6 6-6"/></svg>
+    </button></h3>
+    <div class="em__panel" id="em-3" hidden><div class="em__panel-in"><article class="em__mail">
+      <div class="em__card em__co">
+        <div class="em__co-h"><p class="em__co-n">{{ digest.deep.name }}</p><span class="em__pill">HIGH</span></div>
+        <p class="em__blurb em__blurb--full">{{ digest.deep.blurb }}</p>
+        <hr class="em__rule">
+        <dl class="em__facts">
+          <div><dt>Headquarters</dt><dd>{{ digest.deep.hq }}</dd></div>
+          <div><dt>Funding stage</dt><dd>{{ digest.deep.funding }}</dd></div>
+          <div><dt>Headcount</dt><dd>{{ digest.deep.headcount }}</dd></div>
+        </dl>
+      </div>
+      <div class="em__card em__why">
+        <h5 class="em__sec em__sec--blue">Why this matters to you</h5>
+        <p>{{ digest.deep.why }}</p>
+      </div>
+      <h5 class="em__sec">Who should I reach out to?</h5>
+      <ul class="em__card em__list">
+        {% for p in digest.deep.people %}
+        <li class="em__li"><span class="em__av" aria-hidden="true">{{ p.initials }}</span><div class="em__grow"><p class="em__name em__name--link">{{ p.name }}</p><p class="em__sub">{{ p.title }}</p></div><span class="em__go" aria-hidden="true">›</span></li>
+        {% endfor %}
+      </ul>
+    </article></div></div>
+  </section>
+
+  {# 4. Newsletter #}
+  <section class="em__row" data-em>
+    <h3 class="em__h"><button type="button" class="em__btn" aria-expanded="false" aria-controls="em-4">
+      <span class="em__ico em__ico--amber" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.500h11a2 2 0 0 1 2 2V19.500H7a2 2 0 0 1-2-2v-13ZM18 8.500h1.500a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2M8.500 9h6M8.500 12.500h6M8.500 16h3.500"/></svg></span>
+      <span class="em__who"><strong>BioLens Newsletter</strong><span>The week in biotech deals, financing and conferences</span></span>
+      <span class="em__when">Fri 9:00 AM</span>
+      <svg class="em__chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9.500l6 6 6-6"/></svg>
+    </button></h3>
+    <div class="em__panel" id="em-4" hidden><div class="em__panel-in"><article class="em__mail">
+      <h4 class="em__big">The last two weeks in your market</h4>
+      <p class="em__line"><span class="em__kick">BioLens newsletter</span><span class="em__date">Edition of Dec 3, 2026</span></p>
+      <h5 class="em__sec">Top stories</h5>
+      <ul class="em__card em__list">
+        {% for s in digest.newsletter.stories %}
+        <li class="em__li"><div class="em__grow"><p class="em__tagline"><span class="em__tag">{{ s.tag }}</span><span class="em__ud">{{ s.when }}</span></p><p class="em__name">{{ s.title }}</p><p class="em__sub">{{ s.body }}</p></div></li>
+        {% endfor %}
+      </ul>
+      <h5 class="em__sec">By the numbers</h5>
+      <div class="em__nums">
+        {% for n, t in digest.newsletter.numbers %}<div class="em__card em__num-c"><strong>{{ n }}</strong><span>{{ t }}</span></div>{% endfor %}
+      </div>
+      <h5 class="em__sec">Conference corner</h5>
+      <ul class="em__card em__list">
+        {% for d, n, t in digest.newsletter.events %}
+        <li class="em__li"><span class="em__cal" aria-hidden="true">{{ d }}</span><div class="em__grow"><p class="em__name">{{ n }}</p><p class="em__sub">{{ t }}</p></div></li>
+        {% endfor %}
+      </ul>
+    </article></div></div>
+  </section>
+</div>

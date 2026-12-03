@@ -1432,3 +1432,37 @@ class DemoTests(Base):
         self.assertContains(page, 'data-oc-copy disabled>Send Email</button>')
         self.assertIn('Excellgene', one['draft']['body'])
         self.assertLess(len(one['draft']['short']), len(one['draft']['body']))
+
+    def test_deal_intelligence_shows_signals_per_company_and_a_copilot_brief(self):
+        import json
+        import re
+        from .demo_signals import SIGNAL_COMPANIES
+        page = self.client.get('/demo/deal-intelligence/')
+        self.assertContains(page, 'data-sg-co=', count=len(SIGNAL_COMPANIES))
+        self.assertContains(page, 'data-sg-panel=', count=len(SIGNAL_COMPANIES))
+        self.assertContains(page, 'class="sg__item"', count=sum(len(c['signals']) for c in SIGNAL_COMPANIES))
+        self.assertContains(page, 'Sanofi $8M investment closes after Phase 2 milestone')
+        self.assertContains(page, 'data-goto-step="2">Give me a brief')
+        for hook in ('data-demo-brief', 'data-cp-steps', 'data-cp-answer', 'data-cp-download', 'Download the brief'):
+            self.assertContains(page, hook)
+        raw = re.search(r'<script id="demo-brief-data" type="application/json">(.*?)</script>', page.content.decode(), re.S).group(1)
+        data = json.loads(raw)
+        self.assertEqual([c['name'] for c in data['companies']], [c['name'] for c in SIGNAL_COMPANIES])
+        for c in data['companies']:
+            self.assertTrue(c['response'] and c['bullets'] and c['fit'] and c['steps'])
+            self.assertEqual(c['steps'][-1], 'Drafting the brief')
+        self.assertTrue(any(c['contacts'] for c in data['companies']))
+
+    def test_deal_intelligence_step_three_has_four_collapsible_emails_and_the_demo_has_no_back_button(self):
+        page = self.client.get('/demo/deal-intelligence/')
+        self.assertContains(page, 'data-goto-step="3">Show me my Monday brief')
+        self.assertContains(page, '<section class="em__row', count=4)
+        for title in ('Monday Brief for Existing Accounts', 'New Pipeline Digest', 'Account Deep Dive', 'BioLens Newsletter'):
+            self.assertContains(page, '<strong>%s</strong>' % title)
+        self.assertContains(page, 'Your week: 4 opportunities need attention')
+        self.assertContains(page, 'Why this matters to you')
+        self.assertContains(page, 'Who should I reach out to?')
+        self.assertContains(page, 'Intelligence updates')
+        self.assertContains(page, 'aria-expanded="true" aria-controls="em-1"')  # the first email starts open, the rest closed
+        self.assertContains(page, 'aria-expanded="false" aria-controls="em-2"')
+        self.assertNotContains(page, 'Back to pipeline')

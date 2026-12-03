@@ -1,0 +1,31 @@
+{% comment %}Deal intelligence, step 1: pick a company, see its latest signals. Data: pipeline/demo_signals.py{% endcomment %}
+<div class="dm sg" data-demo-signals>
+  <div class="dm__cos" role="tablist" aria-label="Companies">
+    {% for c in signal_companies %}
+    <button type="button" class="dm__co" role="tab" data-sg-co="{{ forloop.counter0 }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}">
+      <span class="dt__logo" aria-hidden="true">{{ c.short|slice:":1"|upper }}<img src="https://www.google.com/s2/favicons?domain={{ c.domain }}&amp;sz=64" alt="" width="24" height="24" loading="lazy" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"></span>
+      <span class="dm__co-t"><strong>{{ c.name }}</strong><span class="t-meta">{{ c.signals|length }} new signals · {{ c.country }}</span></span>
+    </button>
+    {% endfor %}
+  </div>
+  {% for c in signal_companies %}
+  <ol class="sg__list" data-sg-panel="{{ forloop.counter0 }}" role="tabpanel" aria-label="{{ c.name }}: signals" {% if not forloop.first %}hidden{% endif %}>
+    {% for s in c.signals %}
+    <li class="sg__item">
+      <span class="sg__ico sg__ico--{{ s.kind }}" aria-hidden="true">
+        {% if s.kind == 'funding' %}<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 13.5h6L10 21l8-10.500h-6L13 3Z"/></svg>
+        {% elif s.kind == 'trial' %}<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.500 3.500h5M10.500 3.500v5.500L5 18.500a1.600 1.600 0 0 0 1.400 2.400h11.200a1.600 1.600 0 0 0 1.400-2.400L13.500 9V3.500M7.500 14.500h9"/></svg>
+        {% elif s.kind == 'people' %}<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.500"/><path d="M5 20c.600-3.700 3.300-5.500 7-5.500s6.400 1.800 7 5.500"/></svg>
+        {% elif s.kind == 'event' %}<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5.500" width="16" height="14.500" rx="2.500"/><path d="M4 10h16M8.500 3.500v4M15.500 3.500v4"/></svg>
+        {% else %}<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 16 5-5 4 4 7-8M15 7h5v5"/></svg>{% endif %}
+      </span>
+      <div class="sg__text">
+        <h3 class="sg__title">{{ s.title }}</h3>
+        <p class="sg__why">{{ s.why }}</p>
+        <p class="sg__meta"><span>{{ s.when }}</span><span aria-hidden="true">·</span><span>{{ s.source }}</span></p>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% endfor %}
+</div>
