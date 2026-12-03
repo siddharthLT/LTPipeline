@@ -11,7 +11,9 @@ from django.template import TemplateDoesNotExist
 from django.template.loader import get_template
 
 from .demo_content import BIOLENS_URL, BY_SLUG, CUSTOMER, SEGMENTS
+from .demo_conferences import CALENDAR, CONFERENCES, CPHI_COMPANIES, YEAR
 from .demo_data import COMPANIES, DECISION_MAKERS, PROMPTS
+from .demo_molecules import MOLECULES
 from .demo_signals import NEWSLETTER, NEW_PIPELINE, SIGNAL_COMPANIES
 
 RING_R = 11.5  # radius of the company-fit ring, in the 32px icon
@@ -183,6 +185,43 @@ def _signal_companies(dms):
     return out
 
 
+ROLES = {'Jiangsu HengRui Medicine': 'Exhibiting', 'Teva': 'Speaking', 'Viatris': 'Exhibiting', 'LG Chem': 'Attending',
+         'Adagene': 'Exhibiting', 'Avenzo Therapeutics, Inc.': 'Speaking', 'Zai Lab': 'Attending', 'Diagonal Therapeutics': 'Attending'}
+
+
+def _meeting(c, conf):
+    """One company at one conference: the card in step 2 and everything the Copilot meeting brief is made of in step 3."""
+    short = c['short']
+    steps = ['Reading the latest signals on %s' % short, 'Checking what %s is doing at %s' % (short, conf['name']), 'Scoring fit against %s\u2019s criteria' % CUSTOMER]
+    if c['contacts']:
+        steps.append('Choosing who to meet')
+    steps.append('Drafting your meeting brief')
+    who = c['contacts'][0] if c['contacts'] else None
+    questions = ['Which biologics programs will need new cell lines or more expression capacity in the next 12 to 18 months?',
+                 'How are you handling cell-line development today: in house, with a CDMO, or both?',
+                 'What would make a change of cell-line partner worth it for your team?']
+    to_do = ['Book the meeting%s before the event fills up' % (' with %s' % who['name'] if who else ''),
+             'Bring the %s one-page overview and a cell-line case study' % CUSTOMER,
+             'Read the three signals above so you can open with something current',
+             'Decide who from %s will attend, and what a good outcome looks like' % CUSTOMER]
+    goal = 'Use %s to open a conversation about cell-line development with %s, and leave with a named technical contact and a next step.' % (conf['name'], short)
+    return dict(c, role=ROLES.get(c['name'], 'Attending'), steps=steps, questions=questions, to_do=to_do, goal=goal, met=sum(1 for f in c['fit'] if f['ok']))
+
+
+def _conferences(signal_companies):
+    """Segment 4: the calendar (step 1), the companies at each conference (step 2) and a meeting brief for each (step 3)."""
+    cphi = []
+    for c in CPHI_COMPANIES:
+        c = dict(c, bullets=c['points'])
+        cphi.append(c)
+    bio = [dict(c, contacts=c['contacts'][:3]) for c in signal_companies]
+    sets = {'cphi-milan': cphi, 'bio-san-diego': bio}
+    confs = []
+    for conf in CONFERENCES:
+        confs.append(dict(conf, companies=[_meeting(c, conf) for c in sets[conf['id']]]))
+    return {'customer': CUSTOMER, 'year': YEAR, 'conferences': confs}
+
+
 def _digest(dms, signal_companies):
     """Segment 2, step 3: the four emails, built from the same companies, signals and contacts as the steps before."""
     by_name = {d['name']: d for d in dms}
@@ -243,7 +282,7 @@ def demo_segment(request, slug):
     signal_companies = _signal_companies(dms)
     digest = _digest(dms, signal_companies)
     return render(request, 'pipeline/demo.html', {
-        'nav': 'demo', 'segments': SEGMENTS, 'segment': segment, 'steps': steps, 'companies': companies, 'prompts': _prompts(), 'decision_makers': dms, 'outreach_json': {'customer': CUSTOMER, 'companies': [{'name': c['name'], 'short': _short(c['name']), 'people': c['people']} for c in dms]}, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL, 'signal_companies': signal_companies, 'digest': digest, 'brief_json': {'customer': CUSTOMER, 'companies': signal_companies},
+        'nav': 'demo', 'segments': SEGMENTS, 'segment': segment, 'steps': steps, 'companies': companies, 'prompts': _prompts(), 'decision_makers': dms, 'outreach_json': {'customer': CUSTOMER, 'companies': [{'name': c['name'], 'short': _short(c['name']), 'people': c['people']} for c in dms]}, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL, 'signal_companies': signal_companies, 'digest': digest, 'molecules': [dict(m, initial=m['name'][:1].upper(), rows=[dict(zip(('label', 'value', 'note', 'sources'), r)) for r in m['profile']]) for m in MOLECULES], 'brief_json': {'customer': CUSTOMER, 'companies': signal_companies}, 'calendar': [{'month': m, 'items': i} for m, i in CALENDAR], 'cal_year': YEAR, 'conf': _conferences(signal_companies),
         'geographies': sorted({c['geography'] for c in companies}),
         'modalities': sorted({m for c in companies for m in c['modalities']}),
     })

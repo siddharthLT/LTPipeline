@@ -12,14 +12,18 @@
   steps.forEach(function (b) {
     b.addEventListener('click', function () { pick(b.dataset.step); history.replaceState(null, '', '#' + b.dataset.step); });
   });
+  function go(n) {
+    n = String(n);
+    pick(n); history.replaceState(null, '', '#' + n);
+    window.scrollTo({ top: 0, behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  window.demoGoto = go;
   // the button under a screen takes you to the next step
   document.addEventListener('click', function (e) {
     var g = e.target.closest('[data-goto-step]');
     if (!g) return;
-    var n = g.dataset.gotoStep;
     if (g.dataset.co !== undefined) window.demoOutreachPick = { co: Number(g.dataset.co), person: Number(g.dataset.person) };  // "Write outreach" on a contact
-    pick(n); history.replaceState(null, '', '#' + n);
-    window.scrollTo({ top: 0, behavior: window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    go(g.dataset.gotoStep);
   });
   pick(location.hash.slice(1) || '1');
 })();
@@ -436,4 +440,221 @@
       }
     });
   });
+})();
+
+// Segment 3, step 1: tick molecules (or click one to open it); step 2 shows the ones chosen.
+(function () {
+  var root = document.querySelector('[data-demo-molecules]');
+  if (!root) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var EASE = 'cubic-bezier(.2, .7, .2, 1)';
+  var rows = Array.from(root.querySelectorAll('[data-mt-row]')), bar = root.querySelector('[data-mt-bar]'), count = root.querySelector('[data-mt-count]');
+  function chosen() { return rows.filter(function (r) { return r.querySelector('[data-mt-box]').checked; }).map(function (r) { return Number(r.dataset.mtRow); }); }
+  function refresh() {
+    rows.forEach(function (r) { r.classList.toggle('is-on', r.querySelector('[data-mt-box]').checked); });
+    var n = chosen().length, was = !bar.hidden;
+    count.textContent = n + ' selected'; bar.hidden = n === 0;
+    if (n && !was && !reduce) bar.animate([{ opacity: 0, transform: 'translateY(-6px) scale(.96)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE });
+  }
+  function rise() {
+    if (reduce) return;
+    rows.forEach(function (r, i) { r.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 80, easing: EASE, fill: 'backwards' }); });
+  }
+  rows.forEach(function (r) {
+    var box = r.querySelector('[data-mt-box]');
+    box.addEventListener('change', refresh);
+    r.addEventListener('click', function (e) {
+      if (e.target.closest('.mt__c--box')) return;
+      window.demoMolPick = [Number(r.dataset.mtRow)];   // click a molecule to open just that one
+      window.demoGoto(2);
+    });
+    r.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === r) { e.preventDefault(); r.click(); } });
+  });
+  root.querySelector('[data-mt-clear]').addEventListener('click', function () { rows.forEach(function (r) { r.querySelector('[data-mt-box]').checked = false; }); refresh(); });
+  // "Show Details" under the table opens the ticked molecules, or the first one if none are ticked
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-goto-step]');
+    if (b && !root.closest('[hidden]')) { var c = chosen(); window.demoMolPick = c.length ? c : [0]; }
+  }, true);
+  document.addEventListener('demo:step', function () { if (!root.closest('[hidden]')) rise(); });
+  refresh();
+})();
+
+// Segment 3, step 2: the profile of each molecule chosen, with the score ring filling and the rows arriving.
+(function () {
+  var root = document.querySelector('[data-demo-mol-detail]');
+  if (!root) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var EASE = 'cubic-bezier(.2, .7, .2, 1)';
+  var tabs = Array.from(root.querySelectorAll('[data-md-tab]')), panels = Array.from(root.querySelectorAll('[data-md-panel]'));
+  var C = 2 * Math.PI * 82, shown = [0];
+  function animate(panel) {
+    var ring = panel.querySelector('[data-md-ring]'), arc = ring.querySelector('.md__arc'), num = ring.querySelector('[data-md-num]'), score = Number(ring.dataset.score);
+    arc.style.strokeDashoffset = C;
+    if (reduce) { arc.style.transition = 'none'; arc.style.strokeDashoffset = C * (1 - score / 10); num.textContent = score.toFixed(1); return; }
+    requestAnimationFrame(function () { requestAnimationFrame(function () { arc.style.strokeDashoffset = C * (1 - score / 10); }); });
+    var t0 = performance.now();
+    (function tick(t) { var k = Math.max(0, Math.min(1, (t - t0) / 1100)); num.textContent = (score * (1 - Math.pow(1 - k, 3))).toFixed(1); if (k < 1) requestAnimationFrame(tick); })(t0);
+    panel.querySelectorAll('.md__head > *, .md__row').forEach(function (el, i) {
+      el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 120 + i * 70, easing: EASE, fill: 'backwards' });
+    });
+  }
+  function show(i) {
+    tabs.forEach(function (t, k) { t.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
+    panels.forEach(function (p, k) { p.hidden = k !== i; });
+    animate(panels[i]);
+  }
+  function enter() {
+    shown = (window.demoMolPick && window.demoMolPick.length) ? window.demoMolPick : shown; window.demoMolPick = null;
+    tabs.forEach(function (t, k) { t.hidden = shown.indexOf(k) < 0; });
+    root.querySelector('[data-md-tabs]').hidden = shown.length < 2;
+    show(shown[0]);
+  }
+  tabs.forEach(function (t) { t.addEventListener('click', function () { show(Number(t.dataset.mdTab)); }); });
+  root.querySelectorAll('.md__card-h').forEach(function (b) {
+    var body = document.getElementById(b.getAttribute('aria-controls'));
+    b.addEventListener('click', function () {
+      var open = b.getAttribute('aria-expanded') !== 'true';
+      b.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (body._a) body._a.cancel();
+      if (open) { body.hidden = false; if (!reduce) { var h = body.offsetHeight; body._a = body.animate([{ height: '0px', opacity: 0 }, { height: h + 'px', opacity: 1 }], { duration: 320, easing: EASE }); } }
+      else if (reduce) body.hidden = true;
+      else { body._a = body.animate([{ height: body.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 240, easing: EASE }); body._a.onfinish = function () { body.hidden = true; }; }
+    });
+  });
+  document.addEventListener('demo:step', function () { if (!root.closest('[hidden]')) enter(); });
+  if (!root.closest('[hidden]')) enter();
+})();
+
+// Segment 4, step 1: the calendar. Choosing a tracked conference opens step 2 on it.
+(function () {
+  var root = document.querySelector('[data-demo-calendar]');
+  if (!root) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var order = ['cphi-milan', 'bio-san-diego'];
+  function rise() {
+    if (reduce) return;
+    root.querySelectorAll('.cf__month').forEach(function (m, i) {
+      m.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: i * 45, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards' });
+    });
+  }
+  root.querySelectorAll('[data-cf-pick]').forEach(function (b) {
+    b.addEventListener('click', function () { window.demoConfPick = Math.max(0, order.indexOf(b.dataset.cfPick)); window.demoGoto(2); });
+  });
+  // the step button opens the first tracked conference
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-goto-step]') && !root.closest('[hidden]') && window.demoConfPick == null) window.demoConfPick = 0;
+  }, true);
+  document.addEventListener('demo:step', function () { if (!root.closest('[hidden]')) rise(); });
+})();
+
+// Segment 4, step 2: the companies at the chosen conference. Choosing one (or pressing Prepare) carries it into step 3.
+(function () {
+  var root = document.querySelector('[data-demo-conf]');
+  if (!root) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var tabs = Array.from(root.querySelectorAll('[data-cf-tab]')), panels = Array.from(root.querySelectorAll('[data-cf-panel]'));
+  var conf = 0;
+  window.demoConfCo = 0;
+  function rise(panel) {
+    if (reduce) return;
+    panel.querySelectorAll('.cf2__row').forEach(function (r, i) {
+      r.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 400, delay: 60 + i * 80, easing: 'cubic-bezier(.2, .7, .2, 1)', fill: 'backwards' });
+    });
+  }
+  function show(i) {
+    conf = i; window.demoConf = i; window.demoConfCo = 0;
+    tabs.forEach(function (t, k) { t.setAttribute('aria-selected', k === i ? 'true' : 'false'); });
+    panels.forEach(function (p, k) { p.hidden = k !== i; });
+    panels[i].querySelectorAll('[data-cf-co]').forEach(function (r, k) { r.setAttribute('aria-pressed', k === 0 ? 'true' : 'false'); });
+    rise(panels[i]);
+  }
+  tabs.forEach(function (t) { t.addEventListener('click', function () { show(Number(t.dataset.cfTab)); }); });
+  root.querySelectorAll('[data-cf-co]').forEach(function (r) {
+    function select() {
+      r.parentNode.querySelectorAll('[data-cf-co]').forEach(function (o) { o.setAttribute('aria-pressed', o === r ? 'true' : 'false'); });
+      window.demoConfCo = Number(r.dataset.cfCo);
+    }
+    r.addEventListener('click', function (e) { select(); if (e.target.closest('[data-cf-prep]')) window.demoGoto(3); });
+    r.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === r) { e.preventDefault(); select(); } });
+  });
+  document.addEventListener('demo:step', function () {
+    if (root.closest('[hidden]')) return;
+    if (window.demoConfPick != null) { show(window.demoConfPick); window.demoConfPick = null; } else rise(panels[conf]);
+  });
+})();
+
+// Segment 4, step 3: Copilot works through the request, answers, then writes the meeting prep brief for the company chosen in step 2.
+(function () {
+  var root = document.querySelector('[data-demo-meeting]');
+  if (!root) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var data = JSON.parse(document.getElementById('demo-conf-data').textContent);
+  var $ = function (n) { return root.querySelector('[data-cp-' + n + ']'); };
+  var user = $('user'), steps = $('steps'), answer = $('answer'), brief = $('brief'), body = $('brief-body');
+  var token = 0, shown = null;
+  function sleep(ms, t) { return new Promise(function (res) { setTimeout(function () { res(t === token); }, reduce ? 0 : ms); }); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function section(title) { var s = el('section', 'cp__sec cp__rise'); s.appendChild(el('h4', '', title)); body.appendChild(s); return s; }
+  function list(items) { var ul = el('ul'); items.forEach(function (t) { ul.appendChild(el('li', '', t)); }); return ul; }
+
+  function renderBrief(cf, c) {
+    body.innerHTML = '';
+    $('brief-title').textContent = c.short + ' at ' + cf.name + ' \u2014 meeting prep';
+    $('brief-meta').textContent = 'Prepared for ' + data.customer + ' \u00b7 ' + cf.when + ' \u00b7 ' + cf.city;
+    var s = section('Goal for the meeting'); s.appendChild(el('p', '', c.goal));
+    s = section('Why meet them'); s.appendChild(list(c.bullets));
+    s = section('Who to meet');
+    if (c.contacts.length) s.appendChild(list(c.contacts.map(function (p) { return p.name + ' \u2014 ' + p.title; })));
+    else s.appendChild(el('p', '', 'No named contacts yet. Ask the team at their booth for an introduction to CMC or process development.'));
+    s = section('Recent signals'); var ul = el('ul', 'cp__sigs');
+    c.signals.forEach(function (g) { var li = el('li'); li.appendChild(el('strong', '', g.title)); li.appendChild(el('span', '', g.when + ' \u00b7 ' + g.source)); ul.appendChild(li); }); s.appendChild(ul);
+    s = section('Fit with ' + data.customer); ul = el('ul', 'cp__fit');
+    c.fit.forEach(function (f) { var li = el('li'); li.appendChild(el('span', 'cp__chk' + (f.ok ? '' : ' cp__chk--no'), f.ok ? '\u2713' : '\u2715')); var d = el('div'); d.appendChild(el('b', '', f.criterion + '. ')); d.appendChild(document.createTextNode(f.why)); li.appendChild(d); ul.appendChild(li); }); s.appendChild(ul);
+    s = section('Questions to ask'); s.appendChild(list(c.questions));
+    s = section('Before you go'); s.appendChild(list(c.to_do));
+  }
+  function markdown(cf, c) {
+    var t = ['# ' + c.short + ' at ' + cf.name + ' \u2014 meeting prep', '', 'Prepared for ' + data.customer + ' \u00b7 ' + cf.when + ' \u00b7 ' + cf.city, '', '## Goal for the meeting', c.goal, '', '## Why meet them'];
+    c.bullets.forEach(function (b) { t.push('- ' + b); });
+    t.push('', '## Who to meet'); if (c.contacts.length) c.contacts.forEach(function (p) { t.push('- ' + p.name + ', ' + p.title); }); else t.push('- No named contacts yet');
+    t.push('', '## Recent signals'); c.signals.forEach(function (g) { t.push('- ' + g.title + ' (' + g.when + ', ' + g.source + ')'); });
+    t.push('', '## Fit with ' + data.customer); c.fit.forEach(function (f) { t.push('- ' + (f.ok ? '[met] ' : '[not met] ') + f.criterion + ': ' + f.why); });
+    t.push('', '## Questions to ask'); c.questions.forEach(function (q) { t.push('- ' + q); });
+    t.push('', '## Before you go'); c.to_do.forEach(function (q) { t.push('- [ ] ' + q); });
+    return t.join('\n') + '\n';
+  }
+  $('download').addEventListener('click', function () {
+    if (!shown) return;
+    var blob = new Blob([markdown(shown[0], shown[1])], { type: 'text/markdown' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = shown[1].short.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-meeting-prep.md';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  async function run(ci, i) {
+    var my = ++token, cf = data.conferences[ci], c = cf.companies[i]; shown = null;
+    user.textContent = 'Prepare my meeting with ' + c.short + ' at ' + cf.name; user.classList.remove('cp__rise'); void user.offsetWidth; user.classList.add('cp__rise');
+    steps.innerHTML = ''; answer.textContent = ''; answer.classList.remove('is-typing'); brief.hidden = true;
+    if (!(await sleep(500, my))) return;
+    for (var k = 0; k < c.steps.length; k++) {
+      var li = el('li', 'cp__step cp__rise is-active'); li.appendChild(el('span', 'cp__tick')); li.appendChild(el('span', '', c.steps[k])); steps.appendChild(li);
+      if (!(await sleep(750, my))) return;
+      li.classList.remove('is-active'); li.classList.add('is-done');
+    }
+    var text = c.response.replace(/\s*(I\u2019ve put|I've put|Here is|Here\u2019s)[^.]*\.$/, '').trim() + ' Here is your meeting brief.';
+    answer.classList.add('is-typing');
+    for (var n = 3; n < text.length + 3; n += 3) {
+      answer.textContent = text.slice(0, n);
+      if (reduce) break;
+      if (!(await sleep(14, my))) return;
+    }
+    answer.textContent = text; answer.classList.remove('is-typing');
+    if (!(await sleep(300, my))) return;
+    renderBrief(cf, c); brief.hidden = false; shown = [cf, c];
+    brief.classList.remove('cp__rise'); void brief.offsetWidth; brief.classList.add('cp__rise');
+    brief.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+  }
+  function visible() { return !root.closest('[hidden]'); }
+  document.addEventListener('demo:step', function () { if (visible()) run(window.demoConf || 0, window.demoConfCo || 0); else token++; });
+  if (visible()) run(window.demoConf || 0, window.demoConfCo || 0);
 })();

@@ -1,0 +1,31 @@
+{% comment %}Molecule and program intelligence, step 1: the molecules of the biosimilars workspace. Tick a few, or open one. Data: pipeline/demo_molecules.py{% endcomment %}
+<div class="mt" data-demo-molecules>
+  <div class="mt__head">
+    <h2 class="mt__title">Biosimilar molecules</h2>
+    <p class="mt__bar" data-mt-bar hidden><span data-mt-count>0 selected</span><button type="button" class="mt__clear" data-mt-clear>Clear</button></p>
+    <p class="t-meta mt__n">{{ molecules|length }} molecules</p>
+  </div>
+  <div class="mt__scroll"><table class="mt__table">
+    <thead><tr>
+      <th class="mt__c mt__c--box"><span class="sr-only">Select</span></th>
+      <th class="mt__first">Molecule</th><th>Status</th><th>Overall</th><th>Score</th><th>Decision</th>
+      <th class="mt__clone">Clone match<span>100%</span></th><th>Product name</th><th>Product type</th>
+    </tr></thead>
+    <tbody>
+      {% for m in molecules %}
+      <tr class="mt__row" data-mt-row="{{ forloop.counter0 }}" tabindex="0" aria-label="Open {{ m.name }}">
+        <td class="mt__c mt__c--box"><input type="checkbox" class="dt__box" data-mt-box aria-label="Select {{ m.name }}"></td>
+        <td class="mt__first"><span class="mt__mol"><span class="mt__av" aria-hidden="true">{{ m.initial }}<i></i></span><strong>{{ m.name }}</strong></span></td>
+        <td><span class="mt__chip mt__chip--{{ m.status_kind }}">{{ m.status }}</span></td>
+        <td><span class="mt__pill">High</span></td>
+        <td><span class="mt__pill mt__pill--score"><b>{{ m.score }}</b> / 10</span></td>
+        <td><span class="mt__pill mt__pill--go">{{ m.decision }}</span></td>
+        <td class="mt__clone-c"><span class="mt__h">H</span></td>
+        <td class="mt__pn">{{ m.product_name }}</td>
+        <td class="mt__pt" title="{{ m.product_type }}">{{ m.product_type }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  <p class="mt__hint t-meta">Tick molecules to compare them, or click one to open it.</p>
+</div>
