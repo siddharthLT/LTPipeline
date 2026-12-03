@@ -1,0 +1,19 @@
+<div class="in__grid in__grid--market">
+  <section class="in__card in__card--table">
+    <header class="in__ch"><h3>Trials started this quarter, by account</h3><p class="t-meta">Registry start date, newest first. Estimated dates are plans, not confirmed starts.</p></header>
+    <table class="in__table"><thead><tr><th>Account</th><th>Trial</th><th>Phase</th><th>Start</th></tr></thead><tbody>
+      {% for t in ins.trials %}<tr class="in__rise"><td><strong>{{ t.account }}</strong></td><td>{{ t.trial }}<span class="t-meta">{{ t.source }}</span></td><td><span class="in__ph in__ph--{{ t.phase|slugify }}">{{ t.phase }}</span></td><td>{{ t.start }}</td></tr>{% endfor %}
+    </tbody></table>
+  </section>
+  <section class="in__card">
+    <header class="in__ch"><h3>Trial starts by quarter, by phase</h3><p class="t-meta">Across your tracked accounts. The current quarter is partial.</p></header>
+    <div class="in__cols">
+      {% for c in ins.chart %}
+      <div class="in__col{% if c.partial %} is-partial{% endif %}"><span class="in__tot">{{ c.total }}</span>
+        <div class="in__stack" style="height: {{ c.h }}%" data-in-grow="y"><i class="in__s3" style="height: {{ c.p3h }}%" title="Phase 3: {{ c.p3 }}"></i><i class="in__s2" style="height: {{ c.p2h }}%" title="Phase 2: {{ c.p2 }}"></i><i class="in__s1" style="height: {{ c.p1h }}%" title="Phase 1: {{ c.p1 }}"></i></div>
+        <span class="in__q">{{ c.q }}</span></div>
+      {% endfor %}
+    </div>
+    <p class="in__legend"><span><i class="in__s1"></i>Phase 1</span><span><i class="in__s2"></i>Phase 2</span><span><i class="in__s3"></i>Phase 3</span></p>
+  </section>
+</div>

@@ -11,6 +11,7 @@ from django.template import TemplateDoesNotExist
 from django.template.loader import get_template
 
 from .demo_content import BIOLENS_URL, BY_SLUG, CUSTOMER, SEGMENTS
+from . import demo_insights as ins
 from .demo_rfp import MEMO as RFP_MEMO, OPP as RFP_OPP, POST as RFP_POST, REQS as RFP_REQS, ROUTES as RFP_ROUTES
 from .demo_crm import CONTACTS as CRM_CONTACTS, EXISTING as CRM_EXISTING, LOGOS as CRM_LOGOS, NEW_ACCOUNTS, STAGES as CRM_STAGES
 from .demo_conferences import CALENDAR, CONFERENCES, CPHI_COMPANIES, YEAR
@@ -241,6 +242,25 @@ def _rfp():
             'customer': CUSTOMER}
 
 
+def _insights():
+    """Segment 7: the market table and chart, and the team views, with bar sizes as percentages."""
+    top = max(sum((c['p1'], c['p2'], c['p3'])) for c in ins.CHART)
+    chart = [dict(c, total=c['p1'] + c['p2'] + c['p3'], h=round(78 * (c['p1'] + c['p2'] + c['p3']) / top, 1),
+                  p1h=round(100 * c['p1'] / (c['p1'] + c['p2'] + c['p3']), 1), p2h=round(100 * c['p2'] / (c['p1'] + c['p2'] + c['p3']), 1), p3h=round(100 * c['p3'] / (c['p1'] + c['p2'] + c['p3']), 1)) for c in ins.CHART]
+    L = ins.LEADS
+    team = [dict(t, w=round(100 * t['assigned'] / 81, 1), aw=round(100 * t['actioned'] / 81, 1), initials=''.join(x[0] for x in t['name'].split())) for t in ins.TEAM]
+    rtop = max(r['n'] for r in ins.REGIONS)
+    regions = [dict(r, w=round(100 * r['n'] / rtop, 1)) for r in ins.REGIONS]
+    mtop = max(m['high'] + m['medium'] + m['low'] for m in ins.MONTHS)
+    months = [dict(m, total=m['high'] + m['medium'] + m['low'], h=round(78 * (m['high'] + m['medium'] + m['low']) / mtop, 1),
+                   hh=round(100 * m['high'] / (m['high'] + m['medium'] + m['low']), 1), mh=round(100 * m['medium'] / (m['high'] + m['medium'] + m['low']), 1), lh=round(100 * m['low'] / (m['high'] + m['medium'] + m['low']), 1)) for m in ins.MONTHS]
+    return {'market_q': ins.MARKET_Q, 'market_steps': ins.MARKET_STEPS, 'market_answer': ins.MARKET_ANSWER, 'trials': ins.TRIALS, 'chart': chart,
+            'team_q': ins.TEAM_Q, 'team_steps': ins.TEAM_STEPS, 'team_answer': ins.TEAM_ANSWER, 'leads': dict(L, hw=round(100 * L['high'] / L['total'], 1), mw=round(100 * L['medium'] / L['total'], 1), lw=round(100 * L['low'] / L['total'], 1),
+            pct=round(100 * L['actioned'] / L['total'])), 'team': team, 'regions': regions, 'months': months,
+            'mates': [{'name': n, 'initials': ''.join(x[0] for x in n.split())} for n in ins.TEAMMATES],
+            'js': {'market': {'q': ins.MARKET_Q, 'steps': ins.MARKET_STEPS, 'answer': ins.MARKET_ANSWER}, 'team': {'q': ins.TEAM_Q, 'steps': ins.TEAM_STEPS, 'answer': ins.TEAM_ANSWER}}}
+
+
 def _digest(dms, signal_companies):
     """Segment 2, step 3: the four emails, built from the same companies, signals and contacts as the steps before."""
     by_name = {d['name']: d for d in dms}
@@ -301,7 +321,7 @@ def demo_segment(request, slug):
     signal_companies = _signal_companies(dms)
     digest = _digest(dms, signal_companies)
     return render(request, 'pipeline/demo.html', {
-        'nav': 'demo', 'segments': SEGMENTS, 'segment': segment, 'steps': steps, 'companies': companies, 'prompts': _prompts(), 'decision_makers': dms, 'outreach_json': {'customer': CUSTOMER, 'companies': [{'name': c['name'], 'short': _short(c['name']), 'people': c['people']} for c in dms]}, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL, 'signal_companies': signal_companies, 'digest': digest, 'molecules': [dict(m, initial=m['name'][:1].upper(), rows=[dict(zip(('label', 'value', 'note', 'sources'), r)) for r in m['profile']]) for m in MOLECULES], 'brief_json': {'customer': CUSTOMER, 'companies': signal_companies}, 'rfp': _rfp(), 'crm_new': NEW_ACCOUNTS, 'crm_logos': CRM_LOGOS, 'crm': {'customer': CUSTOMER, 'stages': CRM_STAGES, 'existing': CRM_EXISTING, 'new': NEW_ACCOUNTS, 'contacts': CRM_CONTACTS}, 'calendar': [{'month': m, 'items': i} for m, i in CALENDAR], 'cal_year': YEAR, 'conf': _conferences(signal_companies),
+        'nav': 'demo', 'segments': SEGMENTS, 'segment': segment, 'steps': steps, 'companies': companies, 'prompts': _prompts(), 'decision_makers': dms, 'outreach_json': {'customer': CUSTOMER, 'companies': [{'name': c['name'], 'short': _short(c['name']), 'people': c['people']} for c in dms]}, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL, 'signal_companies': signal_companies, 'digest': digest, 'molecules': [dict(m, initial=m['name'][:1].upper(), rows=[dict(zip(('label', 'value', 'note', 'sources'), r)) for r in m['profile']]) for m in MOLECULES], 'brief_json': {'customer': CUSTOMER, 'companies': signal_companies}, 'rfp': _rfp(), 'ins': _insights(), 'crm_new': NEW_ACCOUNTS, 'crm_logos': CRM_LOGOS, 'crm': {'customer': CUSTOMER, 'stages': CRM_STAGES, 'existing': CRM_EXISTING, 'new': NEW_ACCOUNTS, 'contacts': CRM_CONTACTS}, 'calendar': [{'month': m, 'items': i} for m, i in CALENDAR], 'cal_year': YEAR, 'conf': _conferences(signal_companies),
         'geographies': sorted({c['geography'] for c in companies}),
         'modalities': sorted({m for c in companies for m in c['modalities']}),
     })

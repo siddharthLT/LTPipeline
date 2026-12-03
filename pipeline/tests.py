@@ -1481,6 +1481,26 @@ class DemoTests(Base):
             self.assertContains(page, cta)
         self.assertNotContains(page, 'Ashborne')
 
+    def test_insights_phases_and_trimmed_steps(self):
+        from .demo_insights import REGIONS, TEAM, TRIALS
+        page = self.client.get('/demo/leadership-insights/')
+        self.assertContains(page, 'data-demo-ins="market"')
+        self.assertContains(page, 'data-demo-ins="team"')
+        self.assertContains(page, 'data-demo-dash')
+        self.assertContains(page, 'data-in-share')
+        for t in TEAM:
+            self.assertContains(page, t['name'])
+        for r in REGIONS:
+            self.assertContains(page, r['name'])
+        self.assertContains(page, 'Build me a dashboard')
+        self.assertNotContains(page, 'Leadership tracks both market shifts')
+        self.assertContains(page, 'demo-phase--1')
+        self.assertContains(page, 'demo-phase--2')
+        crm = self.client.get('/demo/crm-sync-and-integrations/')
+        self.assertNotContains(crm, 'The CRM keeper syncs updates')
+        from .demo_content import SEGMENTS
+        self.assertEqual([s['phase'] for s in SEGMENTS], [1, 1, 1, 1, 2, 2, 2])
+
     def test_crm_sync_cards_and_crm_view(self):
         from .demo_crm import LOGOS, NEW_ACCOUNTS, STAGES
         page = self.client.get('/demo/crm-sync-and-integrations/')

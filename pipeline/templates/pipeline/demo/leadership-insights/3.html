@@ -1,0 +1,27 @@
+{% comment %}Insights, step 3: the full dashboard, with a share button for teammates. Data: pipeline/demo_insights.py{% endcomment %}
+<div class="in in3" data-demo-dash>
+  <header class="in3__head">
+    <div><p class="rf__eyebrow">&lsaquo; Insights</p><h2 class="in3__title">Market and team dashboard</h2><p class="t-meta">Tracked accounts, new leads and team actions, for Excellgene leadership</p></div>
+    <div class="in3__actions">
+      <span class="in3__avatars" data-in-avatars aria-label="Shared with"></span>
+      <button type="button" class="rf__btn" data-in-export>Export</button>
+      <div class="in3__share">
+        <button type="button" class="rf__btn in3__sharebtn" data-in-share aria-expanded="false">Share</button>
+        <div class="in3__pop" data-in-pop hidden role="dialog" aria-label="Share this dashboard">
+          <h3>Share with your team</h3>
+          <ul>
+            {% for m in ins.mates %}
+            <li><label><input type="checkbox" value="{{ m.name }}" data-in-mate><span class="rf3__av">{{ m.initials }}</span><span>{{ m.name }}</span></label>
+              <select aria-label="Access for {{ m.name }}"><option>Can view</option><option>Can edit</option></select></li>
+            {% endfor %}
+          </ul>
+          <div class="in3__popbtns"><button type="button" class="rf__btn rf__btn--line" data-in-copy>Copy link</button><button type="button" class="rf__btn in3__send" data-in-send>Share</button></div>
+          <p class="t-meta" data-in-msg aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+  </header>
+  <p class="in3__toast" data-in-toast hidden></p>
+  {% include "pipeline/demo/leadership-insights/_team.html" %}
+  {% include "pipeline/demo/leadership-insights/_market.html" %}
+</div>
