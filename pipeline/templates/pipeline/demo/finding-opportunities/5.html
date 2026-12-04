@@ -3,18 +3,14 @@
 <div class="oc" data-demo-outreach>
   <header class="oc__head">
     <h2 class="oc__title" data-oc-title>Draft outreach</h2>
-    <button type="button" class="icon-btn icon-btn--sm" data-goto-step="4" aria-label="Close and go back to the decision makers">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>
-    </button>
   </header>
   <div class="oc__status" data-oc-status role="status" aria-live="polite"><span class="oc__spark" aria-hidden="true"></span><span data-oc-status-t>Ready</span></div>
   <div class="oc__body">
     <label class="oc__f"><span class="oc__l">Company</span><span class="oc__sel"><select data-oc-company aria-label="Company">{% for c in outreach_json.companies %}<option value="{{ forloop.counter0 }}">{{ c.name }}</option>{% endfor %}</select></span></label>
     <label class="oc__f"><span class="oc__l">To</span><span class="oc__sel"><select data-oc-person aria-label="To"></select></span></label>
-    <label class="oc__f"><span class="oc__l">Sending to (editable)</span><input class="oc__in" type="text" data-oc-email autocomplete="off" spellcheck="false"></label>
-    <hr class="oc__rule">
-    <label class="oc__f"><span class="oc__l">Subject</span><input class="oc__in" type="text" data-oc-subject readonly></label>
-    <div class="oc__f"><span class="oc__l" id="oc-msg-l">Message</span><div class="oc__msg" data-oc-message role="textbox" aria-readonly="true" aria-labelledby="oc-msg-l" tabindex="0"></div></div>
+    <label class="oc__f" hidden><span class="oc__l">Sending to (editable)</span><input class="oc__in" type="text" data-oc-email autocomplete="off" spellcheck="false"></label>
+    <label class="oc__f" hidden><span class="oc__l">Subject</span><input class="oc__in" type="text" data-oc-subject readonly></label>
+    <div class="oc__f"><span class="oc__l" id="oc-msg-l">Draft</span><div class="oc__msg" data-oc-message role="textbox" aria-readonly="true" aria-labelledby="oc-msg-l" tabindex="0"></div></div>
     <form class="oc__more" data-oc-more>
       <input class="oc__in" type="text" data-oc-instr placeholder="Further instructions… e.g. &quot;make shorter&quot;, &quot;add FDA approval status&quot;" aria-label="Further instructions">
       <button type="submit" class="oc__update" data-oc-update disabled>Update</button>
@@ -22,7 +18,17 @@
     <hr class="oc__rule">
     <div class="oc__foot">
       <button type="button" class="oc__copy" data-oc-copy disabled>Send Email</button>
-      <button type="button" class="oc__cancel" data-goto-step="4">Cancel</button>
     </div>
+  </div>
+  <div class="oc__sent" data-oc-sent hidden aria-live="polite">
+    <div class="oc__sent-draft"><p class="oc__sent-h" data-oc-sent-h></p><p class="oc__sent-b" data-oc-sent-b></p></div>
+    <div class="oc__sent-logos">
+      <span class="oc__lg" data-oc-lg><span class="oc__lg-i"><img src="https://www.google.com/s2/favicons?domain=gmail.com&amp;sz=64" alt="" width="30" height="30" referrerpolicy="no-referrer"></span><b>Gmail</b><i>Sent</i></span>
+      <span class="oc__lg" data-oc-lg><span class="oc__lg-i"><img src="https://www.google.com/s2/favicons?domain=outlook.com&amp;sz=64" alt="" width="30" height="30" referrerpolicy="no-referrer"></span><b>Outlook</b><i>Synced</i></span>
+      <span class="oc__lg" data-oc-lg><span class="oc__lg-i"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg></span><b>Your CRM</b><i>Task updated</i></span>
+      <span class="oc__lg" data-oc-lg><span class="oc__lg-i"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></span><b>And more</b><i>Connected</i></span>
+    </div>
+    <p class="oc__sent-t" data-oc-sent-t></p>
+    <button type="button" class="oc__again" data-oc-again>Back to the draft</button>
   </div>
 </div>

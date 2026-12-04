@@ -5,7 +5,7 @@ import unicodedata
 import zlib
 
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.template import TemplateDoesNotExist
 from django.template.loader import get_template
@@ -33,6 +33,16 @@ def _decorate(c):
                 arcs=[{'dash': round(seg, 2), 'gap': round(circ - seg, 2), 'off': round(-i * seg, 2)}  # a red arc for each criterion not met
                       for i, f in enumerate(c['fit']) if not f['ok']],
                 mods='|'.join(c['modalities']))
+
+
+def _search_fit(c, seed):
+    """How alike a company is to the kind you described in the search: a second ring, out of five (illustrative)."""
+    total = 5
+    met = [5, 4, 5, 3, 4, 5, 4][seed % 7]
+    circ = 2 * math.pi * RING_R
+    seg = circ / total
+    return dict(c, sf_met=met, sf_total=total,
+                sf_arcs=[{'dash': round(seg, 2), 'gap': round(circ - seg, 2), 'off': round(-i * seg, 2)} for i in range(met, total)])
 
 
 SUFFIX = re.compile(r'^(m\.?d\.?|ph\.?d\.?|mba|dr\.?|jr\.?|sr\.?|ii|iii)$', re.I)
@@ -174,6 +184,16 @@ def _decision_makers():
     return out
 
 
+def _contacts_view(dms):
+    """Step 4: one company, its decision makers as a flat list, and who on the team already knows a few of them."""
+    i = max(range(len(dms)), key=lambda k: dms[k]['total'] if dms[k]['total'] <= 5 else 0)
+    c = dms[i]
+    people = []
+    for n, p in enumerate(c['people'][:5]):
+        people.append(dict(p, initials=p['initials'], co=i, connected=('Uday Ulhe' if n == 1 else 'Katie Kilgour' if n == 3 else None)))
+    return {'co': i, 'name': c['name'], 'domain': c['domain'], 'country': c['country'], 'people': people}
+
+
 def _signal_companies(dms):
     """Segment 2: each company with its signals (step 1) and everything the Copilot brief is made of (step 2)."""
     people = {d['name']: d['people'] for d in dms}
@@ -295,12 +315,12 @@ def _companies():
 
 
 def _prompts():
-    return [{'text': p['text'], 'companies': [_decorate(c) for c in p['companies']]} for p in PROMPTS]
+    return [{'text': p['text'], 'companies': [_search_fit(_decorate(c), i + j) for j, c in enumerate(p['companies'])]} for i, p in enumerate(PROMPTS)]
 
 
 @login_required
 def demo_home(request):
-    return redirect('pipeline:demo_segment', slug=SEGMENTS[0]['slug'])
+    return redirect('pipeline:demo_classic_segment', slug=SEGMENTS[0]['slug'])
 
 
 def _segment_context(segment):
@@ -316,11 +336,13 @@ def _segment_context(segment):
             template = None
         steps.append({'n': n, 'text': text, 'template': template, 'cta': ctas[n - 1] if n <= len(ctas) else None})
     companies = _companies()
+    companies_ft = sorted(companies, key=lambda c: not c['name'].lower().startswith('crescent'))  # step 3 opens on crescent, which has ten criteria
     dms = _decision_makers()
+    dm4 = _contacts_view(dms)
     signal_companies = _signal_companies(dms)
     digest = _digest(dms, signal_companies)
     return {
-        'nav': 'demo', 'segments': SEGMENTS, 'segment': segment, 'steps': steps, 'companies': companies, 'prompts': _prompts(), 'decision_makers': dms, 'outreach_json': {'customer': CUSTOMER, 'companies': [{'name': c['name'], 'short': _short(c['name']), 'people': c['people']} for c in dms]}, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL, 'signal_companies': signal_companies, 'digest': digest, 'molecules': [dict(m, initial=m['name'][:1].upper(), rows=[dict(zip(('label', 'value', 'note', 'sources'), r)) for r in m['profile']]) for m in MOLECULES], 'rfp': _rfp(), 'ins': _insights(), 'crm_new': NEW_ACCOUNTS, 'crm_logos': CRM_LOGOS, 'crm': {'customer': CUSTOMER, 'stages': CRM_STAGES, 'existing': CRM_EXISTING, 'new': NEW_ACCOUNTS, 'contacts': CRM_CONTACTS}, 'calendar': [{'month': m, 'items': i} for m, i in CALENDAR], 'cal_year': YEAR, 'conf': _conferences(signal_companies), 'brief_json': {'customer': CUSTOMER, 'companies': signal_companies},
+        'nav': 'demo', 'segments': SEGMENTS, 'segment': segment, 'steps': steps, 'companies': companies, 'companies_ft': companies_ft, 'dm4': dm4, 'prompts': _prompts(), 'decision_makers': dms, 'outreach_json': {'customer': CUSTOMER, 'companies': [{'name': c['name'], 'short': _short(c['name']), 'people': c['people']} for c in dms]}, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL, 'signal_companies': signal_companies, 'digest': digest, 'molecules': [dict(m, initial=m['name'][:1].upper(), rows=[dict(zip(('label', 'value', 'note', 'sources'), r)) for r in m['profile']]) for m in MOLECULES], 'rfp': _rfp(), 'ins': _insights(), 'crm_new': NEW_ACCOUNTS, 'crm_logos': CRM_LOGOS, 'crm': {'customer': CUSTOMER, 'stages': CRM_STAGES, 'existing': CRM_EXISTING, 'new': NEW_ACCOUNTS, 'contacts': CRM_CONTACTS}, 'calendar': [{'month': m, 'items': i} for m, i in CALENDAR], 'cal_year': YEAR, 'conf': _conferences(signal_companies), 'brief_json': {'customer': CUSTOMER, 'companies': signal_companies},
         'geographies': sorted({c['geography'] for c in companies}),
         'modalities': sorted({m for c in companies for m in c['modalities']}),
     }
@@ -337,7 +359,15 @@ def demo_segment(request, slug):
 @login_required
 def guide_home(request):
     cards = [dict(s, n=i, guide=GUIDE[s['slug']]) for i, s in enumerate(SEGMENTS, 1)]
-    return render(request, 'pipeline/guide_home.html', {'nav': 'guide', 'segments': SEGMENTS, 'segment': None, 'intro': GUIDE_INTRO, 'cards': cards, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL})
+    return _neutral(request, 'pipeline/guide_home.html', {'nav': 'guide', 'segments': SEGMENTS, 'segment': None, 'intro': GUIDE_INTRO, 'cards': cards, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL})
+
+
+def _neutral(request, template, ctx):
+    """The guide is shareable with anyone, so the customer's name never appears in it."""
+    html = get_template(template).render(ctx, request)
+    html = re.sub(r'excell\s?gene\.com', 'acmecdmo.com', html, flags=re.I)
+    html = re.sub(r'excell\s?gene', 'Acme CDMO', html, flags=re.I)
+    return HttpResponse(html)
 
 
 @login_required
@@ -350,5 +380,5 @@ def guide_segment(request, slug):
     for step, gs in zip(ctx['steps'], g['steps']):
         step.update(gs)
     i = SEGMENTS.index(segment)
-    ctx.update(guide=g, n=i + 1, total=len(SEGMENTS), prev=SEGMENTS[i - 1] if i else None, next=SEGMENTS[i + 1] if i + 1 < len(SEGMENTS) else None, intro=GUIDE_INTRO)
-    return render(request, 'pipeline/guide_segment.html', ctx)
+    ctx.update(guide=g, hints=[s.get('marks', []) for s in g['steps']], n=i + 1, total=len(SEGMENTS), prev=SEGMENTS[i - 1] if i else None, next=SEGMENTS[i + 1] if i + 1 < len(SEGMENTS) else None, intro=GUIDE_INTRO)
+    return _neutral(request, 'pipeline/guide_segment.html', ctx)

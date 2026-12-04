@@ -2,33 +2,20 @@
 {% block title %}Guide · BioLens{% endblock %}
 {% block content %}
 <section class="gd-hero">
-  <p class="gd-eyebrow">Guide</p>
   <h1 class="gd-h1">{{ intro.title }}</h1>
   <p class="gd-lede">{{ intro.lede }}</p>
-  <a class="gd-btn" href="{% url 'pipeline:guide_segment' cards.0.slug %}">Start with {{ cards.0.title|lower }} <span aria-hidden="true">&rarr;</span></a>
-</section>
-<section class="gd-read" aria-label="How each page is laid out">
-  <h2 class="gd-h2">How each page is laid out</h2>
-  <ol class="gd-read__list">
-    {% for name, text in intro.read %}<li><b>{{ forloop.counter }}</b><div><strong>{{ name }}</strong><span>{{ text }}</span></div></li>{% endfor %}
-  </ol>
 </section>
 {% for phase in "12" %}
-<section class="gd-group">
+<section class="gd-group gd-group--{{ phase }}">
   <header class="gd-group__h">
-    <span class="demo-phase demo-phase--{{ phase }}">Phase {{ phase }}</span>
-    <h2 class="gd-h2">{% if phase == "1" %}Live today{% else %}To scope with the Excellgene team after the contract{% endif %}</h2>
+    {% if phase == "1" %}<span class="demo-phase demo-phase--1">Phase 1</span><h2 class="gd-h2">{{ intro.phases.1.1 }}</h2>{% else %}<span class="demo-phase demo-phase--2">Phase 2</span><h2 class="gd-h2">{{ intro.phases.2.1 }}</h2>{% endif %}
   </header>
-  <ul class="gd-cards">
+  <ul class="gd-tiles">
     {% for c in cards %}{% if c.phase|stringformat:"s" == phase %}
-    <li class="gd-card">
-      <span class="gd-card__n mono">{{ c.n }}</span>
-      <h3><a href="{% url 'pipeline:guide_segment' c.slug %}">{{ c.title }}</a></h3>
-      <p class="gd-card__p">{{ c.guide.purpose }}</p>
-      <p class="gd-card__s"><b>Solves:</b> {{ c.guide.before }}</p>
-      <p class="gd-card__f t-meta">{{ c.steps|length }} step{{ c.steps|length|pluralize }} in the walkthrough</p>
-      <a class="gd-card__go" href="{% url 'pipeline:guide_segment' c.slug %}">Open <span aria-hidden="true">&rarr;</span></a>
-    </li>
+    <li><a class="gd-tile" href="{% url 'pipeline:demo_segment' c.slug %}">
+      <span class="gd-tile__i" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ c.guide.icon|safe }}</svg></span>
+      <span class="gd-tile__t">{{ c.title }}</span>
+    </a></li>
     {% endif %}{% endfor %}
   </ul>
 </section>

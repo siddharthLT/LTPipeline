@@ -1,30 +1,33 @@
 {% extends "base.html" %}
 {% load static %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/demo.css' %}?v=26"><link rel="stylesheet" href="{% static 'css/guide.css' %}?v=1">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/demo.css' %}?v=28"><link rel="stylesheet" href="{% static 'css/guide.css' %}?v=14">{% endblock %}
 {% block body %}
 <div class="shell shell--demo shell--guide" data-shell>
   <aside class="sidenav">
-    <a class="brand" href="{% url 'pipeline:guide' %}">
+    <a class="brand" href="{% url 'pipeline:demo' %}">
       <img class="brand__mark" src="{% static 'img/mark.svg' %}" alt="" width="28" height="28">
       <span class="brand__name">BioLens <span class="sep">/</span> Guide</span>
     </a>
     <nav aria-label="Guide">
-      <a class="navitem demo-seg" href="{% url 'pipeline:guide' %}" {% if not segment %}aria-current="page"{% endif %}>
+      <a class="navitem demo-seg" href="{% url 'pipeline:demo' %}" {% if not segment %}aria-current="page"{% endif %}>
         <span class="demo-seg__n mono">&#8962;</span><span class="demo-seg__t">Overview</span>
       </a>
       {% for s in segments %}
-      <a class="navitem demo-seg" href="{% url 'pipeline:guide_segment' s.slug %}" {% if segment and s.slug == segment.slug %}aria-current="page"{% endif %}>
+      <a class="navitem demo-seg" href="{% url 'pipeline:demo_segment' s.slug %}" {% if segment and s.slug == segment.slug %}aria-current="page"{% endif %}>
         <span class="demo-seg__n mono">{{ forloop.counter }}</span>
         <span class="demo-seg__t">{{ s.title }}</span>
-        <span class="demo-phase demo-phase--{{ s.phase }}">Phase {{ s.phase }}</span>
+        <span class="gd-dot gd-dot--{{ s.phase }}" aria-hidden="true"></span><span class="sr-only">{% if s.phase == 1 %}Live in 24 hours{% else %}Live in 30 days{% endif %}</span>
       </a>
       {% endfor %}
     </nav>
-    <p class="gd-side__link"><a href="{% url 'pipeline:demo' %}">Open the interactive demo</a></p>
+    <ul class="gd-legend" aria-label="Index">
+      <li><span class="gd-dot gd-dot--1" aria-hidden="true"></span>What goes live for you in 24 hours</li>
+      <li><span class="gd-dot gd-dot--2" aria-hidden="true"></span>What goes live in 30 days</li>
+    </ul>
   </aside>
   <div class="main-col">
     <header class="appbar" data-appbar>
-      <a class="brand" href="{% url 'pipeline:guide' %}">
+      <a class="brand" href="{% url 'pipeline:demo' %}">
         <img class="brand__mark" src="{% static 'img/mark.svg' %}" alt="" width="28" height="28">
         <span class="brand__name">BioLens <span class="sep">/</span> Guide</span>
       </a>
@@ -33,7 +36,7 @@
       {% block content %}{% endblock %}
     </main>
     <a class="demo-bar" href="{{ biolens_url }}" target="_blank" rel="noopener noreferrer">
-      <span>Go to BioLens for {{ customer }}</span>
+      <span>Go to BioLens</span>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>
       <span class="sr-only">(opens in a new tab)</span>
     </a>

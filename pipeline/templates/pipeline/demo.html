@@ -1,17 +1,17 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{{ segment.title }} · BioLens demo{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/demo.css' %}?v=26">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/demo.css' %}?v=28">{% endblock %}
 {% block body %}
 <div class="shell shell--demo" data-shell>
   <aside class="sidenav">
-    <a class="brand" href="{% url 'pipeline:demo' %}">
+    <a class="brand" href="{% url 'pipeline:demo_classic' %}">
       <img class="brand__mark" src="{% static 'img/mark.svg' %}" alt="" width="28" height="28">
       <span class="brand__name">BioLens <span class="sep">/</span> Demo</span>
     </a>
     <nav aria-label="Demo segments">
       {% for s in segments %}
-      <a class="navitem demo-seg" href="{% url 'pipeline:demo_segment' s.slug %}" {% if s.slug == segment.slug %}aria-current="page"{% endif %}>
+      <a class="navitem demo-seg" href="{% url 'pipeline:demo_classic_segment' s.slug %}" {% if s.slug == segment.slug %}aria-current="page"{% endif %}>
         <span class="demo-seg__n mono">{{ forloop.counter }}</span>
         <span class="demo-seg__t">{{ s.title }}</span>
         <span class="demo-phase demo-phase--{{ s.phase }}">Phase {{ s.phase }}</span>
@@ -22,14 +22,14 @@
 
   <div class="main-col">
     <header class="appbar" data-appbar>
-      <a class="brand" href="{% url 'pipeline:demo' %}">
+      <a class="brand" href="{% url 'pipeline:demo_classic' %}">
         <img class="brand__mark" src="{% static 'img/mark.svg' %}" alt="" width="28" height="28">
         <span class="brand__name">BioLens <span class="sep">/</span> Demo</span>
       </a>
     </header>
     <main id="main" class="page page--wide page--demo">
       <nav class="demo-tabs" aria-label="Demo segments">
-        {% for s in segments %}<a class="demo-tab" href="{% url 'pipeline:demo_segment' s.slug %}" {% if s.slug == segment.slug %}aria-current="page"{% endif %}>{{ forloop.counter }}. {{ s.title }} <span class="demo-phase demo-phase--{{ s.phase }}">P{{ s.phase }}</span></a>{% endfor %}
+        {% for s in segments %}<a class="demo-tab" href="{% url 'pipeline:demo_classic_segment' s.slug %}" {% if s.slug == segment.slug %}aria-current="page"{% endif %}>{{ forloop.counter }}. {{ s.title }} <span class="demo-phase demo-phase--{{ s.phase }}">P{{ s.phase }}</span></a>{% endfor %}
       </nav>
       <div class="demo-layout" data-demo>
         <section class="demo-stage" aria-label="Demo view">
@@ -46,7 +46,7 @@
         </section>
         <aside class="demo-steps" aria-label="{{ segment.title }}: steps">
           <h2 class="demo-steps__h">{{ segment.title }}</h2>
-          <p class="demo-steps__phase"><span class="demo-phase demo-phase--{{ segment.phase }}">Phase {{ segment.phase }}</span><span class="t-meta">{% if segment.phase == 1 %}Live today{% else %}To scope with the Excellgene team after contract{% endif %}</span></p>
+          <p class="demo-steps__phase"><span class="demo-phase demo-phase--{{ segment.phase }}">Phase {{ segment.phase }}</span><span class="t-meta">{% if segment.phase == 1 %}Goes live in 24 hours{% else %}Goes live in 30 days{% endif %}</span></p>
           <ol class="demo-steps__list">
             {% for step in steps %}
             <li><button type="button" class="demo-step" data-step="{{ step.n }}" {% if forloop.first %}aria-current="step"{% endif %}>
@@ -57,7 +57,7 @@
         </aside>
       </div>
     </main>
-    <p class="demo-guidelink"><a href="{% url 'pipeline:guide_segment' segment.slug %}">Read the guide for this use case</a></p>
+    <p class="demo-guidelink"><a href="{% url 'pipeline:demo_segment' segment.slug %}">Read the guide for this use case</a></p>
     <a class="demo-bar" href="{{ biolens_url }}" target="_blank" rel="noopener noreferrer">
       <span>Go to BioLens for {{ customer }}</span>
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg>
@@ -65,5 +65,5 @@
     </a>
   </div>
 </div>
-<script src="{% static 'js/demo.js' %}?v=22" defer></script>
+<script src="{% static 'js/demo.js' %}?v=25" defer></script>
 {% endblock %}
