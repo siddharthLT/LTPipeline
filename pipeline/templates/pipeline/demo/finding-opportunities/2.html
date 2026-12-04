@@ -18,7 +18,7 @@
   <div class="ws__results" data-ws-results hidden>
     {% for p in prompts %}
     <div class="ws__result" data-ws-result="{{ forloop.counter0 }}" hidden>
-      {% include "pipeline/demo/_companies_table.html" with rows=p.companies uid=forloop.counter0|add:"100" title="Companies found" filters=False %}
+      {% include "pipeline/demo/_companies_table.html" with rows=p.companies uid=forloop.counter0|add:"100" title="Companies found" filters=False sf=True %}
     </div>
     {% endfor %}
   </div>

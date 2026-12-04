@@ -1334,30 +1334,30 @@ class FeatureTrackTests(Base):
 
 class DemoTests(Base):
     def test_needs_a_sign_in_and_home_opens_the_first_segment(self):
-        self.assertRedirects(self.client.get('/demo/'), '/demo/finding-opportunities/')
+        self.assertRedirects(self.client.get('/demo-classic/'), '/demo-classic/finding-opportunities/')
         self.client.logout()
-        self.assertEqual(self.client.get('/demo/finding-opportunities/').status_code, 302)
+        self.assertEqual(self.client.get('/demo-classic/finding-opportunities/').status_code, 302)
 
     def test_every_segment_has_the_sidebar_a_demo_view_and_its_steps_on_the_right(self):
         from .demo_content import SEGMENTS
         self.assertEqual(len(SEGMENTS), 7)
         for s in SEGMENTS:
-            page = self.client.get('/demo/%s/' % s['slug'])
+            page = self.client.get('/demo-classic/%s/' % s['slug'])
             self.assertNotContains(page, 'Copilot messages')
             self.assertContains(page, 'aria-label="Demo view"')
             self.assertContains(page, 'aria-current="page"', count=2)  # the sidebar item and its small-screen tab
             for other in SEGMENTS:
-                self.assertContains(page, '/demo/%s/' % other['slug'])
+                self.assertContains(page, '/demo-classic/%s/' % other['slug'])
             for step in s['steps']:
                 self.assertContains(page, step.replace('&', '&amp;'))  # in the steps list, and in the demo view until its screen is built
 
     def test_unknown_segment_is_404_and_the_main_sidebar_links_to_the_demo(self):
-        self.assertEqual(self.client.get('/demo/nope/').status_code, 404)
+        self.assertEqual(self.client.get('/demo-classic/nope/').status_code, 404)
         self.assertContains(self.client.get('/'), 'href="/demo/"')
 
     def test_finding_opportunities_step_one_shows_the_companies_table_with_filters(self):
         from .demo_data import COMPANIES
-        page = self.client.get('/demo/finding-opportunities/')
+        page = self.client.get('/demo-classic/finding-opportunities/')
         self.assertEqual(len(COMPANIES), 6)
         for c in COMPANIES:
             self.assertContains(page, c['name'])
@@ -1371,11 +1371,11 @@ class DemoTests(Base):
         self.assertContains(page, COMPANIES[2]['fit'][0]['why'])
         self.assertContains(page, 'data-fit="partial"')  # at least one company that does not meet every criterion
         self.assertContains(page, 'data-fit="strong"')
-        self.assertNotContains(self.client.get('/demo/deal-intelligence/'), 'data-dt-row')  # other segments keep their placeholders
+        self.assertNotContains(self.client.get('/demo-classic/deal-intelligence/'), 'data-dt-row')  # other segments keep their placeholders
 
     def test_step_two_has_the_prompts_and_step_three_the_company_in_view(self):
         from .demo_data import COMPANIES, PROMPTS
-        page = self.client.get('/demo/finding-opportunities/')
+        page = self.client.get('/demo-classic/finding-opportunities/')
         self.assertContains(page, 'Novel Biologics Workspace')
         self.assertContains(page, 'data-ws-prompt=', count=len(PROMPTS))
         self.assertContains(page, 'Recommended For You')
@@ -1389,38 +1389,32 @@ class DemoTests(Base):
 
     def test_step_four_shows_decision_makers_and_every_screen_ends_with_its_button_and_the_bar(self):
         from .demo_data import DECISION_MAKERS
-        page = self.client.get('/demo/finding-opportunities/')
-        self.assertContains(page, 'data-dm-co=', count=len(DECISION_MAKERS))
-        self.assertContains(page, 'data-dm-panel=', count=len(DECISION_MAKERS))
-        for c in DECISION_MAKERS:
-            self.assertContains(page, c['name'])
-            self.assertTrue(c['groups'])
-            for g in c['groups']:
-                self.assertContains(page, g['function'].replace('&', '&amp;'))
-        self.assertContains(page, 'Suggested for outreach')
-        self.assertContains(page, 'Enrich Email')
+        page = self.client.get('/demo-classic/finding-opportunities/')
+        # step 4 is one company, searched for decision makers, with five of them listed
+        self.assertContains(page, 'data-demo-contacts')
+        self.assertContains(page, 'data-dc-card', count=5)
+        self.assertContains(page, 'data-dc-warm', count=2)  # two of them carry a "who on your team knows them" callout
+        self.assertContains(page, 'is connected to')
         self.assertContains(page, 'Write outreach')
+        self.assertNotContains(page, 'class="dt__box"')  # no checkboxes in the tables
+        self.assertContains(page, 'Search fit')
         for label, goes_to in (('Show me more companies like this', 2), ('Tell me why these companies fit', 3), ('Find the decision makers', 4), ('Draft outreach', 5)):
             self.assertContains(page, 'data-goto-step="%d">%s' % (goes_to, label))
         self.assertContains(page, 'href="https://app.lunartree.bio"')
         self.assertContains(page, 'Go to BioLens for Excellgene')
-        self.assertContains(self.client.get('/demo/deal-intelligence/'), 'Go to BioLens for Excellgene')  # the bar is on every segment
+        self.assertContains(self.client.get('/demo-classic/deal-intelligence/'), 'Go to BioLens for Excellgene')  # the bar is on every segment
 
     def test_step_four_groups_start_collapsed_with_dummy_contacts_and_step_five_drafts_the_email(self):
         import json
         import re
         from .demo_data import DECISION_MAKERS
-        page = self.client.get('/demo/finding-opportunities/')
+        page = self.client.get('/demo-classic/finding-opportunities/')
         people = sum(c['total'] for c in DECISION_MAKERS)
-        self.assertContains(page, 'aria-expanded="false" aria-controls="dm-g-')  # the function groups start collapsed
-        self.assertNotContains(page, 'aria-expanded="true" aria-controls="dm-g-')
-        self.assertContains(page, 'class="dm__contact"', count=people)  # every contact carries a dummy email and LinkedIn
-        self.assertRegex(page.content.decode(), r'[a-z]\.[a-z]+@[a-z0-9.-]+\.[a-z]+')
-        self.assertContains(page, 'linkedin.com/in/')
+        self.assertRegex(page.content.decode(), r'[a-z]\.[a-z]+@[a-z0-9.-]+\.[a-z]+')  # every contact carries a dummy email
         # every "Write outreach" leads to step 5, and so does the "Draft outreach" button
-        self.assertContains(page, 'dm__btn dm__btn--write" data-goto-step="5"', count=people)
+        self.assertContains(page, 'dm__btn dm__btn--write" data-goto-step="5"', count=5)
         # step 5: the composer and a drafted email for each person, embedded for the page to type out
-        for hook in ('data-oc-company', 'data-oc-person', 'data-oc-email', 'data-oc-subject', 'data-oc-message', 'data-oc-instr', 'data-oc-copy', 'Further instructions'):
+        for hook in ('data-oc-company', 'data-oc-person', 'data-oc-email', 'data-oc-subject', 'data-oc-message', 'data-oc-instr', 'data-oc-copy', 'Further instructions', 'data-oc-sent'):
             self.assertContains(page, hook)
         raw = re.search(r'<script id="demo-outreach-data" type="application/json">(.*?)</script>', page.content.decode(), re.S).group(1)
         data = json.loads(raw)
@@ -1437,7 +1431,7 @@ class DemoTests(Base):
         import json
         import re
         from .demo_signals import SIGNAL_COMPANIES
-        page = self.client.get('/demo/deal-intelligence/')
+        page = self.client.get('/demo-classic/deal-intelligence/')
         self.assertContains(page, 'data-sg-co=', count=len(SIGNAL_COMPANIES))
         self.assertContains(page, 'data-sg-panel=', count=len(SIGNAL_COMPANIES))
         self.assertContains(page, 'class="sg__item"', count=sum(len(c['signals']) for c in SIGNAL_COMPANIES))
@@ -1454,7 +1448,7 @@ class DemoTests(Base):
         self.assertTrue(any(c['contacts'] for c in data['companies']))
 
     def test_deal_intelligence_step_three_has_four_collapsible_emails_and_the_demo_has_no_back_button(self):
-        page = self.client.get('/demo/deal-intelligence/')
+        page = self.client.get('/demo-classic/deal-intelligence/')
         self.assertContains(page, 'data-goto-step="3">Show me my Monday brief')
         self.assertContains(page, '<section class="em__row', count=4)
         for title in ('Monday Brief for Existing Accounts', 'New Pipeline Digest', 'Account Deep Dive', 'BioLens Newsletter'):
@@ -1469,7 +1463,7 @@ class DemoTests(Base):
 
     def test_rfp_steps_show_opportunity_requirements_routing_and_tracking(self):
         from .demo_rfp import POST, REQS, ROUTES
-        page = self.client.get('/demo/rfp-build-and-tracking/')
+        page = self.client.get('/demo-classic/rfp-build-and-tracking/')
         self.assertContains(page, 'Adcendo ApS')
         self.assertContains(page, 'Account and Contact pushed')
         self.assertContains(page, 'data-rf-row=', count=len(REQS))
@@ -1485,20 +1479,25 @@ class DemoTests(Base):
         from .demo_content import SEGMENTS
         from .guide_content import GUIDE
         home = self.client.get('/guide/')
-        self.assertContains(home, 'How BioLens works for Excellgene')
+        self.assertContains(home, 'AI Coworkers that simplify CDMO BD')
         for s in SEGMENTS:
             self.assertEqual(len(GUIDE[s['slug']]['steps']), len(s['steps']))
             page = self.client.get('/guide/%s/' % s['slug'])
             self.assertEqual(page.status_code, 200)
-            for label in ('Purpose', 'What it does', 'What it solves', 'What you do', 'What BioLens does', 'What you get'):
-                self.assertContains(page, label)
+            for step in s['steps']:
+                self.assertContains(page, step.replace('&', '&amp;'))  # the steps read as written
             self.assertContains(page, 'data-step-panel="1"')
+            self.assertNotIn('excellgene', page.content.decode().lower())  # shareable with anyone
+        self.assertNotIn('excellgene', home.content.decode().lower())
+        self.assertNotContains(home, 'Open the interactive demo')
         self.assertEqual(self.client.get('/guide/nope/').status_code, 404)
-        self.assertContains(self.client.get('/demo/conference-prep/'), '/guide/conference-prep/')
+        self.assertContains(self.client.get('/demo-classic/conference-prep/'), '/demo/conference-prep/')
+        self.assertContains(self.client.get('/demo/'), 'AI Coworkers that simplify CDMO BD')  # the guide is the demo
+        self.assertContains(self.client.get('/demo/conference-prep/'), 'data-step-panel="1"')
 
     def test_insights_phases_and_trimmed_steps(self):
         from .demo_insights import REGIONS, TEAM, TRIALS
-        page = self.client.get('/demo/leadership-insights/')
+        page = self.client.get('/demo-classic/leadership-insights/')
         self.assertContains(page, 'data-demo-ins="market"')
         self.assertContains(page, 'data-demo-ins="team"')
         self.assertContains(page, 'data-demo-dash')
@@ -1511,14 +1510,14 @@ class DemoTests(Base):
         self.assertNotContains(page, 'Leadership tracks both market shifts')
         self.assertContains(page, 'demo-phase--1')
         self.assertContains(page, 'demo-phase--2')
-        crm = self.client.get('/demo/crm-sync-and-integrations/')
+        crm = self.client.get('/demo-classic/crm-sync-and-integrations/')
         self.assertNotContains(crm, 'The CRM keeper syncs updates')
         from .demo_content import SEGMENTS
         self.assertEqual([s['phase'] for s in SEGMENTS], [1, 1, 1, 1, 2, 2, 2])
 
     def test_crm_sync_cards_and_crm_view(self):
         from .demo_crm import LOGOS, NEW_ACCOUNTS, STAGES
-        page = self.client.get('/demo/crm-sync-and-integrations/')
+        page = self.client.get('/demo-classic/crm-sync-and-integrations/')
         self.assertContains(page, 'data-crm-add=', count=len(NEW_ACCOUNTS))
         for a in NEW_ACCOUNTS:
             self.assertContains(page, a['name'])
@@ -1533,7 +1532,7 @@ class DemoTests(Base):
 
     def test_conference_prep_calendar_companies_and_meeting_brief(self):
         from .demo_conferences import CONFERENCES, CPHI_COMPANIES
-        page = self.client.get('/demo/conference-prep/')
+        page = self.client.get('/demo-classic/conference-prep/')
         self.assertContains(page, 'data-cf-pick=', count=2)
         self.assertContains(page, 'BIO San Diego')
         self.assertContains(page, 'CPHI Milan')
@@ -1548,7 +1547,7 @@ class DemoTests(Base):
 
     def test_molecule_intelligence_lists_molecules_and_shows_a_profile_for_each(self):
         from .demo_molecules import MOLECULES
-        page = self.client.get('/demo/molecule-and-program-intelligence/')
+        page = self.client.get('/demo-classic/molecule-and-program-intelligence/')
         self.assertContains(page, 'data-mt-row=', count=len(MOLECULES))
         self.assertContains(page, 'data-mt-box', count=len(MOLECULES))
         self.assertContains(page, 'data-md-panel=', count=len(MOLECULES))

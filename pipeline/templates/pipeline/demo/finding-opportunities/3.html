@@ -1,7 +1,7 @@
 {% comment %}Finding opportunities, step 3: one company with its fit assessment, and a few others below. Choosing another makes it the company in view. Data: pipeline/demo_data.py (COMPANIES){% endcomment %}
 <div class="ft" data-demo-feature>
   <div class="ft__panels">
-    {% for c in companies %}
+    {% for c in companies_ft %}
     <section class="ft__panel" data-ft-panel="{{ forloop.counter0 }}" aria-label="{{ c.name }}" {% if not forloop.first %}hidden{% endif %}>
       <header class="ft__head">
         <span class="dt__logo ft__logo" aria-hidden="true">{{ c.initial }}<img src="https://www.google.com/s2/favicons?domain={{ c.domain }}&amp;sz=64" alt="" width="32" height="32" loading="lazy" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"></span>
@@ -37,7 +37,7 @@
       <table class="dt__table dt__table--plain">
         <thead><tr><th>Company Name</th><th class="dt__c">Company Fit</th><th>Region</th><th>Country</th><th class="dt__go"></th></tr></thead>
         <tbody>
-          {% for c in companies %}
+          {% for c in companies_ft %}
           <tr class="dt__row" data-ft-row="{{ forloop.counter0 }}" tabindex="0" role="button" aria-label="Show {{ c.name }}" {% if forloop.first %}hidden{% endif %}>
             <td><span class="dt__co">
               <span class="dt__logo" aria-hidden="true">{{ c.initial }}<img src="https://www.google.com/s2/favicons?domain={{ c.domain }}&amp;sz=64" alt="" width="24" height="24" loading="lazy" referrerpolicy="no-referrer" onload="this.parentNode.classList.add('has-img')" onerror="this.remove()"></span>

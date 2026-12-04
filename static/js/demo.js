@@ -305,18 +305,30 @@
     if (update.disabled) return;
     draft({ update: true, short: /short|brief|concise|trim/i.test(instr.value) });
   });
-  copy.addEventListener('click', function () {
-    if (copy.disabled) return;
-    copy.classList.add('is-done'); copy.textContent = 'Email sent';
-    setTimeout(function () { copy.classList.remove('is-done'); copy.textContent = 'Send Email'; }, 1800);
-  });
+  var sent = $('sent'), logos = Array.from(root.querySelectorAll('[data-oc-lg]')), sentT = $('sent-t'), sentToken = 0;
+  async function playSent() {
+    var my = ++sentToken, ok = function () { return my === sentToken; };
+    var p = people()[pi];
+    $('sent-h').textContent = subject.value; $('sent-b').textContent = message.textContent;
+    logos.forEach(function (l) { l.classList.remove('is-on'); });
+    sentT.textContent = ''; root.classList.add('is-sent'); sent.hidden = false;
+    if (!reduce) sent.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+    for (var i = 0; i < logos.length; i++) {
+      if (!reduce) await new Promise(function (res) { setTimeout(res, 550); });
+      if (!ok()) return;
+      logos[i].classList.add('is-on');
+    }
+    sentT.textContent = 'Email sent to ' + p.name.split(',')[0] + '. Your inbox, calendar and CRM are up to date.';
+  }
+  copy.addEventListener('click', function () { if (!copy.disabled) playSent(); });
+  $('again').addEventListener('click', function () { sentToken++; sent.hidden = true; root.classList.remove('is-sent'); });
   function visible() { return !root.closest('[hidden]'); }
   function enter() {
     var pick = window.demoOutreachPick; window.demoOutreachPick = null;
     if (!pick) { var sel = document.querySelector('[data-dm-co][aria-selected="true"]'); pick = { co: sel ? Number(sel.dataset.dmCo) : 0, person: 0 }; }
     start(pick);
   }
-  document.addEventListener('demo:step', function () { if (visible()) enter(); else { token++; root.classList.remove('is-drafting'); } });
+  document.addEventListener('demo:step', function () { sentToken++; sent.hidden = true; root.classList.remove('is-sent'); if (visible()) enter(); else { token++; root.classList.remove('is-drafting'); } });
   if (visible()) enter();
 })();
 
@@ -1017,4 +1029,59 @@ function inAnimate(root) {
     a.href = URL.createObjectURL(blob); a.download = 'dashboard.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   });
   document.addEventListener('demo:step', function () { if (!root.closest('[hidden]')) { toast.hidden = !shared.length; setOpen(false); inAnimate(root); } });
+})();
+
+// Screens that wait for a click still play on their own if nobody touches them. Steps are never advanced automatically.
+(function () {
+  function autoplay(sel, delay, play) {
+    var root = document.querySelector(sel);
+    if (!root) return;
+    var timer, touched = false;
+    ['pointerdown', 'keydown'].forEach(function (ev) { root.addEventListener(ev, function () { touched = true; clearTimeout(timer); }); });
+    function arm() {
+      clearTimeout(timer); touched = false;
+      if (root.closest('[hidden]')) return;
+      timer = setTimeout(function () { if (!touched && !root.closest('[hidden]')) play(root); }, delay);
+    }
+    document.addEventListener('demo:step', arm);
+    arm();
+  }
+  // Segment 2, step 3: the first email opens.
+  autoplay('[data-demo-emails]', 900, function (root) { var b = root.querySelector('.em__btn'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); });
+  // Segment 3, step 1: two molecules get ticked, one after the other.
+  autoplay('[data-demo-molecules]', 1200, function (root) {
+    var boxes = Array.from(root.querySelectorAll('[data-mt-box]')).slice(0, 2);
+    boxes.forEach(function (b, i) { setTimeout(function () { b.checked = true; b.dispatchEvent(new Event('change', { bubbles: true })); }, i * 600); });
+  });
+  // Segment 1, step 1: the first company opens to its fit assessment.
+  autoplay('[data-demo-table]', 1200, function (root) { var r = root.querySelector('[data-dt-row]'); if (r && r.getAttribute('aria-expanded') !== 'true') r.click(); });
+  // Segment 6, step 3: the first routed question opens.
+  autoplay('[data-demo-rfp-route]', 4200, function (root) { var b = root.querySelector('.rf3__row'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); });
+  // Segment 6, step 1: the Salesforce card syncs.
+  autoplay('[data-demo-rfp-opp]', 1400, function (root) { var s = root.querySelector('[data-rf-sync]'); if (s && !s.disabled) s.click(); });
+})();
+
+// Segment 1, step 4: BioLens searches for the decision makers, then they appear with their contact options and who on the team knows them.
+(function () {
+  var root = document.querySelector('[data-demo-contacts]');
+  if (!root) return;
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, token = 0;
+  var cards = Array.from(root.querySelectorAll('[data-dc-card]')), statusT = root.querySelector('[data-dc-status-t]'), status = root.querySelector('[data-dc-status]');
+  function wait(ms, my) { return new Promise(function (res) { setTimeout(function () { res(my === token); }, reduce ? 0 : ms); }); }
+  async function run() {
+    var my = ++token;
+    cards.forEach(function (c) { c.hidden = true; });
+    status.classList.add('is-working');
+    var lines = ['Searching LinkedIn and company sites for decision makers\u2026', 'Finding their emails and contact options\u2026', 'Checking who on your team already knows them\u2026'];
+    for (var i = 0; i < lines.length; i++) { statusT.textContent = lines[i]; if (!(await wait(900, my))) return; }
+    statusT.textContent = 'Found ' + cards.length + ' decision makers';
+    status.classList.remove('is-working');
+    for (var k = 0; k < cards.length; k++) {
+      cards[k].hidden = false;
+      if (!reduce) cards[k].animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2, .7, .2, 1)' });
+      if (!(await wait(420, my))) return;
+    }
+  }
+  document.addEventListener('demo:step', function () { if (!root.closest('[hidden]')) run(); else token++; });
+  if (!root.closest('[hidden]')) run();
 })();
