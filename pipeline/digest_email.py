@@ -61,6 +61,17 @@ def _track(done):
     return '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="margin-top:9px;"><tr>%s</tr></table>' % cells
 
 
+def _logo(account):
+    """The company logo as a 44px rounded image. With no logo, or if the mail app blocks images, the teal tile with the first letter shows instead."""
+    ini = escape(account.name[:1].upper())
+    tile = 'width:44px;height:44px;line-height:44px;border-radius:12px;background:%s;color:#FFFFFF;font-size:19px;font-weight:700;text-align:center;font-family:%s;' % (TEAL, FONT)
+    url = (account.logo_url or '').strip()
+    if url.startswith(('https://', 'http://')):
+        return ('<img src="%s" alt="%s" width="44" height="44" style="display:block;width:44px;height:44px;border-radius:12px;border:0;object-fit:contain;'
+                'background:%s;color:#FFFFFF;font-size:19px;font-weight:700;text-align:center;line-height:44px;font-family:%s;">' % (escape(url), ini, TEAL, FONT))
+    return '<div style="%s">%s</div>' % (tile, ini)
+
+
 def render(data=None, name=''):
     """(subject, html, text)."""
     data = data or gather()
@@ -72,15 +83,14 @@ def render(data=None, name=''):
     for a in accounts:
         cards.append(
             '<tr><td style="padding:0 0 10px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %(line)s;border-radius:14px;"><tr>'
-            '<td width="64" align="center" valign="middle" style="padding:16px 0 16px 16px;"><div style="width:44px;height:44px;line-height:44px;border-radius:12px;background:%(teal)s;color:#FFFFFF;'
-            'font-size:19px;font-weight:700;text-align:center;font-family:%(font)s;">%(ini)s</div></td>'
+            '<td width="64" align="center" valign="middle" style="padding:16px 0 16px 16px;">%(logo)s</td>'
             '<td valign="middle" style="padding:16px 12px;font-family:%(font)s;">'
             '<div style="font-size:16px;font-weight:700;color:%(ink)s;">%(name)s</div>'
             '<div style="margin-top:5px;">%(stage)s</div>%(track)s</td>'
             '<td align="right" valign="middle" style="padding:16px 16px 16px 0;white-space:nowrap;font-family:%(font)s;">'
             '<div style="font-size:28px;font-weight:700;color:%(teal)s;line-height:1;">%(score)d<span style="font-size:15px;">%%</span></div>'
             '<div style="margin-top:10px;">%(btn)s</div></td></tr></table></td></tr>'
-            % {'line': LINE, 'teal': TEAL, 'font': FONT, 'ink': INK, 'ini': escape(a.name[:1].upper()), 'name': escape(a.name),
+            % {'line': LINE, 'teal': TEAL, 'font': FONT, 'ink': INK, 'logo': _logo(a), 'name': escape(a.name),
                'stage': _pill(escape(a.furthest_stage_name), TEAL_50, TEAL), 'track': _track(a.done_stages), 'score': a.score,
                'btn': _button('%s/accounts/%d/' % (base, a.pk), 'Buying thesis', small=True)})
     accounts_html = ''.join(cards) or '<tr><td style="padding:14px 0;font-size:14px;color:%s;font-family:%s;">No accounts are above %d%% yet.</td></tr>' % (INK_2, FONT, MIN_SCORE)
