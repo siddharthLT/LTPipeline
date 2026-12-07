@@ -265,6 +265,13 @@ class SharepointTests(TestCase):
         self.assertEqual(self.save({'watchlist': 'RTU vials, Acme Bio'}).status_code, 200)
         self.assertContains(self.client.get(PAGE), 'RTU vials, Acme Bio')
 
+    def test_each_tab_has_one_visual_and_the_last_question_is_optional(self):
+        self.assertTrue(questions.QUESTIONS['additional_inputs']['optional'])
+        self.sign_in()
+        page = self.client.get(PAGE)
+        for section in questions.SECTIONS:
+            self.assertContains(page, 'data-visual="%s"' % section['key'], count=1)
+
     def test_logout(self):
         self.sign_in()
         self.client.post('/logout/')

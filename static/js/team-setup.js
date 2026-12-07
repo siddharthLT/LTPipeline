@@ -69,8 +69,10 @@
     root.querySelector('[data-track]').setAttribute('aria-valuenow', percent);
     panels.forEach(function (p) {
       var qs = p.querySelectorAll('[data-question]:not([data-optional])');
-      root.querySelector('[data-tab="' + p.dataset.panel + '"] [data-tab-count]').textContent =
-        qs.length ? p.querySelectorAll('[data-question][data-done="true"]:not([data-optional])').length + '/' + qs.length : 'optional';
+      var tab = root.querySelector('[data-tab="' + p.dataset.panel + '"]');
+      var n = p.querySelectorAll('[data-question][data-done="true"]:not([data-optional])').length;
+      tab.dataset.complete = qs.length > 0 && n === qs.length;
+      tab.querySelector('[data-tab-count]').textContent = qs.length ? n + '/' + qs.length : 'Optional';
     });
   }
 
@@ -82,9 +84,9 @@
     else if (saved) {
       var at = new Date(saved.at);
       var day = at.toDateString() === new Date().toDateString() ? '' : at.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ', ';
-      text = 'Saved ' + day + at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' by ' + saved.by;
+      text = 'Saved ' + day + at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' by ' + saved.by.split('@')[0];
     } else text = 'Answers save automatically';
-    root.querySelectorAll('[data-status]').forEach(function (el) { el.textContent = text; el.dataset.state = problem ? 'error' : 'ok'; });
+    root.querySelectorAll('[data-status]').forEach(function (el) { el.textContent = text; el.dataset.state = problem ? 'error' : inFlight || dirty.size ? 'pending' : 'ok'; });
     root.querySelectorAll('[data-save]').forEach(function (b) { b.disabled = !!inFlight; });
   }
 
@@ -153,6 +155,7 @@
   function show(key, scroll) {
     if (!panels.some(function (p) { return p.dataset.panel === key; })) key = panels[0].dataset.panel;
     panels.forEach(function (p) { p.hidden = p.dataset.panel !== key; });
+    root.querySelectorAll('[data-visual]').forEach(function (v) { v.hidden = v.dataset.visual !== key; });
     root.querySelectorAll('[data-tab]').forEach(function (t) {
       var on = t.dataset.tab === key;
       t.setAttribute('aria-selected', on);
@@ -166,7 +169,7 @@
   root.addEventListener('change', changed);
   root.addEventListener('click', function (e) {
     var tab = e.target.closest('[data-tab]'), go = e.target.closest('[data-go]');
-    if (tab) { save(); show(tab.dataset.tab); }
+    if (tab) { save(); show(tab.dataset.tab); window.scrollTo(0, 0); }
     if (go) {
       var now = panels.findIndex(function (p) { return !p.hidden; });
       save();
@@ -175,7 +178,17 @@
     if (e.target.closest('[data-save]')) save();
     var add = e.target.closest('[data-add-person]'), remove = e.target.closest('[data-remove-person]');
     if (add) addPerson(add.closest('[data-question]'));
-    if (remove) removePerson(remove.closest('[data-person]'));
+    // A row with something typed in it takes a second click, so one slip does not lose a person.
+    if (remove) {
+      var filled = Array.from(remove.closest('[data-person]').querySelectorAll('input:not([type="checkbox"])')).some(function (i) { return i.value.trim(); });
+      if (filled && !remove.dataset.armed) {
+        remove.dataset.armed = 'true';
+        setTimeout(function () { delete remove.dataset.armed; }, 3000);
+      } else {
+        delete remove.dataset.armed;
+        removePerson(remove.closest('[data-person]'));
+      }
+    }
   });
   // Signing out: save first.
   root.querySelector('[data-logout]').addEventListener('submit', function (e) {
