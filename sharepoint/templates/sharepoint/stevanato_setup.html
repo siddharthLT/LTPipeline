@@ -63,11 +63,12 @@
         <span class="t-meta mono ts__counter" data-counter-for="{{ q.field }}" data-max="{{ q.max }}" aria-hidden="true"></span>
         {% elif q.kind == 'people' %}
         <div class="ts__people" data-people>
-          {% for person in q.value %}{% include "sharepoint/_person_row.html" %}{% endfor %}
+          {% for person in q.value %}{% cycle "Simone" "Fabio" as example silent %}{% include "sharepoint/_person_row.html" %}{% endfor %}
         </div>
         <template data-person-template>{% include "sharepoint/_person_row.html" with person=None %}</template>
         <button type="button" class="btn btn--sm ts__add" data-add-person>+ Add person</button>
         {% else %}
+        {% if q.field == 'geographies' %}{% include "sharepoint/_world_map.html" %}{% endif %}
         {% regroup q.options by group as groups %}
         {% for g in groups %}
         <div class="ts__opts{% if g.grouper %} ts__opts--group{% endif %}" {% if g.grouper %}role="group" aria-label="{{ g.grouper }}"{% endif %}>
