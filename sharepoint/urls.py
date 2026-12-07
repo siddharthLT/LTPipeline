@@ -1,6 +1,6 @@
 from django.urls import path, re_path
 
-from . import views
+from . import copilot, views
 
 app_name = 'sharepoint'
 
@@ -12,4 +12,5 @@ urlpatterns = [
     path('', views.home, name='home'),
     re_path(r'^stevanato-lunartree-setup/?$', views.stevanato_setup, name='stevanato_setup'),
     path('stevanato-lunartree-setup/save', views.stevanato_save, name='stevanato_save'),
+    re_path(r'^sharepoint-stevanato-copilot/?$', copilot.stevanato_copilot, name='stevanato_copilot'),  # unlinked on purpose
 ]

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Stevanato · Setup copilot{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="{% static 'css/team-setup.css' %}"><link rel="stylesheet" href="{% static 'css/team-setup-copilot.css' %}">{% endblock %}
+{% block body %}
+<div class="ts cp" data-copilot data-save-url="{% url 'sharepoint:stevanato_save' %}" data-company="{{ company.name }}">
+  {% include "sharepoint/_icons.html" %}
+
+  <nav class="cp__rail" aria-label="Setup sections">
+    <img class="cp__mark" src="{% static 'img/mark.svg' %}" alt="Lunartree" width="28" height="28">
+    {% for s in sections %}
+    <button type="button" class="cp__nav" data-section="{{ s.key }}" data-nav="{{ s.nav }}" data-title="{{ s.title }}" data-intro="{{ s.intro }}" aria-label="{{ s.nav }}">
+      <svg class="ico" aria-hidden="true"><use href="#i-{{ s.key }}"/></svg>
+      <span class="cp__tick" aria-hidden="true"><svg class="ico"><use href="#i-check"/></svg></span>
+      <span class="cp__tip" aria-hidden="true">{{ s.nav }} <small data-nav-count></small></span>
+    </button>
+    {% endfor %}
+    <span class="cp__avatar" title="{{ request.user.email }}">{{ request.user.email|first|upper }}</span>
+  </nav>
+
+  <main class="cp__chat">
+    <header class="cp__top">
+      <p class="cp__pill"><span class="cp__ring" data-ring aria-hidden="true"></span><b data-pill-name></b><span data-pill-step></span></p>
+      <img class="ts__logo cp__logo" src="{% static company.logo %}" alt="{{ company.name }}" width="32" height="32">
+      <p class="t-meta cp__count" data-count></p>
+      <div class="cp__topactions">
+        <button type="button" class="btn btn--quiet btn--sm" data-visual-toggle aria-controls="cp-visual">What this changes</button>
+        <form method="post" action="{% url 'sharepoint:logout' %}" data-logout>{% csrf_token %}<button type="submit" class="btn btn--quiet btn--sm"><span class="cp__long">Save and sign out</span><span class="cp__short">Sign out</span></button></form>
+      </div>
+    </header>
+
+    <div class="cp__scroll" data-scroll>
+      <div class="cp__thread" data-thread aria-live="polite"></div>
+    </div>
+
+    <div class="cp__dock">
+      <form class="cp__composer" data-composer novalidate>
+        <div class="cp__chead">
+          <b data-label></b>
+          <span data-hint></span>
+        </div>
+        <div class="cp__cbody" data-body>
+          {% for s in sections %}{% for q in s.questions %}
+          <fieldset class="ts__q cp__q" data-question="{{ q.field }}" data-kind="{{ q.kind }}" data-in="{{ s.key }}" data-number="{{ q.number }}" data-title="{{ q.title }}"
+              data-help="{% if q.kind == 'checkbox' %}Select all that apply.{% elif q.kind == 'radio' %}Select one.{% else %}{{ q.help }}{% endif %}"{% if q.optional %} data-optional{% endif %} hidden>
+            <legend class="sr-only">{{ q.title }}</legend>
+            {% if q.kind == 'paragraph' %}
+            <textarea class="cp__text" name="{{ q.field }}" rows="3" maxlength="{{ q.max }}" placeholder="{{ q.placeholder|default:'Type your answer' }}" aria-label="{{ q.title }}">{{ q.value }}</textarea>
+            {% elif q.kind == 'people' %}
+            <div class="ts__people" data-people>
+              {% for person in q.value %}{% cycle "Simone" "Fabio" as example silent %}{% include "sharepoint/_person_row.html" %}{% endfor %}
+            </div>
+            <template data-person-template>{% include "sharepoint/_person_row.html" with person=None %}</template>
+            <button type="button" class="btn btn--sm ts__add" data-add-person><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Add person</button>
+            {% else %}
+            {% if q.field == 'geographies' %}{% include "sharepoint/_world_map.html" %}{% endif %}
+            {% regroup q.options by group as groups %}
+            {% for g in groups %}
+            <div class="ts__opts{% if g.grouper %} ts__opts--group{% endif %}" {% if g.grouper %}role="group" aria-label="{{ g.grouper }}"{% endif %}>
+              {% if g.grouper %}<p class="t-label ts__group" aria-hidden="true">{{ g.grouper }}</p>{% endif %}
+              {% for o in g.list %}
+              <label class="ts__opt">
+                <input type="{{ q.kind }}" name="{{ q.field }}" value="{{ o.key }}" data-label="{{ o.label }}" {% if o.checked %}checked{% endif %}>
+                <span>{{ o.label }}{% if o.detail %}<small>{{ o.detail }}</small>{% endif %}</span>
+              </label>
+              {% endfor %}
+            </div>
+            {% endfor %}
+            <input type="text" class="field__input field__input--plain ts__other" name="{{ q.field }}_other" data-other-for="other" value="{{ q.other }}" maxlength="500" placeholder="Please specify" aria-label="Other, please specify" hidden>
+            {% endif %}
+          </fieldset>
+          {% endfor %}{% endfor %}
+        </div>
+        <div class="cp__cfoot">
+          <span class="t-meta ts__status" role="status" data-status></span>
+          <span class="t-meta mono" data-counter></span>
+          <button type="button" class="btn btn--quiet btn--sm" data-back>Back</button>
+          <button type="button" class="btn btn--quiet btn--sm" data-skip>Skip for now</button>
+          <button type="submit" class="cp__send" data-send aria-label="Continue" title="Continue"><svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <div class="cp__visual" id="cp-visual">
+    <button type="button" class="cp__close" data-visual-toggle aria-label="Hide the example"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+    {% include "sharepoint/_visuals.html" %}
+  </div>
+</div>
+{{ saved|json_script:"ts-saved" }}
+<script src="{% static 'js/territory.js' %}" defer></script>
+<script src="{% static 'js/team-setup-copilot.js' %}" defer></script>
+{% endblock %}

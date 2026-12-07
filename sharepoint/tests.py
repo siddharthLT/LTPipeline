@@ -318,3 +318,33 @@ class ModeTests(TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
         env['APP_MODE'] = 'nonsense'
         self.assertNotEqual(subprocess.run([sys.executable, 'manage.py', 'check'], env=env, capture_output=True, text=True).returncode, 0)
+
+
+@override_settings(APP_MODE='sharepoint', ROOT_URLCONF='sharepoint.root', LOGIN_URL='sharepoint:login', LOGIN_REDIRECT_URL=PAGE)
+class CopilotTests(TestCase):
+    URL = '/sharepoint-stevanato-copilot'
+
+    def setUp(self):
+        self.customer = User.objects.create_user('customer@example.com', None, portal='stevanato')
+
+    def open(self):
+        self.client.force_login(self.customer, backend='accounts.backends.OTPBackend')
+        return self.client.get(self.URL)
+
+    def test_sign_in_is_required(self):
+        r = self.client.get(self.URL)
+        self.assertEqual(r.status_code, 302)
+        self.assertIn('/login/', r['Location'])
+
+    def test_shows_every_question_and_the_answers_already_saved(self):
+        TeamSetupResponse.objects.create(portal='stevanato', business_overview='Glass containment', geographies=['europe'])
+        r = self.open()
+        self.assertIn('noindex', r['X-Robots-Tag'])
+        for field in questions.QUESTIONS:
+            self.assertContains(r, 'data-question="%s"' % field)
+        self.assertContains(r, 'Glass containment')
+        self.assertContains(r, 'value="europe" data-label="Europe" checked')
+
+    def test_the_form_does_not_link_to_it(self):
+        self.client.force_login(self.customer, backend='accounts.backends.OTPBackend')
+        self.assertNotContains(self.client.get(PAGE), 'copilot')
