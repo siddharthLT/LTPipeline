@@ -46,6 +46,9 @@
       q.dataset.done = ok;
       if (ok) done++; else left += Number(q.dataset.seconds);
     });
+    root.querySelectorAll('[data-counter-for]').forEach(function (c) {
+      c.textContent = root.querySelector('[name="' + c.dataset.counterFor + '"]').value.length + ' / ' + c.dataset.max;
+    });
     var percent = Math.round(100 * done / questions.length);
     root.querySelector('[data-percent]').textContent = percent + '%';
     root.querySelector('[data-count]').textContent = done + ' of ' + questions.length + ' answered';

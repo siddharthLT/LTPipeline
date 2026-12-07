@@ -89,28 +89,20 @@ def _saved(response):
     return {'at': response.updated_at.isoformat(), 'by': response.updated_by}
 
 
-def _option(option, chosen, group_texts):
-    out = dict(option, checked=option['key'] in chosen)
-    if option['key'].endswith('.' + questions.OTHER):
-        name = questions.group_other_name(option['key'])
-        out.update(text_name=name, text=group_texts.get(questions.GROUP_OTHERS[name], ''))
-    return out
-
-
 @portal_required('stevanato')
 def stevanato_setup(request):
     response = TeamSetupResponse.objects.filter(portal='stevanato').first()
-    group_texts = getattr(response, 'filters_group_other', None) or {}
+    company = questions.PORTALS['stevanato']
     sections = []
     for section in questions.SECTIONS:
         items = []
         for q in section['questions']:
             value = getattr(response, q['field'], None)
             chosen = value if isinstance(value, list) else [value]
-            items.append(dict(q, value=value or '', other=getattr(response, questions.other_field(q['field']), ''),
-                              options=[_option(o, chosen, group_texts) for o in q['options']]))
+            items.append(dict(q, title=q['title'].replace('{company}', company['name']), value=value or '', other=getattr(response, questions.other_field(q['field']), ''),
+                              options=[dict(o, checked=o['key'] in chosen) for o in q['options']]))
         sections.append(dict(section, questions=items))
-    return render(request, 'sharepoint/stevanato_setup.html', {'sections': sections, 'saved': _saved(response)})
+    return render(request, 'sharepoint/stevanato_setup.html', {'sections': sections, 'saved': _saved(response), 'company': company})
 
 
 @portal_required('stevanato')
@@ -129,13 +121,8 @@ def stevanato_save(request):
         response = TeamSetupResponse.objects.select_for_update().get(portal='stevanato')
         columns = set()
         for name, value in cleaned.items():
-            group = questions.GROUP_OTHERS.get(name)
-            if group:
-                response.filters_group_other = {**response.filters_group_other, group: value}
-                columns.add('filters_group_other')
-            else:
-                setattr(response, name, value)
-                columns.add(name)
+            setattr(response, name, value)
+            columns.add(name)
         response.updated_by = request.user.email
         response.save(update_fields=[*columns, 'updated_by', 'updated_at'])
     return JsonResponse({'saved': _saved(response)})
