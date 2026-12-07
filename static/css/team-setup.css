@@ -33,12 +33,22 @@
 .ts__opt small { display: block; color: var(--ink-2); font-size: var(--fs-label); line-height: var(--lh-label); margin-top: 2px; }
 .ts__text { max-height: none; resize: vertical; min-height: 140px; }
 .ts__q[data-question="geographies"] .ts__opts, .ts__q[data-question="drug_programs"] .ts__opts { display: flex; flex-wrap: wrap; }
+.ts__map { display: block; width: 100%; height: auto; }
+.ts__map path { fill: var(--surface-2); stroke: var(--ink-ctl); stroke-width: 0.3; transition: fill var(--d-3) var(--ease); }
+.ts__q:has(input[value="north_america"]:checked) [data-region="north_america"],
+.ts__q:has(input[value="europe"]:checked) [data-region="europe"],
+.ts__q:has(input[value="asia_pacific"]:checked) [data-region="asia_pacific"],
+.ts__q:has(input[value="latin_america"]:checked) [data-region="latin_america"],
+.ts__q:has(input[value="middle_east_africa"]:checked) [data-region="middle_east_africa"] { fill: var(--teal); stroke: var(--teal-deep); }
 .ts__people { display: grid; gap: var(--s-3); }
 .ts__person { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) auto auto; gap: var(--s-2); align-items: end; }
 .ts__person label { display: grid; gap: 4px; }
 .ts__person .field__input { width: 100%; min-width: 0; }
 .ts__person .ts__digest { justify-items: center; }
-.ts__digest input { width: 18px; height: 18px; margin: 13px 0; accent-color: var(--teal-deep); }
+.ts__digest input { appearance: none; position: relative; width: 40px; height: 24px; margin: 10px 0; border-radius: var(--r-pill); background: var(--ink-ctl); cursor: pointer; transition: background var(--d-3) var(--ease); }
+.ts__digest input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform var(--d-3) var(--ease); }
+.ts__digest input:checked { background: var(--teal-deep); }
+.ts__digest input:checked::after { transform: translateX(16px); }
 .ts__remove { min-height: 44px; font-size: var(--fs-h2); }
 .ts__add { justify-self: start; border-style: dashed; border-color: var(--teal-deep); color: var(--teal-deep); }
 @media (max-width: 600px) { .ts__person { grid-template-columns: 1fr; } .ts__remove { justify-self: end; } }

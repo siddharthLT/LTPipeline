@@ -1,7 +1,7 @@
 <div class="ts__person" data-person>
-  <label><span class="t-label">Name</span><input type="text" class="field__input field__input--plain" name="{{ q.field }}" data-key="name" value="{{ person.name|default:'' }}" maxlength="200" placeholder="e.g. BD lead name"></label>
+  <label><span class="t-label">Name</span><input type="text" class="field__input field__input--plain" name="{{ q.field }}" data-key="name" value="{{ person.name|default:'' }}" maxlength="200" placeholder="e.g. {{ example|default:'Simone' }}"></label>
   <label><span class="t-label">Email</span><input type="email" class="field__input field__input--plain" name="{{ q.field }}" data-key="email" value="{{ person.email|default:'' }}" maxlength="200" placeholder="name@{{ company.email_domain }}"></label>
   <label><span class="t-label">Territory they cover</span><input type="text" class="field__input field__input--plain" name="{{ q.field }}" data-key="territory" value="{{ person.territory|default:'' }}" maxlength="200" placeholder="e.g. US East Coast, DACH"></label>
-  <label class="ts__digest"><span class="t-label">Enable digests</span><input type="checkbox" name="{{ q.field }}" data-key="digest" {% if person.digest %}checked{% endif %}></label>
+  <label class="ts__digest"><span class="t-label">Enable digests</span><input type="checkbox" role="switch" name="{{ q.field }}" data-key="digest" {% if person.digest %}checked{% endif %}></label>
   <button type="button" class="btn btn--quiet btn--sm ts__remove" data-remove-person aria-label="Delete person" title="Delete person">&times;</button>
 </div>
