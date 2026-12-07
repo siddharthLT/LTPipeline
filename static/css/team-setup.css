@@ -49,7 +49,7 @@
 .ts__qhead { display: flex; gap: var(--s-3); align-items: flex-start; }
 .ts__num { flex: none; width: 28px; height: 28px; margin-top: -2px; border-radius: var(--r-sm); display: grid; place-items: center; font-size: var(--fs-label); background: var(--teal-50); color: var(--teal-deep); transition: background var(--d-2), color var(--d-2); }
 .ts__q[data-done="true"] .ts__num { background: var(--teal-deep); color: var(--on-fill); }
-.ts__text { max-height: none; resize: vertical; min-height: 120px; }
+.ts__text { max-height: none; resize: none; overflow: hidden; min-height: 120px; }
 .ts__counter { justify-self: end; margin-top: calc(var(--s-2) * -1); font-size: var(--fs-micro); }
 
 /* choices: equal tiles in columns, "Other" across the bottom; options with a description stay one per row */
