@@ -135,28 +135,28 @@ class SharepointTests(TestCase):
 
     def test_answers_save_per_field_and_show_again(self):
         self.sign_in()
-        self.assertEqual(self.save({'fit_factors': ['modality', 'other'], 'fit_factors_other': 'Pipeline depth'}).status_code, 200)
-        self.assertEqual(self.save({'fit_method': 'combined', 'additional_inputs': 'None'}).status_code, 200)
+        self.assertEqual(self.save({'org_types': ['cro', 'other'], 'org_types_other': 'Pipeline depth'}).status_code, 200)
+        self.assertEqual(self.save({'high_opportunity': 'Phase III injectables', 'additional_inputs': 'None'}).status_code, 200)
         row = TeamSetupResponse.objects.get()
-        self.assertEqual(row.fit_factors, ['modality', 'other'])  # the second save left it alone
-        self.assertEqual((row.fit_factors_other, row.fit_method, row.updated_by), ('Pipeline depth', 'combined', self.customer.email))
+        self.assertEqual(row.org_types, ['cro', 'other'])  # the second save left it alone
+        self.assertEqual((row.org_types_other, row.high_opportunity, row.updated_by), ('Pipeline depth', 'Phase III injectables', self.customer.email))
         page = self.client.get(PAGE)
-        self.assertContains(page, 'value="modality" checked')
+        self.assertContains(page, 'value="cro" checked')
         self.assertContains(page, 'value="Pipeline depth"')
 
     def test_bad_answers_are_rejected_and_nothing_is_stored(self):
         self.sign_in()
-        for bad in ({'portal': 'x'}, {'fit_factors': ['nope']}, {'fit_method': ['combined']}, {'additional_inputs_other': 'x'},
-                    {'fit_method': 'combined', 'updated_by': 'a@b.co'}, {}):
+        for bad in ({'portal': 'x'}, {'org_types': ['nope']}, {'high_opportunity': ['x']}, {'fit_method': 'combined'}, {'additional_inputs_other': 'x'},
+                    {'high_opportunity': 'x', 'updated_by': 'a@b.co'}, {}):
             self.assertEqual(self.save(bad).status_code, 400, bad)
         self.assertFalse(TeamSetupResponse.objects.exists())
 
     def test_saving_needs_a_sign_in_for_this_portal(self):
-        self.assertEqual(self.save({'fit_method': 'combined'}).status_code, 302)
+        self.assertEqual(self.save({'high_opportunity': 'x'}).status_code, 302)
         self.sign_in()
         self.customer.portal = 'someone-else'
         self.customer.save()
-        self.assertEqual(self.save({'fit_method': 'combined'}).status_code, 403)
+        self.assertEqual(self.save({'high_opportunity': 'x'}).status_code, 403)
         self.assertFalse(TeamSetupResponse.objects.exists())
 
     def test_second_tab_asks_what_kind_of_companies_fit_you(self):
@@ -191,7 +191,7 @@ class SharepointTests(TestCase):
         self.assertEqual((first['key'], first['tab']), ('business', 'Understanding your Business'))
         self.assertEqual([(q['number'], q['field'], q['kind']) for q in first['questions']],
                          [(1, 'business_overview', questions.TEXT), (2, 'services_revenue', questions.TEXT), (3, 'differentiators', questions.TEXT)])
-        self.assertEqual([q['number'] for s in questions.SECTIONS for q in s['questions']], list(range(1, 17)))  # numbered 1 to 16 down the page
+        self.assertEqual([q['number'] for s in questions.SECTIONS for q in s['questions']], list(range(1, 15)))  # numbered 1 to 14 down the page
         self.sign_in()
         page = self.client.get(PAGE)
         self.assertContains(page, 'Understanding your Business')
@@ -219,10 +219,20 @@ class SharepointTests(TestCase):
         self.assertEqual(row.services_revenue, 'Vials and syringes')
         self.assertEqual(len(row.differentiators), questions.MAX_ANSWER)
         page = self.client.get(PAGE)
-        self.assertContains(page, 'maxlength="1000"', count=3)
+        self.assertContains(page, 'maxlength="1000"', count=6)
         self.assertContains(page, long)
         self.assertEqual(self.save({'business_overview': ['not text']}).status_code, 400)
         self.assertEqual(self.save({'business_overview_other': 'x'}).status_code, 400)  # text questions have no "other"
+
+    def test_third_tab_asks_how_to_score_opportunities(self):
+        third = questions.SECTIONS[2]
+        self.assertEqual((third['tab'], third['title']), ('Scoring', 'How should BioLens score opportunities for you?'))
+        self.assertEqual([(q['field'], q['kind']) for q in third['questions']],
+                         [(f, questions.TEXT) for f in ('high_opportunity', 'medium_opportunity', 'low_opportunity')])
+        self.sign_in()
+        page = self.client.get(PAGE)
+        self.assertContains(page, 'MEDIUM-fit opportunity for Stevanato?')
+        self.assertContains(page, 'The accounts your reps should act on now.')
 
     def test_logout(self):
         self.sign_in()
