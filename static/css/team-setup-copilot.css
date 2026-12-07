@@ -99,6 +99,7 @@
 .cp__send[data-editing="true"] { width: auto; padding: 0 18px; border-radius: var(--r-pill); }
 .cp__send[data-editing="true"]::after { content: "Done"; font-size: var(--fs-label); font-weight: 600; }
 .cp__send[data-editing="true"] .ico { display: none; }
+.cp__send[data-confirm="true"]::after { content: "Confirm"; }
 
 /* example panel: the form's visuals, unchanged */
 .cp__visual { display: none; position: relative; min-height: 0; overflow-y: auto; }
