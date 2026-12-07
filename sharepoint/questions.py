@@ -5,7 +5,7 @@ Option keys are what the database holds, so keep them stable; labels can be rewo
 CHECK, RADIO, TEXT = 'checkbox', 'radio', 'paragraph'
 OTHER = 'other'
 MAX_TEXT, MAX_OTHER = 5000, 500
-MAX_ANSWER = 1000  # the short free-text answers on the first tab
+MAX_ANSWER = 1000  # the short free-text answers on the business and scoring tabs
 
 # The company each portal is for: shown above the form, and used in questions titled with "{company}".
 PORTALS = {
@@ -66,61 +66,33 @@ SECTIONS = [
             ('publicly_listed', 'Publicly listed'), ('private_profitable', 'Private and profitable'), ('grant_funded', 'Grant or government funded')),
            other_label='Other (please specify)'),
     ]},
-    {'key': 'scoring', 'tab': 'Scoring', 'title': 'Company scoring and qualification', 'questions': [
-        _q(9, 'fit_factors', CHECK, 'What factors do you consider when evaluating whether a company is a good fit for Stevanato?', _plain(
-            ('modality', 'Modality'), ('therapeutic_area', 'Therapeutic Area'), ('development_stage', 'Development Stage'),
-            ('packaging_requirements', 'Product / Packaging Requirements'), ('manufacturing_scale', 'Manufacturing Scale'),
-            ('manufacturing_strategy', 'Manufacturing Strategy'), ('geographic_presence', 'Geographic Presence'),
-            ('commercial_potential', 'Commercial Potential'), ('facility_expansion', 'Facility Expansion / Scale-up Plans'),
-            ('division_fit', 'Division Fit'))),
-        _q(10, 'high_fit', CHECK, 'What characteristics would make a company a HIGH-fit opportunity for Stevanato?', _plain(
-            ('injectable_programs', 'Has injectable biologics, vaccines or high-value therapeutic programs.'),
-            ('glass_containment', 'Requires glass vials, pre-filled syringes, cartridges or ampoules.'),
-            ('rtu_containment', 'Requires Ready-to-Use (RTU) containment systems.'),
-            ('advanced_delivery', 'Requires advanced drug delivery systems.'),
-            ('clinical_phase', 'Has programs in Phase I, II or III.'),
-            ('near_term_selection', 'Has upcoming packaging selection or commercial launch within 12–24 months.'),
-            ('scale_up', 'Has significant manufacturing or scale-up requirements.'),
-            ('premium_quality', 'Has premium containment and quality requirements.'),
-            ('large_volume', 'Has strong commercial potential or large-volume requirements.'))),
-        _q(11, 'medium_fit', CHECK, 'What characteristics would make a company a MEDIUM-fit opportunity?', _plain(
-            ('few_programs', "Has 1–2 injectable programs aligned with Stevanato's capabilities."),
-            ('no_immediate_need', 'Has relevant programs but no immediate packaging requirements.'),
-            ('early_programs', 'Has early clinical or late preclinical programs.'),
-            ('standard_glass', 'Has standard glass containment requirements.'),
-            ('future_demand', 'Has potential future demand for RTU systems or advanced delivery solutions.'),
-            ('limited_scale', 'Has relevant programs but limited manufacturing scale.'),
-            ('limited_potential', 'Has relevant therapeutic areas but limited commercial potential.'))),
-        _q(12, 'low_fit', CHECK, 'What characteristics would make a company a LOW-fit or NOT-A-FIT opportunity?', _plain(
-            ('non_injectable', 'Primarily develops oral solids, topicals or non-injectable products.'),
-            ('materials_outside', "Requires packaging materials outside Stevanato's capabilities."),
-            ('delivery_not_offered', 'Requires delivery systems not offered by Stevanato.'),
-            ('discovery_only', 'Only has discovery-stage programs with no lead candidates.'),
-            ('exclusive_suppliers', 'Already has established exclusive packaging suppliers.'),
-            ('in_house', 'Has in-house manufacturing capabilities that reduce external requirements.'),
-            ('low_volume', 'Has very low manufacturing volumes.'),
-            ('commodity_generics', 'Focuses primarily on commodity generics with high price sensitivity.'),
-            ('outside_geography', "Operates in geographies outside Stevanato's target markets."))),
-        _q(13, 'fit_method', RADIO, "How should a company's overall fit be determined?", _plain(
-            ('most_advanced', 'Based on its most advanced clinical program.'),
-            ('majority_pipeline', 'Based on the majority of its pipeline programs.'),
-            ('strongest_opportunity', 'Based on its strongest individual opportunity.'),
-            ('combined', 'Based on a combination of pipeline alignment, technical fit and commercial potential.'))),
+    {'key': 'scoring', 'tab': 'Scoring', 'title': 'How should BioLens score opportunities for you?',
+     'intro': 'For companies that pass Company fit, tell us in your own words what makes an account worth your time. We turn these into High, Medium and Low on every account.',
+     'questions': [
+        _q(9, 'high_opportunity', TEXT, 'What characteristics would make a company a HIGH-fit opportunity for {company}?',
+           help='The accounts your reps should act on now.', max=MAX_ANSWER, seconds=120,
+           placeholder='e.g. Injectable biologics or vaccines in Phase I to III, needs vials, PFS or cartridges, and has a packaging decision or launch within 12 to 24 months.'),
+        _q(10, 'medium_opportunity', TEXT, 'What characteristics would make a company a MEDIUM-fit opportunity for {company}?',
+           help='Worth watching or nurturing.', max=MAX_ANSWER, seconds=120,
+           placeholder='e.g. Relevant modality but earlier stage, or the packaging decision is more than two years away.'),
+        _q(11, 'low_opportunity', TEXT, 'What characteristics would make a company a LOW-fit opportunity for {company}?',
+           help='Not worth time right now.', max=MAX_ANSWER, seconds=120,
+           placeholder='e.g. Pipeline outside injectables, no funding, or already committed to another supplier.'),
     ]},
     {'key': 'contacts', 'tab': 'Contacts', 'title': 'Decision-makers and target contacts', 'questions': [
-        _q(14, 'stakeholders', CHECK, 'Which types of decision-makers or stakeholders does your team typically reach out to?', [
+        _q(12, 'stakeholders', CHECK, 'Which types of decision-makers or stakeholders does your team typically reach out to?', [
             ('cmc_manufacturing', 'CMC & Manufacturing', 'Head of CMC, Director of Manufacturing, Head of Technical Operations, Head of Process Development.'),
             ('procurement', 'Procurement & Supply Chain', 'Director of Procurement, Sourcing Manager, Head of Supply Chain, VP Procurement.'),
             ('engineering', 'Engineering & Capital Projects', 'Head of Engineering, Director of Capital Projects, VP Engineering, Plant Head.'),
             ('rnd', 'R&D & Formulation', 'CSO, Head of R&D, Director of Formulation, VP R&D, Head of Drug Product Development.'),
             ('executive', 'Executive Leadership', 'CEO, COO, CBO, President, Managing Director.'),
         ], other_label='Other (please specify)'),
-        _q(15, 'priority_stakeholders', CHECK, 'Which stakeholders should be prioritized when identifying contacts at a target company?', _plain(
+        _q(13, 'priority_stakeholders', CHECK, 'Which stakeholders should be prioritized when identifying contacts at a target company?', _plain(
             ('technical', 'Technical / Manufacturing Decision-Makers'), ('procurement', 'Procurement & Supply Chain'),
             ('engineering', 'Engineering & Capital Projects'), ('rnd', 'R&D & Formulation'), ('executive', 'Executive Leadership'))),
     ]},
     {'key': 'additional', 'tab': 'Additional', 'title': 'Additional inputs', 'questions': [
-        _q(16, 'additional_inputs', TEXT, 'Are there any specific companies, company types, criteria or scenarios that should be included or excluded from the targeting logic?',
+        _q(14, 'additional_inputs', TEXT, 'Are there any specific companies, company types, criteria or scenarios that should be included or excluded from the targeting logic?',
            help='If there is nothing to add, write "None".'),
     ]},
 ]

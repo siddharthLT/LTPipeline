@@ -47,6 +47,7 @@
     {% for s in sections %}
     <section class="ts__panel" role="tabpanel" id="panel-{{ s.key }}" aria-labelledby="tab-{{ s.key }}" data-panel="{{ s.key }}" {% if not forloop.first %}hidden{% endif %}>
       <h2 class="t-h2">{{ s.title }}</h2>
+      {% if s.intro %}<p class="t-meta">{{ s.intro }}</p>{% endif %}
       {% for q in s.questions %}
       <fieldset class="card ts__q" data-question="{{ q.field }}" data-kind="{{ q.kind }}" data-seconds="{{ q.seconds }}">
         <legend class="sr-only">{{ q.title }}</legend>
@@ -58,7 +59,7 @@
           </div>
         </div>
         {% if q.kind == 'paragraph' %}
-        <textarea class="textarea ts__text" name="{{ q.field }}" rows="6" maxlength="{{ q.max }}" aria-label="{{ q.title }}">{{ q.value }}</textarea>
+        <textarea class="textarea ts__text" name="{{ q.field }}" rows="6" maxlength="{{ q.max }}" placeholder="{{ q.placeholder }}" aria-label="{{ q.title }}">{{ q.value }}</textarea>
         <span class="t-meta mono ts__counter" data-counter-for="{{ q.field }}" data-max="{{ q.max }}" aria-hidden="true"></span>
         {% else %}
         {% regroup q.options by group as groups %}
