@@ -103,7 +103,7 @@
         var li = el('li');
         li.appendChild(el('b', '', p.name || p.email || 'No name'));
         li.appendChild(el('span', '', p.territory || 'No territory yet'));
-        if (p.digest) li.appendChild(el('i', '', 'Digest on'));
+        if (p.digest) li.appendChild(el('i', '', 'Notifications on'));
         list.appendChild(li);
       });
       bubble.appendChild(list);
