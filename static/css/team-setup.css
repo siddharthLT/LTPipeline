@@ -24,6 +24,8 @@
 .ts__q[data-done="true"] .ts__num { background: var(--teal-deep); color: var(--on-fill); }
 .ts__opts { display: grid; gap: var(--s-2); }
 .ts__opt { display: flex; gap: var(--s-3); align-items: flex-start; padding: 11px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+/* The long lists on "What kind of companies fit you?" sit in columns: three on a desktop, one on a narrow phone. */
+#panel-targeting .ts__opts { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
 .ts__opts--group { display: flex; flex-wrap: wrap; }
 .ts__group { flex: 0 0 100%; font-weight: 600; }
 .ts__opts--group .ts__other { flex: 0 0 100%; }
