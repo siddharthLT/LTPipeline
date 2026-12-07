@@ -125,6 +125,11 @@ SECTIONS = [
 QUESTIONS = {q['field']: q for s in SECTIONS for q in s['questions']}
 
 
+def region_labels():
+    """The regions a person can be given to cover: the same ones the team can target."""
+    return [o['label'] for o in QUESTIONS['geographies']['options'] if o['key'] != OTHER]
+
+
 def other_field(field):
     return field + '_other'
 
