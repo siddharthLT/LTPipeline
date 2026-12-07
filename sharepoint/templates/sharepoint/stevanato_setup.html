@@ -16,7 +16,15 @@
 
   <main class="ts__wrap ts__main">
     <div class="ts__intro">
-      <span class="eyebrow">Team setup</span>
+      <div class="ts__for">
+        <span class="eyebrow" id="ts-for-label">Team Setup for:</span>
+        <div class="ts__co">
+          <img class="ts__logo" src="{% static company.logo %}" alt="" width="40" height="40">
+          <select class="field__input field__input--plain ts__select" aria-labelledby="ts-for-label">
+            <option selected>{{ company.name }}</option>
+          </select>
+        </div>
+      </div>
       <h1 class="t-h1">Company qualification and targeting</h1>
       <p class="t-meta">One shared form for your team. Signed in as {{ request.user.email }}.</p>
     </div>
@@ -50,7 +58,8 @@
           </div>
         </div>
         {% if q.kind == 'paragraph' %}
-        <textarea class="textarea ts__text" name="{{ q.field }}" rows="6" maxlength="5000" aria-label="{{ q.title }}">{{ q.value }}</textarea>
+        <textarea class="textarea ts__text" name="{{ q.field }}" rows="6" maxlength="{{ q.max }}" aria-label="{{ q.title }}">{{ q.value }}</textarea>
+        <span class="t-meta mono ts__counter" data-counter-for="{{ q.field }}" data-max="{{ q.max }}" aria-hidden="true"></span>
         {% else %}
         {% regroup q.options by group as groups %}
         {% for g in groups %}
@@ -62,9 +71,6 @@
             <span>{{ o.label }}{% if o.detail %}<small>{{ o.detail }}</small>{% endif %}</span>
           </label>
           {% endfor %}
-          {% with last=g.list|last %}{% if last.text_name %}
-          <input type="text" class="field__input field__input--plain ts__other" name="{{ last.text_name }}" data-other-for="{{ last.key }}" value="{{ last.text }}" maxlength="500" placeholder="Please specify" aria-label="Other {{ g.grouper }}, please specify" hidden>
-          {% endif %}{% endwith %}
         </div>
         {% endfor %}
         <input type="text" class="field__input field__input--plain ts__other" name="{{ q.field }}_other" data-other-for="other" value="{{ q.other }}" maxlength="500" placeholder="Please specify" aria-label="Other, please specify" hidden>

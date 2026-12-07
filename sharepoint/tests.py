@@ -159,28 +159,24 @@ class SharepointTests(TestCase):
         self.assertEqual(self.save({'fit_method': 'combined'}).status_code, 403)
         self.assertFalse(TeamSetupResponse.objects.exists())
 
-    def test_filters_are_picked_value_by_value_within_each_group(self):
+    def test_second_tab_asks_what_kind_of_companies_fit_you(self):
+        second = questions.SECTIONS[1]
+        self.assertEqual((second['key'], second['tab']), ('targeting', 'What kind of companies fit you?'))
+        self.assertEqual([(q['number'], q['field']) for q in second['questions']], [(4, 'org_types'), (5, 'clinical_stages'), (6, 'modalities'), (7, 'therapeutic_areas'), (8, 'funding_stages')])
+        self.assertEqual([len(q['options']) for q in second['questions']], [15, 9, 18, 13, 8])  # each ends in "Other (please specify)"
         self.sign_in()
-        picked = ['modality.biologics', 'modality.small_molecules', 'geography.europe']
-        self.assertEqual(self.save({'filters': picked}).status_code, 200)
-        self.assertEqual(TeamSetupResponse.objects.get().filters, picked)
-        self.assertEqual(self.save({'filters': ['modality']}).status_code, 400)  # a heading is not an answer
-        page = self.client.get(PAGE)
-        self.assertContains(page, 'aria-label="Therapeutic Area"')
-        self.assertContains(page, 'value="modality.biologics" checked')
-
-    def test_each_filter_group_has_its_own_other_text(self):
-        self.sign_in()
-        self.assertEqual(self.save({'filters': ['modality.other'], 'filters_other.modality': 'Radiopharma'}).status_code, 200)
-        self.assertEqual(self.save({'filters_other.therapeutic_area': 'Ophthalmology'}).status_code, 200)
+        self.assertEqual(self.save({'org_types': ['cdmo_cmo', 'other'], 'org_types_other': 'Packaging distributors',
+                                    'clinical_stages': ['phase_i', 'phase_ii'], 'modalities': ['biologics', 'glp1_peptides'],
+                                    'therapeutic_areas': ['oncology', 'womens_health'], 'funding_stages': ['series_a', 'grant_funded']}).status_code, 200)
         row = TeamSetupResponse.objects.get()
-        self.assertEqual(row.filters, ['modality.other'])
-        self.assertEqual(row.filters_group_other, {'modality': 'Radiopharma', 'therapeutic_area': 'Ophthalmology'})
+        self.assertEqual((row.org_types, row.org_types_other, row.clinical_stages, row.modalities),
+                         (['cdmo_cmo', 'other'], 'Packaging distributors', ['phase_i', 'phase_ii'], ['biologics', 'glp1_peptides']))
         page = self.client.get(PAGE)
-        self.assertContains(page, 'value="Radiopharma"')
-        self.assertContains(page, 'value="Ophthalmology"')
-        self.assertContains(page, 'data-other-for="', count=len(questions.GROUP_OTHERS) + 9)  # plus one per choice question
-        for bad in ({'filters_other.nope': 'x'}, {'filters_other.modality': ['x']}):
+        self.assertContains(page, 'What kind of organisations do you sell to?')
+        self.assertContains(page, 'value="phase_i" checked')
+        self.assertContains(page, 'value="Packaging distributors"')
+        self.assertEqual((row.therapeutic_areas, row.funding_stages), (['oncology', 'womens_health'], ['series_a', 'grant_funded']))
+        for bad in ({'modalities': ['nope']}, {'modalities': ['small_molecules']}, {'filters': ['x']}, {'divisions': ['x']}):
             self.assertEqual(self.save(bad).status_code, 400, bad)
 
     def test_every_question_has_its_columns(self):
@@ -189,6 +185,44 @@ class SharepointTests(TestCase):
             self.assertIn(field, names)
             if q['kind'] != questions.TEXT:
                 self.assertIn(field + '_other', names)
+
+    def test_the_first_tab_is_understanding_your_business_with_three_text_questions(self):
+        first = questions.SECTIONS[0]
+        self.assertEqual((first['key'], first['tab']), ('business', 'Understanding your Business'))
+        self.assertEqual([(q['number'], q['field'], q['kind']) for q in first['questions']],
+                         [(1, 'business_overview', questions.TEXT), (2, 'services_revenue', questions.TEXT), (3, 'differentiators', questions.TEXT)])
+        self.assertEqual([q['number'] for s in questions.SECTIONS for q in s['questions']], list(range(1, 17)))  # numbered 1 to 16 down the page
+        self.sign_in()
+        page = self.client.get(PAGE)
+        self.assertContains(page, 'Understanding your Business')
+        self.assertContains(page, 'What does Stevanato do?')
+        self.assertContains(page, 'What are the services you provide and your revenue model?')
+        self.assertContains(page, 'What sets you apart from your competitors?')
+        self.assertNotContains(page, '{company}')
+
+    def test_the_page_says_who_the_setup_is_for_with_a_logo_and_a_dropdown_of_just_that_company(self):
+        self.sign_in()
+        page = self.client.get(PAGE)
+        self.assertContains(page, 'Team Setup for:')
+        self.assertContains(page, 'img/portals/stevanato.jpg')
+        html = page.content.decode()
+        select = html[html.index('<select'):html.index('</select>')]
+        self.assertEqual(select.count('<option'), 1)
+        self.assertIn('Stevanato', select)
+
+    def test_business_answers_hold_at_least_500_characters_and_stop_at_1000(self):
+        self.sign_in()
+        long = 'x' * 600
+        self.assertEqual(self.save({'business_overview': long, 'services_revenue': 'Vials and syringes', 'differentiators': 'y' * 1500}).status_code, 200)
+        row = TeamSetupResponse.objects.get()
+        self.assertEqual(row.business_overview, long)
+        self.assertEqual(row.services_revenue, 'Vials and syringes')
+        self.assertEqual(len(row.differentiators), questions.MAX_ANSWER)
+        page = self.client.get(PAGE)
+        self.assertContains(page, 'maxlength="1000"', count=3)
+        self.assertContains(page, long)
+        self.assertEqual(self.save({'business_overview': ['not text']}).status_code, 400)
+        self.assertEqual(self.save({'business_overview_other': 'x'}).status_code, 400)  # text questions have no "other"
 
     def test_logout(self):
         self.sign_in()

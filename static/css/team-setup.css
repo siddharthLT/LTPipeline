@@ -4,6 +4,12 @@
 .ts__bar { display: flex; align-items: center; justify-content: space-between; min-height: var(--appbar-h); }
 .ts__main { padding-top: var(--s-6); padding-bottom: var(--s-6); }
 .ts__intro { display: grid; gap: var(--s-2); margin-bottom: var(--s-4); }
+.ts__for { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+.ts__co { display: flex; align-items: center; gap: var(--s-3); }
+.ts__logo { flex: none; width: 40px; height: 40px; border-radius: var(--r-sm); border: 1px solid var(--line); background: #fff; object-fit: contain; }
+.ts__select { width: auto; min-width: 200px; min-height: 44px; padding-right: 40px; cursor: pointer; font-weight: 600; color: var(--teal-deep);
+  background: var(--canvas) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23035F62' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center; }
+.ts__counter { justify-self: end; margin-top: calc(var(--s-2) * -1); }
 .ts__sticky { position: sticky; top: 0; z-index: 20; background: var(--canvas); padding: var(--s-3) 0; display: grid; gap: var(--s-3); }
 .ts__stats { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); margin-bottom: var(--s-2); }
 .ts__stats b { font-size: var(--fs-h2); color: var(--teal-deep); font-weight: 600; }
