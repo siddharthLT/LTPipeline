@@ -183,7 +183,7 @@ class SharepointTests(TestCase):
         names = {f.name for f in TeamSetupResponse._meta.get_fields()}
         for field, q in questions.QUESTIONS.items():
             self.assertIn(field, names)
-            if q['kind'] != questions.TEXT:
+            if q['kind'] in (questions.CHECK, questions.RADIO):
                 self.assertIn(field + '_other', names)
 
     def test_the_first_tab_is_understanding_your_business_with_three_text_questions(self):
@@ -191,7 +191,7 @@ class SharepointTests(TestCase):
         self.assertEqual((first['key'], first['tab']), ('business', 'Understanding your Business'))
         self.assertEqual([(q['number'], q['field'], q['kind']) for q in first['questions']],
                          [(1, 'business_overview', questions.TEXT), (2, 'services_revenue', questions.TEXT), (3, 'differentiators', questions.TEXT)])
-        self.assertEqual([q['number'] for s in questions.SECTIONS for q in s['questions']], list(range(1, 15)))  # numbered 1 to 14 down the page
+        self.assertEqual([q['number'] for s in questions.SECTIONS for q in s['questions']], list(range(1, 19)))  # numbered 1 to 18 down the page
         self.sign_in()
         page = self.client.get(PAGE)
         self.assertContains(page, 'Understanding your Business')
@@ -219,7 +219,7 @@ class SharepointTests(TestCase):
         self.assertEqual(row.services_revenue, 'Vials and syringes')
         self.assertEqual(len(row.differentiators), questions.MAX_ANSWER)
         page = self.client.get(PAGE)
-        self.assertContains(page, 'maxlength="1000"', count=6)
+        self.assertContains(page, 'maxlength="1000"', count=7)
         self.assertContains(page, long)
         self.assertEqual(self.save({'business_overview': ['not text']}).status_code, 400)
         self.assertEqual(self.save({'business_overview_other': 'x'}).status_code, 400)  # text questions have no "other"
@@ -233,6 +233,37 @@ class SharepointTests(TestCase):
         page = self.client.get(PAGE)
         self.assertContains(page, 'MEDIUM-fit opportunity for Stevanato?')
         self.assertContains(page, 'The accounts your reps should act on now.')
+
+    def test_fourth_tab_takes_regions_and_who_covers_them(self):
+        fourth = questions.SECTIONS[3]
+        self.assertEqual((fourth['tab'], [q['field'] for q in fourth['questions']]),
+                         ('Your Teams and Regions', ['geographies', 'territories', 'bd_team']))
+        self.sign_in()
+        ana = {'name': 'Ana', 'email': 'ana@example.com', 'territory': 'DACH', 'digest': True}
+        blank = {'name': '', 'email': '', 'territory': '', 'digest': False}
+        self.assertEqual(self.save({'geographies': ['europe'], 'bd_team': [ana, blank]}).status_code, 200)
+        self.assertEqual(TeamSetupResponse.objects.get().bd_team, [ana])
+        self.assertContains(self.client.get(PAGE), 'value="DACH"')
+        for bad in ({'bd_team': 'Ana'}, {'bd_team': ['Ana']}, {'bd_team': [{'role': 'x'}]}, {'bd_team': [{'name': 1}]}, {'bd_team': [dict(ana, digest='yes')]},
+                    {'bd_team': [ana] * 101}, {'bd_team_other': 'x'}):
+            self.assertEqual(self.save(bad).status_code, 400, bad)
+        self.assertEqual(self.save({'bd_team': [blank]}).status_code, 200)  # everyone deleted
+        self.assertEqual(TeamSetupResponse.objects.get().bd_team, [])
+
+    def test_fifth_tab_is_account_research(self):
+        fifth = questions.SECTIONS[4]
+        self.assertEqual((fifth['tab'], [q['field'] for q in fifth['questions']]), ('Account research', ['stakeholders', 'drug_programs']))
+        self.sign_in()
+        self.assertEqual(self.save({'stakeholders': ['quality_regulatory'], 'drug_programs': ['ophthalmic']}).status_code, 200)
+        self.assertContains(self.client.get(PAGE), 'value="ophthalmic" checked')
+        self.assertEqual(self.save({'priority_stakeholders': ['rnd']}).status_code, 400)
+
+    def test_watchlist_is_an_optional_text_box(self):
+        q = questions.QUESTIONS['watchlist']
+        self.assertEqual((q['kind'], q['optional']), (questions.TEXT, True))
+        self.sign_in()
+        self.assertEqual(self.save({'watchlist': 'RTU vials, Acme Bio'}).status_code, 200)
+        self.assertContains(self.client.get(PAGE), 'RTU vials, Acme Bio')
 
     def test_logout(self):
         self.sign_in()

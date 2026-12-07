@@ -2,24 +2,26 @@
 
 Option keys are what the database holds, so keep them stable; labels can be reworded freely.
 """
-CHECK, RADIO, TEXT = 'checkbox', 'radio', 'paragraph'
+CHECK, RADIO, TEXT, PEOPLE = 'checkbox', 'radio', 'paragraph', 'people'
 OTHER = 'other'
 MAX_TEXT, MAX_OTHER = 5000, 500
+PERSON_KEYS = ('name', 'email', 'territory')
+MAX_PEOPLE, MAX_PERSON_TEXT = 100, 200
 MAX_ANSWER = 1000  # the short free-text answers on the business and scoring tabs
 
 # The company each portal is for: shown above the form, and used in questions titled with "{company}".
 PORTALS = {
-    'stevanato': {'name': 'Stevanato', 'logo': 'img/portals/stevanato.jpg'},
+    'stevanato': {'name': 'Stevanato', 'logo': 'img/portals/stevanato.jpg', 'email_domain': 'stevanatogroup.com'},
 }
 
 # Standard time to answer, used for the "time left" estimate: reading and deciding, plus a little per option.
-BASE_SECONDS = {CHECK: 15, RADIO: 15, TEXT: 180}
-OPTION_SECONDS = {CHECK: 3, RADIO: 3, TEXT: 0}
+BASE_SECONDS = {CHECK: 15, RADIO: 15, TEXT: 180, PEOPLE: 120}
+OPTION_SECONDS = {CHECK: 3, RADIO: 3, TEXT: 0, PEOPLE: 0}
 
 
 def _q(number, field, kind, title, options=(), other_label='Other', **extra):
     opts = [{'key': k, 'label': label, 'detail': detail, 'group': group[0] if group else ''} for k, label, detail, *group in options]
-    if kind != TEXT:
+    if kind in (CHECK, RADIO):
         opts.append({'key': OTHER, 'label': other_label, 'detail': '', 'group': ''})
     seconds = extra.pop('seconds', BASE_SECONDS[kind] + OPTION_SECONDS[kind] * len(opts))
     extra.setdefault('max', MAX_TEXT)  # longest answer kept, for free-text questions
@@ -79,20 +81,43 @@ SECTIONS = [
            help='Not worth time right now.', max=MAX_ANSWER, seconds=120,
            placeholder='e.g. Pipeline outside injectables, no funding, or already committed to another supplier.'),
     ]},
-    {'key': 'contacts', 'tab': 'Contacts', 'title': 'Decision-makers and target contacts', 'questions': [
-        _q(12, 'stakeholders', CHECK, 'Which types of decision-makers or stakeholders does your team typically reach out to?', [
+    {'key': 'team', 'tab': 'Your Teams and Regions', 'title': 'Team, regions and territories',
+     'intro': 'Where your team sells and who covers what. We use this to split accounts between reps and to filter their digests.',
+     'questions': [
+        _q(12, 'geographies', CHECK, 'Which geographies do you target?', _plain(
+            ('north_america', 'North America'), ('europe', 'Europe'), ('asia_pacific', 'Asia-Pacific'),
+            ('latin_america', 'Latin America'), ('middle_east_africa', 'Middle East & Africa')),
+           other_label='Other (please specify)'),
+        _q(13, 'territories', TEXT, 'Within those, do you target any specific countries, states or regions?',
+           help='Leave blank if you cover the whole geography.', max=MAX_ANSWER, seconds=60, optional=True,
+           placeholder='e.g. North America: Massachusetts, New Jersey, California. Europe: Germany, Switzerland, Italy.'),
+        _q(14, 'bd_team', PEOPLE, 'Which BD person handles which territory?', help='One row per person. Add as many as you need.'),
+    ]},
+    {'key': 'research', 'tab': 'Account research', 'title': 'Account research',
+     'intro': 'What we research inside each account: the people to contact and the drug programs that matter to you.',
+     'questions': [
+        _q(15, 'stakeholders', CHECK, 'Which decision makers does your team typically reach out to?', [
             ('cmc_manufacturing', 'CMC & Manufacturing', 'Head of CMC, Director of Manufacturing, Head of Technical Operations, Head of Process Development.'),
             ('procurement', 'Procurement & Supply Chain', 'Director of Procurement, Sourcing Manager, Head of Supply Chain, VP Procurement.'),
             ('engineering', 'Engineering & Capital Projects', 'Head of Engineering, Director of Capital Projects, VP Engineering, Plant Head.'),
             ('rnd', 'R&D & Formulation', 'CSO, Head of R&D, Director of Formulation, VP R&D, Head of Drug Product Development.'),
+            ('device_combination', 'Device & Combination Products', 'Head of Device Development, Human Factors Lead, Combination Product Director.'),
+            ('quality_regulatory', 'Quality & Regulatory', 'Head of Quality, QA Director, Regulatory Affairs Director.'),
             ('executive', 'Executive Leadership', 'CEO, COO, CBO, President, Managing Director.'),
         ], other_label='Other (please specify)'),
-        _q(13, 'priority_stakeholders', CHECK, 'Which stakeholders should be prioritized when identifying contacts at a target company?', _plain(
-            ('technical', 'Technical / Manufacturing Decision-Makers'), ('procurement', 'Procurement & Supply Chain'),
-            ('engineering', 'Engineering & Capital Projects'), ('rnd', 'R&D & Formulation'), ('executive', 'Executive Leadership'))),
+        _q(16, 'drug_programs', CHECK, 'What kind of drug programs should we track?', _plain(
+            ('injectable_biologics', 'Injectable biologics'), ('vaccines', 'Vaccines'), ('glp1_peptides', 'GLP-1 and other peptides'),
+            ('cell_gene', 'Cell and gene therapies'), ('biosimilars', 'Biosimilars'), ('self_administered', 'Self-administered injectables'),
+            ('high_volume', 'High-volume commercial injectables'), ('ophthalmic', 'Ophthalmic injectables')),
+           other_label='Other (please specify)'),
+    ]},
+    {'key': 'watchlist', 'tab': 'Watchlist', 'title': 'Watchlist', 'questions': [
+        _q(17, 'watchlist', TEXT, 'Are there any keywords, accounts or organizations you would like to keep track of through our watchlist emails?',
+           help='Optional. A list separated by commas works best.', optional=True,
+           placeholder='e.g. pre-filled syringes, fill-finish expansion, Company A, Company B'),
     ]},
     {'key': 'additional', 'tab': 'Additional', 'title': 'Additional inputs', 'questions': [
-        _q(14, 'additional_inputs', TEXT, 'Are there any specific companies, company types, criteria or scenarios that should be included or excluded from the targeting logic?',
+        _q(18, 'additional_inputs', TEXT, 'Are there any specific companies, company types, criteria or scenarios that should be included or excluded from the targeting logic?',
            help='If there is nothing to add, write "None".'),
     ]},
 ]
@@ -106,13 +131,20 @@ def other_field(field):
 
 def clean_value(name, value):
     """The value to store for one input, or ValueError. `name` is a question field, its "_other" text or a group's "Other" text."""
-    if name.endswith('_other') and name[:-6] in QUESTIONS and QUESTIONS[name[:-6]]['kind'] != TEXT:
+    if name.endswith('_other') and name[:-6] in QUESTIONS and QUESTIONS[name[:-6]]['kind'] in (CHECK, RADIO):
         if not isinstance(value, str):
             raise ValueError(name)
         return value[:MAX_OTHER]
     q = QUESTIONS.get(name)
     if not q:
         raise ValueError(name)
+    if q['kind'] == PEOPLE:
+        if not isinstance(value, list) or len(value) > MAX_PEOPLE or not all(
+                isinstance(row, dict) and set(row) <= {*PERSON_KEYS, 'digest'} and isinstance(row.get('digest', False), bool)
+                and all(isinstance(row.get(k, ''), str) for k in PERSON_KEYS) for row in value):
+            raise ValueError(name)
+        rows = [dict({k: row.get(k, '')[:MAX_PERSON_TEXT] for k in PERSON_KEYS}, digest=row.get('digest', False)) for row in value]
+        return [row for row in rows if any(row[k].strip() for k in PERSON_KEYS)]  # blank rows are not kept
     keys = [o['key'] for o in q['options']]
     if q['kind'] == CHECK:
         if not isinstance(value, list) or any(v not in keys for v in value):

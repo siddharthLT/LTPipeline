@@ -11,6 +11,13 @@
 
   function valueOf(name) {
     var els = Array.from(root.querySelectorAll('[name="' + name + '"]'));
+    if (els[0].dataset.key) {
+      return Array.from(els[0].closest('[data-people]').querySelectorAll('[data-person]')).map(function (row) {
+        var person = {};
+        row.querySelectorAll('[data-key]').forEach(function (i) { person[i.dataset.key] = i.type === 'checkbox' ? i.checked : i.value; });
+        return person;
+      });
+    }
     if (els[0].type === 'checkbox') return els.filter(function (e) { return e.checked; }).map(function (e) { return e.value; });
     if (els[0].type === 'radio') return (els.find(function (e) { return e.checked; }) || {}).value || '';
     return els[0].value;
@@ -27,6 +34,7 @@
   function answered(q) {
     var name = q.dataset.question, value = valueOf(name);
     if (q.dataset.kind === 'paragraph') return value.trim() !== '';
+    if (q.dataset.kind === 'people') return value.some(function (p) { return p.name.trim() && p.territory.trim(); });
     var chosen = [].concat(value).filter(Boolean);
     if (!chosen.length) return false;
     return otherTexts(q).every(function (o) { return !o.on || o.box.value.trim() !== ''; });
@@ -38,27 +46,31 @@
     return 'About ' + Math.ceil(seconds / 60) + ' min left';
   }
 
+  // Optional questions can be left blank, so they are not counted towards completion.
+  var required = questions.filter(function (q) { return !('optional' in q.dataset); });
+
   function update() {
     var done = 0, left = 0;
     questions.forEach(function (q) {
       otherTexts(q).forEach(function (o) { o.box.hidden = !o.on; });
       var ok = answered(q);
       q.dataset.done = ok;
+      if ('optional' in q.dataset) return;
       if (ok) done++; else left += Number(q.dataset.seconds);
     });
     root.querySelectorAll('[data-counter-for]').forEach(function (c) {
       c.textContent = root.querySelector('[name="' + c.dataset.counterFor + '"]').value.length + ' / ' + c.dataset.max;
     });
-    var percent = Math.round(100 * done / questions.length);
+    var percent = Math.round(100 * done / required.length);
     root.querySelector('[data-percent]').textContent = percent + '%';
-    root.querySelector('[data-count]').textContent = done + ' of ' + questions.length + ' answered';
+    root.querySelector('[data-count]').textContent = done + ' of ' + required.length + ' answered';
     root.querySelector('[data-time]').textContent = timeLeft(left);
     root.querySelector('[data-fill]').style.width = percent + '%';
     root.querySelector('[data-track]').setAttribute('aria-valuenow', percent);
     panels.forEach(function (p) {
-      var qs = p.querySelectorAll('[data-question]');
+      var qs = p.querySelectorAll('[data-question]:not([data-optional])');
       root.querySelector('[data-tab="' + p.dataset.panel + '"] [data-tab-count]').textContent =
-        p.querySelectorAll('[data-question][data-done="true"]').length + '/' + qs.length;
+        qs.length ? p.querySelectorAll('[data-question][data-done="true"]:not([data-optional])').length + '/' + qs.length : 'optional';
     });
   }
 
@@ -111,12 +123,31 @@
 
   function schedule() { clearTimeout(timer); timer = setTimeout(save, DEBOUNCE); }
 
-  function changed(e) {
-    if (!e.target.name || !e.target.closest('[data-question]')) return;
-    dirty.add(e.target.name);
+  function touched(name) {
+    dirty.add(name);
     update();
     status();
     schedule();
+  }
+
+  function addPerson(q) {
+    var list = q.querySelector('[data-people]');
+    list.appendChild(q.querySelector('[data-person-template]').content.cloneNode(true));
+    list.lastElementChild.querySelector('input').focus();
+    touched(q.dataset.question);
+  }
+
+  // The last row is emptied rather than removed, so there is always somewhere to type.
+  function removePerson(row) {
+    var q = row.closest('[data-question]');
+    if (q.querySelectorAll('[data-person]').length > 1) row.remove();
+    else row.querySelectorAll('input').forEach(function (i) { if (i.type === 'checkbox') i.checked = false; else i.value = ''; });
+    touched(q.dataset.question);
+  }
+
+  function changed(e) {
+    if (!e.target.name || !e.target.closest('[data-question]')) return;
+    touched(e.target.name);
   }
 
   function show(key, scroll) {
@@ -142,6 +173,9 @@
       show(panels[now + Number(go.dataset.go)].dataset.panel, true);
     }
     if (e.target.closest('[data-save]')) save();
+    var add = e.target.closest('[data-add-person]'), remove = e.target.closest('[data-remove-person]');
+    if (add) addPerson(add.closest('[data-question]'));
+    if (remove) removePerson(remove.closest('[data-person]'));
   });
   // Signing out: save first.
   root.querySelector('[data-logout]').addEventListener('submit', function (e) {

@@ -15,7 +15,8 @@
 .ts__stats b { font-size: var(--fs-h2); color: var(--teal-deep); font-weight: 600; }
 .ts__track { height: 8px; border-radius: var(--r-pill); background: var(--teal-50); box-shadow: inset 0 0 0 1px var(--teal-200); overflow: hidden; }
 .ts__track span { display: block; height: 100%; width: 0; background: var(--teal); border-radius: inherit; transition: width var(--d-3) var(--ease); }
-.ts__tabs .seg__item { min-width: 0; padding: 0 6px; }
+.ts__tabs { display: flex; flex-wrap: wrap; height: auto; }
+.ts__tabs .seg__item { flex: 1 0 auto; min-width: 0; padding: 0 12px; white-space: nowrap; }
 .ts__panel { display: grid; gap: var(--s-4); padding-top: var(--s-4); }
 .ts__q { margin: 0; padding: var(--s-4); min-width: 0; display: grid; gap: var(--s-4); }
 .ts__qhead { display: flex; gap: var(--s-3); align-items: flex-start; }
@@ -31,6 +32,16 @@
 .ts__opt input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--teal-deep); }
 .ts__opt small { display: block; color: var(--ink-2); font-size: var(--fs-label); line-height: var(--lh-label); margin-top: 2px; }
 .ts__text { max-height: none; resize: vertical; min-height: 140px; }
+.ts__q[data-question="geographies"] .ts__opts, .ts__q[data-question="drug_programs"] .ts__opts { display: flex; flex-wrap: wrap; }
+.ts__people { display: grid; gap: var(--s-3); }
+.ts__person { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) auto auto; gap: var(--s-2); align-items: end; }
+.ts__person label { display: grid; gap: 4px; }
+.ts__person .field__input { width: 100%; min-width: 0; }
+.ts__person .ts__digest { justify-items: center; }
+.ts__digest input { width: 18px; height: 18px; margin: 13px 0; accent-color: var(--teal-deep); }
+.ts__remove { min-height: 44px; font-size: var(--fs-h2); }
+.ts__add { justify-self: start; border-style: dashed; border-color: var(--teal-deep); color: var(--teal-deep); }
+@media (max-width: 600px) { .ts__person { grid-template-columns: 1fr; } .ts__remove { justify-self: end; } }
 .ts__save { position: sticky; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-3);
   background: var(--canvas); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--sh-2); padding: var(--s-3); margin-bottom: env(safe-area-inset-bottom, 0px); }
 .ts__status[data-state="error"] { color: #A23B00; }
