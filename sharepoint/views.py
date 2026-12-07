@@ -104,7 +104,7 @@ def stevanato_setup(request):
             items.append(dict(q, title=q['title'].replace('{company}', company['name']), value=value or '', other=getattr(response, questions.other_field(q['field']), ''),
                               options=[dict(o, checked=o['key'] in chosen) for o in q['options']]))
         sections.append(dict(section, questions=items))
-    return render(request, 'sharepoint/stevanato_setup.html', {'sections': sections, 'saved': _saved(response), 'company': company})
+    return render(request, 'sharepoint/stevanato_setup.html', {'sections': sections, 'saved': _saved(response), 'company': company, 'regions': questions.region_labels()})
 
 
 @portal_required('stevanato')
