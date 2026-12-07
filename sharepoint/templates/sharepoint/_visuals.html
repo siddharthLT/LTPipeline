@@ -1,0 +1,159 @@
+{# For each section: where it applies as the coworkers monitor, judge and deliver, shown on the BioLens screen it changes. Made-up data. #}
+<aside class="ts__aside" aria-label="What your answers change in BioLens">
+  <figure class="viz" data-visual="business"{% if "business" != sections.0.key %} hidden{% endif %}>
+    <p class="viz__kicker">What your AI coworkers do with this</p>
+    <ol class="viz__flow" aria-label="Where this section applies"><li aria-current="step">Monitor</li><li>Judge</li><li>Deliver</li></ol>
+    <figcaption class="viz__title">They watch your market and sort what matters</figcaption>
+    <div class="viz__win">
+      <p class="viz__bar"><b>BioLens</b> / Market monitor</p>
+      <div class="viz__body">
+      <p class="viz__live"><span aria-hidden="true"></span>Monitoring now</p>
+      <ul class="viz__sources"><li><svg class="ico" aria-hidden="true"><use href="#i-trial"/></svg>Pharma &amp; biotech</li><li><svg class="ico" aria-hidden="true"><use href="#i-facility"/></svg>Suppliers</li><li><svg class="ico" aria-hidden="true"><use href="#i-research"/></svg>Med industry</li></ul>
+      <p class="viz__head"><span>Sorted for you</span><i class="viz__q">Q1–3</i></p>
+      <ul class="viz__list">
+        <li><span class="viz__pill viz__pill--act">Act on</span><span class="viz__main"><b>Northwind Biologics</b><small>Phase III injectable needs a containment partner</small></span></li>
+        <li><span class="viz__pill viz__pill--watch">Watch</span><span class="viz__main"><b>Helix Vaccines</b><small>Building fill-finish capacity for 2028</small></span></li>
+        <li><span class="viz__pill viz__pill--pass">Pass</span><span class="viz__main"><b>Orchard Oral Pharma</b><small>Oral solids only</small></span></li>
+      </ul>
+      </div>
+    </div>
+    <ul class="viz__legend">
+      <li><i class="viz__q">Q1–3</i><span>What you do and where you win decides what counts as an opportunity</span></li>
+    </ul>
+    <p class="viz__note">Illustrative example. Companies and people are made up.</p>
+  </figure>
+  <figure class="viz" data-visual="targeting"{% if "targeting" != sections.0.key %} hidden{% endif %}>
+    <p class="viz__kicker">What your AI coworkers do with this</p>
+    <ol class="viz__flow" aria-label="Where this section applies"><li>Monitor</li><li aria-current="step">Judge</li><li>Deliver</li></ol>
+    <figcaption class="viz__title">Every company is checked against your fit criteria</figcaption>
+    <div class="viz__win">
+      <p class="viz__bar"><b>BioLens</b> / Company fit assessment</p>
+      <div class="viz__body">
+      <div class="viz__co"><span class="viz__tile" aria-hidden="true">N</span><span class="viz__main"><b>Northwind Biologics</b><small>Basel, Switzerland</small></span><span class="viz__ring" style="--p:80" aria-hidden="true"></span><b class="viz__score">4 of 5</b></div>
+      <ul class="viz__list viz__list--tight">
+        <li><span class="viz__mark viz__mark--ok" aria-label="met"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span><span class="viz__main"><b>Organisation type</b><small>Funded biotech</small></span><i class="viz__q">Q4</i></li>
+        <li><span class="viz__mark viz__mark--ok" aria-label="met"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span><span class="viz__main"><b>Clinical stage</b><small>Lead program in Phase III</small></span><i class="viz__q">Q5</i></li>
+        <li><span class="viz__mark viz__mark--ok" aria-label="met"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span><span class="viz__main"><b>Modality</b><small>Monoclonal antibody</small></span><i class="viz__q">Q6</i></li>
+        <li><span class="viz__mark viz__mark--ok" aria-label="met"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span><span class="viz__main"><b>Therapeutic area</b><small>Immunology</small></span><i class="viz__q">Q7</i></li>
+        <li><span class="viz__mark viz__mark--no" aria-label="not met"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></span><span class="viz__main"><b>Funding</b><small>Runway under 12 months</small></span><i class="viz__q">Q8</i></li>
+      </ul>
+      </div>
+    </div>
+    <ul class="viz__legend">
+      <li><i class="viz__q">Q4–8</i><span>Each question becomes a criterion on every company</span></li>
+    </ul>
+    <p class="viz__note">Illustrative example. Companies and people are made up.</p>
+  </figure>
+  <figure class="viz" data-visual="scoring"{% if "scoring" != sections.0.key %} hidden{% endif %}>
+    <p class="viz__kicker">What your AI coworkers do with this</p>
+    <ol class="viz__flow" aria-label="Where this section applies"><li>Monitor</li><li aria-current="step">Judge</li><li>Deliver</li></ol>
+    <figcaption class="viz__title">Act on, watch or pass</figcaption>
+    <div class="viz__win">
+      <p class="viz__bar"><b>BioLens</b> / Opportunities</p>
+      <div class="viz__body">
+      <div class="viz__lane viz__lane--act"><p class="viz__head"><span>High · Act on now</span><i class="viz__q">Q9</i></p><ul class="viz__list">
+        <li><span class="viz__tile" aria-hidden="true">N</span><span class="viz__main"><b>Northwind Biologics</b><small>Packaging decision expected within 12 months</small></span></li>
+      </ul></div>
+      <div class="viz__lane viz__lane--watch"><p class="viz__head"><span>Medium · Watch</span><i class="viz__q">Q10</i></p><ul class="viz__list">
+        <li><span class="viz__tile" aria-hidden="true">H</span><span class="viz__main"><b>Helix Vaccines</b><small>Right modality, decision two or more years away</small></span></li>
+      </ul></div>
+      <div class="viz__lane viz__lane--pass"><p class="viz__head"><span>Low · Pass</span><i class="viz__q">Q11</i></p><ul class="viz__list">
+        <li><span class="viz__tile" aria-hidden="true">O</span><span class="viz__main"><b>Orchard Oral Pharma</b><small>No injectable programs</small></span></li>
+      </ul></div>
+      
+      </div>
+    </div>
+    <ul class="viz__legend">
+      <li><i class="viz__q">Q9–11</i><span>Your words set the bar for each call</span></li>
+    </ul>
+    <p class="viz__note">Illustrative example. Companies and people are made up.</p>
+  </figure>
+  <figure class="viz" data-visual="team"{% if "team" != sections.0.key %} hidden{% endif %}>
+    <p class="viz__kicker">What your AI coworkers do with this</p>
+    <ol class="viz__flow" aria-label="Where this section applies"><li>Monitor</li><li>Judge</li><li aria-current="step">Deliver</li></ol>
+    <figcaption class="viz__title">Each person starts Monday knowing where to look</figcaption>
+    <div class="viz__win">
+      <p class="viz__bar"><b>BioLens</b> / Monday brief · Simone, DACH</p>
+      <div class="viz__body">
+      <div class="viz__stats"><p><b>4</b>accounts moved</p><p><b>2</b>to act on</p><p><b>11</b>signals</p></div>
+      <p class="viz__head"><span>Needs your attention</span><i class="viz__q">Q12–13</i></p>
+      <ul class="viz__list">
+        <li><span class="viz__tile" aria-hidden="true">N</span><span class="viz__main"><b>Northwind Biologics</b><small>Basel · Phase III trial started</small></span><span class="viz__pill viz__pill--act">Act on</span></li>
+        <li><span class="viz__tile" aria-hidden="true">A</span><span class="viz__main"><b>Alpine Cell Works</b><small>Munich · new funding round</small></span><span class="viz__pill viz__pill--watch">Watch</span></li>
+      </ul>
+      <p class="viz__head"><span>Also sent to</span><i class="viz__q">Q14</i></p>
+      <ul class="viz__list">
+        <li><span class="viz__tile" aria-hidden="true">F</span><span class="viz__main"><b>Fabio · US East Coast</b><small>3 accounts moved · digest on</small></span></li>
+      </ul>
+      </div>
+    </div>
+    <ul class="viz__legend">
+      <li><i class="viz__q">Q12–13</i><span>Which accounts are in territory</span></li>
+      <li><i class="viz__q">Q14</i><span>Who owns them and who gets the digest</span></li>
+    </ul>
+    <p class="viz__note">Illustrative example. Companies and people are made up.</p>
+  </figure>
+  <figure class="viz" data-visual="research"{% if "research" != sections.0.key %} hidden{% endif %}>
+    <p class="viz__kicker">What your AI coworkers do with this</p>
+    <ol class="viz__flow" aria-label="Where this section applies"><li>Monitor</li><li>Judge</li><li aria-current="step">Deliver</li></ol>
+    <figcaption class="viz__title">Inside each account: the programs and the people</figcaption>
+    <div class="viz__win">
+      <p class="viz__bar"><b>BioLens</b> / Account · Northwind Biologics</p>
+      <div class="viz__body">
+      <p class="viz__head"><span>Program</span><i class="viz__q">Q16</i></p>
+      <ul class="viz__list">
+        <li><span class="viz__tile" aria-hidden="true">Rx</span><span class="viz__main"><b>NW-201 · injectable biologic</b><small>Phase III · filing expected 2027</small></span><span class="viz__pill viz__pill--act">Act on</span></li>
+      </ul>
+      <p class="viz__head"><span>Decision makers</span><i class="viz__q">Q15</i></p>
+      <ul class="viz__list">
+        <li><span class="viz__tile" aria-hidden="true">MR</span><span class="viz__main"><b>Maya Rossi</b><small>Head of CMC</small></span><span class="viz__warm">Simone knows Maya</span></li>
+        <li><span class="viz__tile" aria-hidden="true">JK</span><span class="viz__main"><b>Jonas Keller</b><small>Director of Procurement</small></span></li>
+      </ul>
+      </div>
+    </div>
+    <ul class="viz__legend">
+      <li><i class="viz__q">Q15</i><span>The roles we look for</span></li>
+      <li><i class="viz__q">Q16</i><span>The programs we track</span></li>
+    </ul>
+    <p class="viz__note">Illustrative example. Companies and people are made up.</p>
+  </figure>
+  <figure class="viz" data-visual="watchlist"{% if "watchlist" != sections.0.key %} hidden{% endif %}>
+    <p class="viz__kicker">What your AI coworkers do with this</p>
+    <ol class="viz__flow" aria-label="Where this section applies"><li aria-current="step">Monitor</li><li>Judge</li><li>Deliver</li></ol>
+    <figcaption class="viz__title">Signals on the names and topics you choose</figcaption>
+    <div class="viz__win">
+      <p class="viz__bar"><b>BioLens</b> / Watchlist</p>
+      <div class="viz__body">
+      <p class="viz__head"><span>New this week</span><i class="viz__q">Q17</i></p>
+      <div class="viz__signal"><p class="viz__tagline"><svg class="ico" aria-hidden="true"><use href="#i-funding"/></svg>Funding · Watched account</p><b>Northwind Biologics raises a new round</b><p class="viz__why"><span>Why it matters</span> Funds the move to commercial supply.</p></div>
+      <div class="viz__signal"><p class="viz__tagline"><svg class="ico" aria-hidden="true"><use href="#i-facility"/></svg>Facility · fill-finish</p><b>Helix Vaccines announces a fill-finish site</b><p class="viz__why"><span>Why it matters</span> New lines need containment choices.</p></div>
+      <div class="viz__signal"><p class="viz__tagline"><svg class="ico" aria-hidden="true"><use href="#i-trial"/></svg>Trial · pre-filled syringe</p><b>Alpine Cell Works starts Phase III</b><p class="viz__why"><span>Why it matters</span> Device selection usually follows.</p></div>
+      
+      </div>
+    </div>
+    <ul class="viz__legend">
+      <li><i class="viz__q">Q17</i><span>The accounts, organisations and keywords we follow</span></li>
+    </ul>
+    <p class="viz__note">Illustrative example. Companies and people are made up.</p>
+  </figure>
+  <figure class="viz" data-visual="additional"{% if "additional" != sections.0.key %} hidden{% endif %}>
+    <p class="viz__kicker">What your AI coworkers do with this</p>
+    <ol class="viz__flow" aria-label="Where this section applies"><li>Monitor</li><li aria-current="step">Judge</li><li>Deliver</li></ol>
+    <figcaption class="viz__title">Your rules override the score</figcaption>
+    <div class="viz__win">
+      <p class="viz__bar"><b>BioLens</b> / Targeting rules</p>
+      <div class="viz__body">
+      <p class="viz__head"><span>Applied to your lists</span><i class="viz__q">Q18</i></p>
+      <ul class="viz__list">
+        <li><span class="viz__tile" aria-hidden="true">H</span><span class="viz__main"><b>Helix Vaccines</b><small>You asked us to always include it</small></span><span class="viz__pill viz__pill--watch">Watch</span></li>
+        <li><span class="viz__tile" aria-hidden="true">C</span><span class="viz__main"><b>Cobalt Containment</b><small>A competitor</small></span><span class="viz__pill viz__pill--pass">Pass</span></li>
+        <li><span class="viz__tile" aria-hidden="true">O</span><span class="viz__main"><b>Orchard Oral Pharma</b><small>Oral solids only</small></span><span class="viz__pill viz__pill--pass">Pass</span></li>
+      </ul>
+      </div>
+    </div>
+    <ul class="viz__legend">
+      <li><i class="viz__q">Q18</i><span>Companies, company types and cases to include or exclude</span></li>
+    </ul>
+    <p class="viz__note">Illustrative example. Companies and people are made up.</p>
+  </figure>
+</aside>

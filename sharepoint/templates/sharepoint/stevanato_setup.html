@@ -4,46 +4,46 @@
 {% block head %}<meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="{% static 'css/team-setup.css' %}">{% endblock %}
 {% block body %}
 <div class="ts" data-team-setup data-save-url="{% url 'sharepoint:stevanato_save' %}">
+  {% include "sharepoint/_icons.html" %}
   <header class="ts__top">
-    <div class="ts__wrap ts__bar">
-      <div class="brand">
-        <img class="brand__mark" src="{% static 'img/mark.svg' %}" alt="" width="28" height="28">
-        <span class="brand__name">Lunartree <span class="sep">/</span> Stevanato</span>
-      </div>
-      <form method="post" action="{% url 'sharepoint:logout' %}" data-logout>{% csrf_token %}<button type="submit" class="btn btn--quiet btn--sm">Sign out</button></form>
+    <div class="brand">
+      <img class="brand__mark" src="{% static 'img/mark.svg' %}" alt="" width="28" height="28">
+      <span class="brand__name">Lunartree</span>
     </div>
+    <div class="ts__for">
+      <span class="eyebrow" id="ts-for-label">Team Setup for:</span>
+      <img class="ts__logo" src="{% static company.logo %}" alt="" width="32" height="32">
+      <select class="field__input field__input--plain ts__select" aria-labelledby="ts-for-label">
+        <option selected>{{ company.name }}</option>
+      </select>
+    </div>
+    <form method="post" action="{% url 'sharepoint:logout' %}" data-logout>{% csrf_token %}<button type="submit" class="btn btn--quiet btn--sm">Sign out</button></form>
   </header>
 
-  <main class="ts__wrap ts__main">
-    <div class="ts__intro">
-      <div class="ts__for">
-        <span class="eyebrow" id="ts-for-label">Team Setup for:</span>
-        <div class="ts__co">
-          <img class="ts__logo" src="{% static company.logo %}" alt="" width="40" height="40">
-          <select class="field__input field__input--plain ts__select" aria-labelledby="ts-for-label">
-            <option selected>{{ company.name }}</option>
-          </select>
-        </div>
-      </div>
-      <h1 class="t-h1">Company qualification and targeting</h1>
-      <p class="t-meta">One shared form for your team. Signed in as {{ request.user.email }}.</p>
-    </div>
-
-    <div class="ts__sticky">
+  <main class="ts__main">
+    <div class="ts__rail">
+      <h1 class="ts__h1">Company qualification and targeting</h1>
       <div class="ts__progress">
-        <div class="ts__stats">
-          <span><b class="mono" data-percent>0%</b> <span class="t-meta" data-count></span></span>
-          <span class="t-meta mono" data-time></span>
-        </div>
+        <p class="ts__stats"><b class="mono" data-percent>0%</b> <span data-count></span></p>
         <div class="ts__track" role="progressbar" aria-label="Form completion" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-track><span data-fill></span></div>
+        <p class="ts__time"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><span data-time></span></p>
       </div>
-      <div class="seg ts__tabs" role="tablist">
+      <div class="ts__tabs" role="tablist">
         {% for s in sections %}
-        <button type="button" class="seg__item" role="tab" id="tab-{{ s.key }}" aria-controls="panel-{{ s.key }}" data-tab="{{ s.key }}">{{ s.tab }} <span class="seg__count" data-tab-count></span></button>
+        <button type="button" class="ts__tab" role="tab" id="tab-{{ s.key }}" aria-controls="panel-{{ s.key }}" data-tab="{{ s.key }}" title="{{ s.tab }}">
+          <span class="ts__tabico"><svg class="ico" aria-hidden="true"><use href="#i-{{ s.key }}"/></svg><svg class="ico ts__done" aria-hidden="true"><use href="#i-check"/></svg></span>
+          <span class="ts__tabname">{{ s.nav }}</span>
+          <span class="ts__count" data-tab-count></span>
+        </button>
         {% endfor %}
       </div>
+      <div class="ts__who">
+        <span class="ts__avatar" aria-hidden="true">{{ request.user.email|first|upper }}</span>
+        <p><b>Shared team form</b><span title="{{ request.user.email }}">{{ request.user.email }}</span></p>
+      </div>
     </div>
 
+    <div class="ts__form">
     {% for s in sections %}
     <section class="ts__panel" role="tabpanel" id="panel-{{ s.key }}" aria-labelledby="tab-{{ s.key }}" data-panel="{{ s.key }}" {% if not forloop.first %}hidden{% endif %}>
       <h2 class="t-h2">{{ s.title }}</h2>
@@ -55,7 +55,7 @@
           <span class="ts__num mono">{{ q.number }}</span>
           <div>
             <p class="t-h3" aria-hidden="true">{{ q.title }}</p>
-            <p class="t-meta">{% if q.kind == 'checkbox' %}Select all that apply{% elif q.kind == 'radio' %}Select one{% else %}{{ q.help }}{% endif %}</p>
+            {% if q.kind == 'checkbox' %}<p class="t-meta">Select all that apply</p>{% elif q.kind == 'radio' %}<p class="t-meta">Select one</p>{% elif q.help %}<p class="t-meta">{{ q.help }}</p>{% endif %}
           </div>
         </div>
         {% if q.kind == 'paragraph' %}
@@ -66,7 +66,7 @@
           {% for person in q.value %}{% cycle "Simone" "Fabio" as example silent %}{% include "sharepoint/_person_row.html" %}{% endfor %}
         </div>
         <template data-person-template>{% include "sharepoint/_person_row.html" with person=None %}</template>
-        <button type="button" class="btn btn--sm ts__add" data-add-person>+ Add person</button>
+        <button type="button" class="btn btn--sm ts__add" data-add-person><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Add person</button>
         {% else %}
         {% if q.field == 'geographies' %}{% include "sharepoint/_world_map.html" %}{% endif %}
         {% regroup q.options by group as groups %}
@@ -90,12 +90,14 @@
         <span class="t-meta ts__status" role="status" data-status></span>
         <div class="ts__actions">
           {% if not forloop.first %}<button type="button" class="btn btn--quiet" data-go="-1">Back</button>{% endif %}
-          <button type="button" class="btn" data-save>Save</button>
-          {% if not forloop.last %}<button type="button" class="btn btn--primary" data-go="1">Next</button>{% endif %}
+          <button type="button" class="btn{% if forloop.last %} btn--primary{% endif %}" data-save>Save</button>
+          {% if not forloop.last %}<button type="button" class="btn btn--primary" data-go="1">Next<svg class="ico" aria-hidden="true"><use href="#i-next"/></svg></button>{% endif %}
         </div>
       </div>
     </section>
     {% endfor %}
+    </div>
+    {% include "sharepoint/_visuals.html" %}
   </main>
 </div>
 {{ saved|json_script:"ts-saved" }}

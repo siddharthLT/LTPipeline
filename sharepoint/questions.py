@@ -33,12 +33,12 @@ def _plain(*pairs):
 
 
 SECTIONS = [
-    {'key': 'business', 'tab': 'Understanding your Business', 'title': 'Understanding your business', 'questions': [
-        _q(1, 'business_overview', TEXT, 'What does {company} do?', help='Up to %d characters.' % MAX_ANSWER, max=MAX_ANSWER, seconds=120),
-        _q(2, 'services_revenue', TEXT, 'What are the services you provide and your revenue model?', help='Up to %d characters.' % MAX_ANSWER, max=MAX_ANSWER, seconds=120),
-        _q(3, 'differentiators', TEXT, 'What sets you apart from your competitors?', help='Up to %d characters.' % MAX_ANSWER, max=MAX_ANSWER, seconds=120),
+    {'key': 'business', 'nav': 'Your business', 'tab': 'Understanding your Business', 'title': 'Understanding your business', 'questions': [
+        _q(1, 'business_overview', TEXT, 'What does {company} do?', max=MAX_ANSWER, seconds=120),
+        _q(2, 'services_revenue', TEXT, 'What are the services you provide and your revenue model?', max=MAX_ANSWER, seconds=120),
+        _q(3, 'differentiators', TEXT, 'What sets you apart from your competitors?', max=MAX_ANSWER, seconds=120),
     ]},
-    {'key': 'targeting', 'tab': 'What kind of companies fit you?', 'title': 'What kind of companies fit you?', 'questions': [
+    {'key': 'targeting', 'nav': 'Company fit', 'tab': 'What kind of companies fit you?', 'title': 'What kind of companies fit you?', 'questions': [
         _q(4, 'org_types', CHECK, 'What kind of organisations do you sell to?', _plain(
             ('large_pharma', 'Large pharma'), ('midsize_pharma', 'Mid-size pharma'), ('specialty_pharma', 'Specialty pharma'),
             ('generic_pharma', 'Generic pharma'), ('funded_biotech', 'Funded biotech'), ('emerging_biotech', 'Emerging / virtual biotech'),
@@ -68,7 +68,7 @@ SECTIONS = [
             ('publicly_listed', 'Publicly listed'), ('private_profitable', 'Private and profitable'), ('grant_funded', 'Grant or government funded')),
            other_label='Other (please specify)'),
     ]},
-    {'key': 'scoring', 'tab': 'Scoring', 'title': 'How should BioLens score opportunities for you?',
+    {'key': 'scoring', 'nav': 'Scoring', 'tab': 'Scoring', 'title': 'How should BioLens score opportunities for you?',
      'intro': 'For companies that pass Company fit, tell us in your own words what makes an account worth your time. We turn these into High, Medium and Low on every account.',
      'questions': [
         _q(9, 'high_opportunity', TEXT, 'What characteristics would make a company a HIGH-fit opportunity for {company}?',
@@ -81,7 +81,7 @@ SECTIONS = [
            help='Not worth time right now.', max=MAX_ANSWER, seconds=120,
            placeholder='e.g. Pipeline outside injectables, no funding, or already committed to another supplier.'),
     ]},
-    {'key': 'team', 'tab': 'Your Teams and Regions', 'title': 'Team, regions and territories',
+    {'key': 'team', 'nav': 'Teams and regions', 'tab': 'Your Teams and Regions', 'title': 'Team, regions and territories',
      'intro': 'Where your team sells and who covers what. We use this to split accounts between reps and to filter their digests.',
      'questions': [
         _q(12, 'geographies', CHECK, 'Which geographies do you target?', _plain(
@@ -93,7 +93,7 @@ SECTIONS = [
            placeholder='e.g. North America: Massachusetts, New Jersey, California. Europe: Germany, Switzerland, Italy.'),
         _q(14, 'bd_team', PEOPLE, 'Which BD person handles which territory?', help='One row per person. Add as many as you need.'),
     ]},
-    {'key': 'research', 'tab': 'Account research', 'title': 'Account research',
+    {'key': 'research', 'nav': 'Account research', 'tab': 'Account research', 'title': 'Account research',
      'intro': 'What we research inside each account: the people to contact and the drug programs that matter to you.',
      'questions': [
         _q(15, 'stakeholders', CHECK, 'Which decision makers does your team typically reach out to?', [
@@ -111,14 +111,14 @@ SECTIONS = [
             ('high_volume', 'High-volume commercial injectables'), ('ophthalmic', 'Ophthalmic injectables')),
            other_label='Other (please specify)'),
     ]},
-    {'key': 'watchlist', 'tab': 'Watchlist', 'title': 'Watchlist', 'questions': [
+    {'key': 'watchlist', 'nav': 'Watchlist', 'tab': 'Watchlist', 'title': 'Watchlist', 'questions': [
         _q(17, 'watchlist', TEXT, 'Are there any keywords, accounts or organizations you would like to keep track of through our watchlist emails?',
            help='Optional. A list separated by commas works best.', optional=True,
            placeholder='e.g. pre-filled syringes, fill-finish expansion, Company A, Company B'),
     ]},
-    {'key': 'additional', 'tab': 'Additional', 'title': 'Additional inputs', 'questions': [
+    {'key': 'additional', 'nav': 'Additional', 'tab': 'Additional', 'title': 'Additional inputs', 'questions': [
         _q(18, 'additional_inputs', TEXT, 'Are there any specific companies, company types, criteria or scenarios that should be included or excluded from the targeting logic?',
-           help='If there is nothing to add, write "None".'),
+           help='Optional. Leave blank if there is nothing to add.', optional=True),
     ]},
 ]
 
