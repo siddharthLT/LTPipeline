@@ -16,6 +16,7 @@
   var current = 0;      // index of the question in the composer; questions.length means the end
   var frontier = 0;     // how far the conversation has got; editing goes back and then returns here
   var typing = null;
+  var review = -1;      // on returning: the earlier answer put back in the composer to confirm
 
   // ---- reading answers (same shapes the save endpoint takes from the form) ----
   function valueOf(name) {
@@ -150,7 +151,8 @@
     hello.appendChild(el('p', 'cp__question', done
       ? 'Welcome back. Your team has answered ' + done + ' of ' + required.length + ' questions.'
       : 'Welcome. Let’s set up BioLens for ' + root.dataset.company + '. It takes about 15 minutes, and you can stop any time.'));
-    hello.appendChild(el('p', 'cp__help', done ? 'Your answers are below. Edit any of them, or carry on where you left off.' : 'Answers save as you go.'));
+    hello.appendChild(el('p', 'cp__help', review >= 0 ? 'Check your last answer below and confirm it, or change it first. You can edit any earlier one too.'
+      : done ? 'Your answers are below. Edit any of them, or carry on where you left off.' : 'Answers save as you go.'));
     thread.appendChild(hello);
     var last = '';
     var past = function (q, i) {
@@ -170,7 +172,8 @@
     if (!q) { thread.appendChild(ending()); return; }
     var open = el('div', 'cp__now');
     open.dataset.now = '';
-    if (current !== frontier) open.appendChild(el('p', 'cp__divider', 'Editing question ' + q.dataset.number));
+    if (current === review) open.appendChild(el('p', 'cp__divider', 'Your last answer · question ' + q.dataset.number));
+    else if (current !== frontier) open.appendChild(el('p', 'cp__divider', 'Editing question ' + q.dataset.number));
     else if (q.dataset.in !== last) open.appendChild(divider(q.dataset.in));
     open.appendChild(ask(q, inSection(q.dataset.in)[0] === q));
     thread.appendChild(open);
@@ -193,7 +196,8 @@
     $('[data-back]').hidden = current === 0 || editing;
     $('[data-skip]').hidden = editing;
     $('[data-send]').dataset.editing = editing;
-    $('[data-send]').title = editing ? 'Done editing' : 'Continue';
+    $('[data-send]').dataset.confirm = current === review;
+    $('[data-send]').title = current === review ? 'Confirm this answer' : editing ? 'Done editing' : 'Continue';
     $('[data-send]').setAttribute('aria-label', $('[data-send]').title);
     $('[data-body]').scrollTop = 0;
   }
@@ -235,6 +239,7 @@
   function go(index, pause) {
     clearTimeout(typing);
     save();
+    if (index !== review) review = -1;
     current = index;
     var finish = function () {
       draw();
@@ -395,9 +400,12 @@
     if (dirty.size || inFlight) { save(); e.preventDefault(); e.returnValue = ''; }
   });
 
-  // Start at the first required question still open; if there is none, at the end.
+  // Carry on at the first required question still open (or the end). Someone returning first gets the
+  // answer just before that point, open to change, and confirms it to carry on.
   var open = missing()[0];
   current = frontier = open ? questions.indexOf(open) : questions.length;
+  questions.forEach(function (q, i) { if (i < frontier && filled(q)) review = i; });
+  if (review >= 0) current = review;
   preferred();
   status();
   go(current);
