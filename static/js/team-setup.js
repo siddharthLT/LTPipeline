@@ -152,6 +152,16 @@
     touched(e.target.name);
   }
 
+  // Text boxes are as tall as what is in them. A box on a hidden tab has no height yet, so this runs again when a tab opens.
+  function fit(box) {
+    if (!box.offsetParent) return;
+    var y = window.scrollY;
+    box.style.height = 'auto';
+    box.style.height = box.scrollHeight + box.offsetHeight - box.clientHeight + 'px';
+    window.scrollTo(window.scrollX, y);  // measuring must not move the page
+  }
+  function fitAll() { root.querySelectorAll('.ts__text').forEach(fit); }
+
   function show(key, scroll) {
     if (!panels.some(function (p) { return p.dataset.panel === key; })) key = panels[0].dataset.panel;
     panels.forEach(function (p) { p.hidden = p.dataset.panel !== key; });
@@ -162,9 +172,13 @@
       t.setAttribute('aria-pressed', on);
     });
     history.replaceState(null, '', '#' + key);
+    fitAll();
     if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  root.addEventListener('input', function (e) { if (e.target.matches('.ts__text')) fit(e.target); });
+  window.addEventListener('resize', fitAll);
+  document.fonts.ready.then(fitAll);
   root.addEventListener('input', changed);
   root.addEventListener('change', changed);
   root.addEventListener('click', function (e) {
