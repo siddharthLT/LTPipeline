@@ -49,7 +49,7 @@
       <h2 class="t-h2">{{ s.title }}</h2>
       {% if s.intro %}<p class="t-meta">{{ s.intro }}</p>{% endif %}
       {% for q in s.questions %}
-      <fieldset class="card ts__q" data-question="{{ q.field }}" data-kind="{{ q.kind }}" data-seconds="{{ q.seconds }}">
+      <fieldset class="card ts__q" data-question="{{ q.field }}" data-kind="{{ q.kind }}" data-seconds="{{ q.seconds }}"{% if q.optional %} data-optional{% endif %}>
         <legend class="sr-only">{{ q.title }}</legend>
         <div class="ts__qhead">
           <span class="ts__num mono">{{ q.number }}</span>
@@ -61,6 +61,12 @@
         {% if q.kind == 'paragraph' %}
         <textarea class="textarea ts__text" name="{{ q.field }}" rows="6" maxlength="{{ q.max }}" placeholder="{{ q.placeholder }}" aria-label="{{ q.title }}">{{ q.value }}</textarea>
         <span class="t-meta mono ts__counter" data-counter-for="{{ q.field }}" data-max="{{ q.max }}" aria-hidden="true"></span>
+        {% elif q.kind == 'people' %}
+        <div class="ts__people" data-people>
+          {% for person in q.value %}{% include "sharepoint/_person_row.html" %}{% endfor %}
+        </div>
+        <template data-person-template>{% include "sharepoint/_person_row.html" with person=None %}</template>
+        <button type="button" class="btn btn--sm ts__add" data-add-person>+ Add person</button>
         {% else %}
         {% regroup q.options by group as groups %}
         {% for g in groups %}
