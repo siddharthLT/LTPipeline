@@ -11,7 +11,21 @@ MAX_ANSWER = 1000  # the short free-text answers on the business and scoring tab
 
 # The company each portal is for: shown above the form, and used in questions titled with "{company}".
 PORTALS = {
-    'stevanato': {'name': 'Stevanato', 'logo': 'img/portals/stevanato.jpg', 'email_domain': 'stevanatogroup.com'},
+    'stevanato': {'name': 'Stevanato', 'logo': 'img/portals/stevanato.jpg', 'email_domain': 'stevanatogroup.com',
+                  'example_names': ('Simone', 'Fabio')},
+    'mabion': {'name': 'Mabion', 'logo': 'img/portals/mabion.jpg', 'email_domain': 'mabion.eu', 'example_names': ('Anna', 'Piotr'),
+               'examples': {  # the made-up examples beside the form, reworded for a biologics CDMO
+                   'need': 'Phase III antibody needs a manufacturing partner', 'decision': 'CDMO selection expected within 12 months',
+                   'oral': 'No biologics programs', 'site': 'New programs may need outside capacity.', 'trial': 'Trial · monoclonal antibody',
+                   'device': 'Commercial supply planning usually follows.', 'rival': 'Cobalt Biomanufacturing',
+                   'capacity': 'Planning commercial supply for 2028', 'sitehead': 'Helix Vaccines announces a new vaccine program',
+                   'facility': 'Pipeline · vaccines'},
+               # Example answers shown in empty boxes, where the default ones are about Stevanato's business.
+               'placeholders': {
+                   'high_opportunity': 'e.g. Biologics in preclinical to Phase III that needs a CDMO for development, analytics or GMP manufacturing within 12 to 24 months.',
+                   'medium_opportunity': 'e.g. Relevant modality but earlier stage, or the outsourcing decision is more than two years away.',
+                   'low_opportunity': 'e.g. No biologics in the pipeline, no funding, or already committed to another manufacturer.',
+                   'watchlist': 'e.g. monoclonal antibody, tech transfer, Company A, Company B'}},
 }
 
 # Standard time to answer, used for the "time left" estimate: reading and deciding, plus a little per option.

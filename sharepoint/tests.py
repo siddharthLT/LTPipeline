@@ -321,6 +321,25 @@ class ModeTests(TestCase):
 
 
 @override_settings(APP_MODE='sharepoint', ROOT_URLCONF='sharepoint.root', LOGIN_URL='sharepoint:login', LOGIN_REDIRECT_URL=PAGE)
+class MabionTests(TestCase):
+    URL = '/mabion-lunartree-setup'
+
+    def test_mabion_has_its_own_page_and_answers(self):
+        TeamSetupResponse.objects.create(portal='stevanato', business_overview='Glass containment')
+        self.client.force_login(User.objects.create_user('someone@mabion.eu', None, portal='mabion'), backend='accounts.backends.OTPBackend')
+        page = self.client.get(self.URL)
+        self.assertContains(page, 'What does Mabion do?')
+        for other in ('Stevanato', 'Glass containment', 'Simone', 'Fabio', 'vials'):
+            self.assertNotContains(page, other)
+        saved = self.client.post(self.URL + '/save', {'answers': {'business_overview': 'Biologics CDMO'}}, content_type='application/json')
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(TeamSetupResponse.objects.get(portal='mabion').business_overview, 'Biologics CDMO')
+        self.assertEqual(TeamSetupResponse.objects.get(portal='stevanato').business_overview, 'Glass containment')
+        self.assertEqual(self.client.get(PAGE).status_code, 403)
+        self.assertRedirects(self.client.get('/'), self.URL)
+
+
+@override_settings(APP_MODE='sharepoint', ROOT_URLCONF='sharepoint.root', LOGIN_URL='sharepoint:login', LOGIN_REDIRECT_URL=PAGE)
 class CopilotTests(TestCase):
     URL = '/sharepoint-stevanato-copilot'
 
