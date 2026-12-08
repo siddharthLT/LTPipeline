@@ -180,9 +180,11 @@ if APP_MODE not in ('all', 'pipeline', 'usage', 'sharepoint'):
 # Where the other deployment lives (no trailing slash), so each app can link across, e.g. usage -> an account page.
 PIPELINE_URL = os.environ.get('PIPELINE_URL', '').rstrip('/')
 USAGE_URL = os.environ.get('USAGE_URL', '').rstrip('/')
+# The customer portal, for the form links on the pipeline app's team setup page.
+SHAREPOINT_URL = os.environ.get('SHAREPOINT_URL', 'https://sharepoint.lunartreedata.live').rstrip('/')
 if APP_MODE == 'sharepoint':
     LOGIN_URL = 'sharepoint:login'
-    LOGIN_REDIRECT_URL = '/stevanato-lunartree-setup'
+    LOGIN_REDIRECT_URL = '/'
     LOGOUT_REDIRECT_URL = 'sharepoint:login'
     SESSION_COOKIE_AGE = 12 * 60 * 60  # customers sign in again after 12 hours
 else:

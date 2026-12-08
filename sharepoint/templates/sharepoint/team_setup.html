@@ -12,7 +12,7 @@
     </div>
     <div class="ts__for">
       <span class="eyebrow" id="ts-for-label">Team Setup for:</span>
-      {% if company.logo %}<img class="ts__logo" src="{% static company.logo %}" alt="" width="32" height="32">{% endif %}
+      {% if company.logo %}<img class="ts__logo" src="{% static company.logo %}" alt="" width="32" height="32">{% elif company.logo_url %}<img class="ts__logo" src="{{ company.logo_url }}" alt="" width="32" height="32">{% endif %}
       <select class="field__input field__input--plain ts__select" aria-labelledby="ts-for-label">
         <option selected>{{ company.name }}</option>
       </select>
@@ -61,6 +61,21 @@
         {% if q.kind == 'paragraph' %}
         <textarea class="textarea ts__text" name="{{ q.field }}" rows="6" maxlength="{{ q.max }}" placeholder="{{ q.placeholder }}" aria-label="{{ q.title }}">{{ q.value }}</textarea>
         <span class="t-meta mono ts__counter" data-counter-for="{{ q.field }}" data-max="{{ q.max }}" aria-hidden="true"></span>
+        {% elif q.kind == 'params' %}
+        <div class="ts__params" data-params>
+          {% for p in q.value %}{% include "sharepoint/_param_row.html" %}{% endfor %}
+        </div>
+        <template data-param-template>{% include "sharepoint/_param_row.html" with p=None %}</template>
+        <button type="button" class="btn btn--sm ts__add" data-add-param><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Add parameter</button>
+        {% elif q.kind == 'toggles' %}
+        <div class="ts__toggles">
+          {% for o in q.options %}
+          <label class="ts__toggle">
+            <span><b>{{ o.label }}</b><small>{{ o.detail }}</small></span>
+            <input type="checkbox" role="switch" name="{{ q.field }}" value="{{ o.key }}" {% if o.checked %}checked{% endif %}>
+          </label>
+          {% endfor %}
+        </div>
         {% elif q.kind == 'people' %}
         <div class="ts__people" data-people>
           {% for person in q.value %}{% cycle company.example_names.0 company.example_names.1 as example silent %}{% include "sharepoint/_person_row.html" %}{% endfor %}

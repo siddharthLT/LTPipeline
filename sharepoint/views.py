@@ -15,7 +15,7 @@ from accounts import otp
 
 from . import questions
 from .decorators import portal_required
-from .models import TeamSetupResponse
+from .models import TeamPortal, TeamSetupResponse
 
 MESSAGES = {
     otp.DENIED: 'Access denied. This email address is not allowed to sign in.',
@@ -33,10 +33,8 @@ def _landing(request):
 
 
 def _default_page(user):
-    """A customer lands on their own portal's setup page; the team on the usual one."""
-    if user.portal in questions.PORTALS:
-        return '/%s-lunartree-setup' % user.portal
-    return settings.LOGIN_REDIRECT_URL
+    """A customer lands on their own setup page; the Lunartree team on the list of teams."""
+    return '/%s-lunartree-setup' % user.portal if user.portal else '/'
 
 
 @never_cache
@@ -97,35 +95,47 @@ def _saved(response):
     return {'at': response.updated_at.isoformat(), 'by': response.updated_by}
 
 
-def _setup(request, portal):
-    response = TeamSetupResponse.objects.filter(portal=portal).first()
-    company = questions.PORTALS[portal]
-    sections = []
-    for section in questions.SECTIONS:
+@portal_required
+def setup(request, team):
+    response = TeamSetupResponse.objects.filter(portal=team.slug).first()
+    company = questions.company_for(team)
+    sections, numbers = [], {}
+    for section in questions.sections_for(team):
         items = []
         for q in section['questions']:
             value = getattr(response, q['field'], None)
             chosen = value if isinstance(value, list) else [value]
+            numbers[q['field']] = len(numbers) + 1  # numbered as shown, so an R&D-only form starts at 1
+            if q['kind'] == questions.PARAMS:
+                examples = {d['name']: d['example'] for d in q['defaults']}
+                rows = q['defaults'] if value is None else [dict(row, example=examples.get(row['name'], '')) for row in value]
+                items.append(dict(q, number=numbers[q['field']], title=q['title'].replace('{company}', company['name']), value=rows))
+                continue
             if q['kind'] == questions.PEOPLE:
                 value = value or [{}, {}]  # start with two blank rows
-            items.append(dict(q, placeholder=company.get('placeholders', {}).get(q['field'], q.get('placeholder', '')), title=q['title'].replace('{company}', company['name']), value=value or '', other=getattr(response, questions.other_field(q['field']), ''),
+            items.append(dict(q, number=numbers[q['field']], placeholder=company.get('placeholders', {}).get(q['field'], q.get('placeholder', '')), title=q['title'].replace('{company}', company['name']), value=value or '', other=getattr(response, questions.other_field(q['field']), ''),
                               options=[dict(o, checked=o['key'] in chosen) for o in q['options']]))
         sections.append(dict(section, questions=items))
-    return render(request, 'sharepoint/team_setup.html', {'save_url': reverse('sharepoint:%s_save' % portal), 'sections': sections, 'saved': _saved(response), 'company': company, 'regions': questions.region_labels()})
+    return render(request, 'sharepoint/team_setup.html', {'save_url': reverse('sharepoint:setup_save', args=[team.slug]), 'sections': sections, 'saved': _saved(response), 'company': company, 'n': numbers, 'regions': questions.region_labels()})
 
 
-def _save(request, portal):
+@portal_required
+@require_POST
+def setup_save(request, team):
     """Save only the answers sent, so people filling in different questions do not overwrite each other."""
     try:
         answers = json.loads(request.body)['answers']
         if not isinstance(answers, dict) or not answers:
             raise ValueError('answers')
+        shown = {q['field'] for s in questions.sections_for(team) for q in s['questions']}
+        if not {name.removesuffix('_other') for name in answers} <= shown:
+            raise ValueError('not on this form')
         cleaned = {name: questions.clean_value(name, value) for name, value in answers.items()}
     except (ValueError, KeyError, TypeError):
         return JsonResponse({'error': 'invalid answers'}, status=400)
     with transaction.atomic():
-        TeamSetupResponse.objects.get_or_create(portal=portal)
-        response = TeamSetupResponse.objects.select_for_update().get(portal=portal)
+        TeamSetupResponse.objects.get_or_create(portal=team.slug)
+        response = TeamSetupResponse.objects.select_for_update().get(portal=team.slug)
         columns = set()
         for name, value in cleaned.items():
             setattr(response, name, value)
@@ -135,14 +145,9 @@ def _save(request, portal):
     return JsonResponse({'saved': _saved(response)})
 
 
-def _portal_views(portal):
-    return (portal_required(portal)(lambda request: _setup(request, portal)),
-            portal_required(portal)(require_POST(lambda request: _save(request, portal))))
-
-
-stevanato_setup, stevanato_save = _portal_views('stevanato')
-mabion_setup, mabion_save = _portal_views('mabion')
-
-
 def home(request):
-    return redirect(_default_page(request.user) if request.user.is_authenticated else 'sharepoint:login')
+    if not request.user.is_authenticated:
+        return redirect('sharepoint:login')
+    if request.user.is_external:
+        return redirect(_default_page(request.user))
+    return render(request, 'sharepoint/choose.html', {'teams': [(t, questions.company_for(t)) for t in TeamPortal.objects.all()]})

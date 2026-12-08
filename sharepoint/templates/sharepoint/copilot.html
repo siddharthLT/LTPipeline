@@ -3,7 +3,7 @@
 {% block title %}Stevanato · Setup copilot{% endblock %}
 {% block head %}<meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="{% static 'css/team-setup.css' %}"><link rel="stylesheet" href="{% static 'css/team-setup-copilot.css' %}">{% endblock %}
 {% block body %}
-<div class="ts cp" data-copilot data-save-url="{% url 'sharepoint:stevanato_save' %}" data-company="{{ company.name }}">
+<div class="ts cp" data-copilot data-save-url="{% url 'sharepoint:setup_save' 'stevanato' %}" data-company="{{ company.name }}">
   {% include "sharepoint/_icons.html" %}
 
   <nav class="cp__rail" aria-label="Setup sections">

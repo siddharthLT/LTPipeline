@@ -8,12 +8,12 @@ from .models import TeamSetupResponse
 from .views import _saved
 
 
-@portal_required('stevanato')
-def stevanato_copilot(request):
+@portal_required
+def stevanato_copilot(request, team):
     response = TeamSetupResponse.objects.filter(portal='stevanato').first()
-    company = questions.PORTALS['stevanato']
+    company = questions.company_for(team)
     sections = []
-    for section in questions.SECTIONS:
+    for section in [s for s in questions.SECTIONS if s.get('track', 'bd') == 'bd']:  # the copilot covers the BD setup only
         items = []
         for q in section['questions']:
             value = getattr(response, q['field'], None)

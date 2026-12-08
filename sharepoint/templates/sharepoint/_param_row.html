@@ -1,0 +1,7 @@
+<div class="ts__param" data-param>
+  <div class="ts__paramhead">
+    <input type="text" class="field__input field__input--plain" name="{{ q.field }}" data-param-name value="{{ p.name|default:'' }}" maxlength="100" placeholder="Parameter name" aria-label="Parameter name">
+    <button type="button" class="btn btn--quiet btn--sm ts__remove" data-remove-param aria-label="Remove parameter" title="Remove parameter"><span class="ts__minus" aria-hidden="true">&minus;</span><span>Click again to remove</span></button>
+  </div>
+  <textarea class="textarea ts__text" name="{{ q.field }}" data-param-text rows="2" maxlength="{{ q.max }}" placeholder="{{ p.example|default:'What does this level look like?' }}" aria-label="{{ p.name|default:'New parameter' }}">{{ p.text|default:'' }}</textarea>
+</div>

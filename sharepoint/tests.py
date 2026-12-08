@@ -7,8 +7,9 @@ from django.utils import timezone
 
 from accounts import otp
 from accounts.models import LoginCode, User
+from pipeline.models import Account
 from sharepoint import questions
-from sharepoint.models import TeamSetupResponse
+from sharepoint.models import TeamPortal, TeamSetupResponse
 
 PAGE = '/stevanato-lunartree-setup'
 
@@ -47,7 +48,7 @@ class SharepointTests(TestCase):
         self.assertEqual(self.client.get(PAGE + '/').status_code, 200)
 
     def test_team_member_uses_the_same_code_flow_and_email_is_case_insensitive(self):
-        self.assertRedirects(self.sign_in('  TEAM@lunartree.bio '), PAGE, fetch_redirect_response=False)
+        self.assertRedirects(self.sign_in('  TEAM@lunartree.bio '), '/', fetch_redirect_response=False)
         self.assertEqual(self.client.get(PAGE).status_code, 200)
 
     def test_any_other_email_is_denied_and_nothing_is_sent(self):
@@ -191,7 +192,7 @@ class SharepointTests(TestCase):
         self.assertEqual((first['key'], first['tab']), ('business', 'Understanding your Business'))
         self.assertEqual([(q['number'], q['field'], q['kind']) for q in first['questions']],
                          [(1, 'business_overview', questions.TEXT), (2, 'services_revenue', questions.TEXT), (3, 'differentiators', questions.TEXT)])
-        self.assertEqual([q['number'] for s in questions.SECTIONS for q in s['questions']], list(range(1, 19)))  # numbered 1 to 18 down the page
+        self.assertEqual([q['number'] for s in questions.SECTIONS for q in s['questions']], list(range(1, 32)))  # 1 to 18 for BD, then 19 to 31 for R&D
         self.sign_in()
         page = self.client.get(PAGE)
         self.assertContains(page, 'Understanding your Business')
@@ -359,7 +360,7 @@ class CopilotTests(TestCase):
         TeamSetupResponse.objects.create(portal='stevanato', business_overview='Glass containment', geographies=['europe'])
         r = self.open()
         self.assertIn('noindex', r['X-Robots-Tag'])
-        for field in questions.QUESTIONS:
+        for field in [f for f in questions.QUESTIONS if not f.startswith('rd_')]:  # the copilot covers the BD setup only
             self.assertContains(r, 'data-question="%s"' % field)
         self.assertContains(r, 'Glass containment')
         self.assertContains(r, 'value="europe" data-label="Europe" checked')
@@ -367,3 +368,71 @@ class CopilotTests(TestCase):
     def test_the_form_does_not_link_to_it(self):
         self.client.force_login(self.customer, backend='accounts.backends.OTPBackend')
         self.assertNotContains(self.client.get(PAGE), 'copilot')
+
+
+@override_settings(APP_MODE='sharepoint', ROOT_URLCONF='sharepoint.root', LOGIN_URL='sharepoint:login', LOGIN_REDIRECT_URL='/')
+class PortalChooserTests(TestCase):
+    def sign_in_as(self, user):
+        self.client.force_login(user, backend='accounts.backends.OTPBackend')
+
+    def test_the_team_chooses_and_a_customer_goes_to_their_own_form(self):
+        self.sign_in_as(User.objects.create_user('team@lunartree.bio', None))
+        page = self.client.get('/')
+        self.assertContains(page, 'Which team setup do you want to see?')
+        self.assertContains(page, '/stevanato-lunartree-setup')
+        self.assertContains(page, '/mabion-lunartree-setup')
+        self.assertEqual(self.client.get('/nobody-lunartree-setup').status_code, 404)
+
+    def test_switching_bd_off_closes_the_form(self):
+        TeamPortal.objects.filter(slug='mabion').update(bd_enabled=False)
+        self.sign_in_as(User.objects.create_user('someone@mabion.eu', None, portal='mabion'))
+        self.assertEqual(self.client.get('/mabion-lunartree-setup').status_code, 403)
+        r = self.client.post('/mabion-lunartree-setup/save', {'answers': {'business_overview': 'x'}}, content_type='application/json')
+        self.assertEqual(r.status_code, 403)
+
+
+class GenerateTeamSetupTests(TestCase):
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('team@lunartree.bio', 'pw-12345-xyz'), backend='accounts.backends.PasswordBackend')
+
+    def test_generate_add_and_remove_a_user(self):
+        account = Account.objects.create(name='Acme Bio', domain='acmebio.com')
+        self.client.post('/team-setups/new/', {'account': account.pk})
+        team = TeamPortal.objects.get(slug='acme-bio')
+        self.assertTrue(team.bd_enabled)
+        self.assertContains(self.client.get('/team-setups/'), 'https://sharepoint.lunartreedata.live/acme-bio-lunartree-setup')
+        self.client.post('/team-setups/acme-bio/users/', {'name': 'Jo', 'email': 'Jo@acmebio.com'})
+        user = User.objects.get(email='jo@acmebio.com')
+        self.assertEqual((user.portal, user.is_active, user.has_usable_password()), ('acme-bio', True, False))
+        self.client.post('/team-setups/acme-bio/users/%d/remove/' % user.pk)
+        user.refresh_from_db()
+        self.assertFalse(user.is_active)
+
+    def test_lunartree_addresses_are_not_made_customers_and_rd_can_be_switched_on(self):
+        self.client.post('/team-setups/mabion/users/', {'email': 'team@lunartree.bio'})
+        self.assertEqual(User.objects.get(email='team@lunartree.bio').portal, '')
+        self.client.post('/team-setups/mabion/toggle/rd/', {'on': '1'})
+        self.assertTrue(TeamPortal.objects.get(slug='mabion').rd_enabled)
+
+
+@override_settings(APP_MODE='sharepoint', ROOT_URLCONF='sharepoint.root', LOGIN_URL='sharepoint:login', LOGIN_REDIRECT_URL='/')
+class RdSetupTests(TestCase):
+    URL = '/mabion-lunartree-setup'
+
+    def setUp(self):
+        self.client.force_login(User.objects.create_user('someone@mabion.eu', None, portal='mabion'), backend='accounts.backends.OTPBackend')
+
+    def save(self, answers):
+        return self.client.post(self.URL + '/save', {'answers': answers}, content_type='application/json')
+
+    def test_rd_tabs_and_answers_only_when_rd_is_on(self):
+        self.assertNotContains(self.client.get(self.URL), 'R&amp;D capabilities')
+        self.assertEqual(self.save({'rd_platform': 'x'}).status_code, 400)
+        TeamPortal.objects.filter(slug='mabion').update(rd_enabled=True)
+        page = self.client.get(self.URL)
+        for text in ('R&amp;D capabilities', 'Molecule profile', 'Scope check', 'Sponsor viability', 'Which teams should get actions?'):
+            self.assertContains(page, text)
+        self.assertEqual(self.save({'rd_high': [{'name': 'Technical fit', 'text': 'Routine'}], 'rd_low': [], 'rd_profile_fields': ['sponsor']}).status_code, 200)
+        row = TeamSetupResponse.objects.get(portal='mabion')
+        self.assertEqual((row.rd_high, row.rd_low, row.rd_medium), ([{'name': 'Technical fit', 'text': 'Routine'}], [], None))
+        self.assertEqual(self.save({'rd_high': [{'weight': '1'}]}).status_code, 400)

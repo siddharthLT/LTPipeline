@@ -10,6 +10,12 @@
   var saved = JSON.parse(document.getElementById('ts-saved').textContent);
 
   function valueOf(name) {
+    var q = root.querySelector('[data-question="' + name + '"]');
+    if (q && q.dataset.kind === 'params') {
+      return Array.from(q.querySelectorAll('[data-params] [data-param]')).map(function (row) {
+        return { name: row.querySelector('[data-param-name]').value, text: row.querySelector('[data-param-text]').value };
+      });
+    }
     var els = Array.from(root.querySelectorAll('[name="' + name + '"]'));
     if (els[0].dataset.key) {
       return Array.from(els[0].closest('[data-people]').querySelectorAll('[data-person]')).map(function (row) {
@@ -34,6 +40,7 @@
   function answered(q) {
     var name = q.dataset.question, value = valueOf(name);
     if (q.dataset.kind === 'paragraph') return value.trim() !== '';
+    if (q.dataset.kind === 'params') return value.some(function (p) { return p.text.trim(); });
     if (q.dataset.kind === 'people') return value.some(function (p) { return p.name.trim() && p.territory.trim(); });
     var chosen = [].concat(value).filter(Boolean);
     if (!chosen.length) return false;
@@ -192,6 +199,25 @@
     if (e.target.closest('[data-save]')) save();
     var add = e.target.closest('[data-add-person]'), remove = e.target.closest('[data-remove-person]');
     if (add) addPerson(add.closest('[data-question]'));
+    var addP = e.target.closest('[data-add-param]'), dropP = e.target.closest('[data-remove-param]');
+    if (addP) {
+      var host = addP.closest('[data-question]'), list = host.querySelector('[data-params]');
+      list.appendChild(host.querySelector('[data-param-template]').content.cloneNode(true));
+      list.lastElementChild.querySelector('input').focus();
+      touched(host.dataset.question);
+    }
+    // A parameter with something written under it takes a second click.
+    if (dropP) {
+      var row = dropP.closest('[data-param]');
+      if (row.querySelector('[data-param-text]').value.trim() && !dropP.dataset.armed) {
+        dropP.dataset.armed = 'true';
+        setTimeout(function () { delete dropP.dataset.armed; }, 3000);
+      } else {
+        var name = row.closest('[data-question]').dataset.question;
+        row.remove();
+        touched(name);
+      }
+    }
     // A row with something typed in it takes a second click, so one slip does not lose a person.
     if (remove) {
       var filled = Array.from(remove.closest('[data-person]').querySelectorAll('input:not([type="checkbox"])')).some(function (i) { return i.value.trim(); });
