@@ -22,6 +22,7 @@ usage_urls = [
 from . import demo_views as dm
 from . import doc_views as dv
 from . import outreach_views as ov
+from . import team_setup_views as ts
 
 pipeline_urls = [
     path('outreach/', ov.outreach_list, name='outreach'),
@@ -41,6 +42,11 @@ pipeline_urls = [
     path('docs/<int:pk>/', dv.doc_view, name='doc_view'),
     path('docs/<int:pk>/raw/', dv.doc_raw, name='doc_raw'),
     path('docs/<int:pk>/delete/', dv.doc_delete, name='doc_delete'),
+    path('team-setups/', ts.team_setups, name='team_setups'),
+    path('team-setups/new/', ts.team_setup_create, name='team_setup_create'),
+    path('team-setups/<slug:slug>/toggle/<slug:track>/', ts.team_setup_toggle, name='team_setup_toggle'),
+    path('team-setups/<slug:slug>/users/', ts.team_user_add, name='team_user_add'),
+    path('team-setups/<slug:slug>/users/<int:user_id>/remove/', ts.team_user_remove, name='team_user_remove'),
     path('demo/', dm.guide_home, name='demo'),
     path('demo/<slug:slug>/', dm.guide_segment, name='demo_segment'),
     path('guide/', dm.guide_home, name='guide'),

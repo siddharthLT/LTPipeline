@@ -156,4 +156,83 @@
     </ul>
     <p class="viz__note">Illustrative example. Companies and people are made up.</p>
   </figure>
+  <figure class="viz" data-visual="rdcapabilities"{% if "rdcapabilities" != sections.0.key %} hidden{% endif %}>
+    <p class="viz__kicker">What your AI coworkers do with this</p>
+    <ol class="viz__flow" aria-label="Where this section applies"><li>Monitor</li><li aria-current="step">Judge</li><li>Deliver</li></ol>
+    <figcaption class="viz__title">Each molecule is checked against what you can make</figcaption>
+    <div class="viz__win">
+      <p class="viz__bar"><b>BioLens</b> / Molecule fit check</p>
+      <div class="viz__body">
+      <ul class="viz__list">
+        <li><span class="viz__mark viz__mark--ok" aria-label="met"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span><span class="viz__main"><b>Modality</b><small>Small molecule, in scope</small></span></li>
+        <li><span class="viz__mark viz__mark--ok" aria-label="met"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span><span class="viz__main"><b>Scale</b><small>Within your largest batch</small></span></li>
+        <li><span class="viz__mark viz__mark--no" aria-label="not met"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></span><span class="viz__main"><b>Potency</b><small>Above your handling band</small></span></li>
+      </ul>
+      </div>
+    </div>
+    <ul class="viz__legend">
+      <li><i class="viz__q">Q{{ n.rd_platform }}</i><span>What you can make decides technical fit</span></li>
+      <li><i class="viz__q">Q{{ n.rd_criteria }}–{{ n.rd_priorities }}</i><span>Which molecules we assess, and your hard rules</span></li>
+    </ul>
+    <p class="viz__note">Illustrative example. Molecules and companies are made up.</p>
+  </figure>
+  <figure class="viz" data-visual="rdprofile"{% if "rdprofile" != sections.0.key %} hidden{% endif %}>
+    <p class="viz__kicker">What your AI coworkers do with this</p>
+    <ol class="viz__flow" aria-label="Where this section applies"><li aria-current="step">Monitor</li><li>Judge</li><li>Deliver</li></ol>
+    <figcaption class="viz__title">One profile per molecule, with a source behind each fact</figcaption>
+    <div class="viz__win">
+      <p class="viz__bar"><b>BioLens</b> / Molecule profile · NW-201</p>
+      <div class="viz__body">
+      <ul class="viz__list">
+        <li><span class="viz__tile" aria-hidden="true">Rx</span><span class="viz__main"><b>Development stage</b><small>Phase II · readout expected 2027</small></span><span class="viz__warm">ClinicalTrials.gov</span></li>
+        <li><span class="viz__tile" aria-hidden="true">Mf</span><span class="viz__main"><b>Manufacturer</b><small>Single outside supplier</small></span><span class="viz__warm">SEC filing</span></li>
+        <li><span class="viz__tile" aria-hidden="true">Pt</span><span class="viz__main"><b>Patent status</b><small>Core patent runs to 2039</small></span><span class="viz__warm">Patent database</span></li>
+      </ul>
+      </div>
+    </div>
+    <ul class="viz__legend">
+      <li><i class="viz__q">Q{{ n.rd_profile_fields }}–{{ n.rd_extra_fields }}</i><span>The facts shown on every profile and in your R&amp;D view</span></li>
+    </ul>
+    <p class="viz__note">Illustrative example. Molecules and companies are made up.</p>
+  </figure>
+  <figure class="viz" data-visual="rdscoring"{% if "rdscoring" != sections.0.key %} hidden{% endif %}>
+    <p class="viz__kicker">What your AI coworkers do with this</p>
+    <ol class="viz__flow" aria-label="Where this section applies"><li>Monitor</li><li aria-current="step">Judge</li><li>Deliver</li></ol>
+    <figcaption class="viz__title">An opportunity score for every molecule</figcaption>
+    <div class="viz__win">
+      <p class="viz__bar"><b>BioLens</b> / R&amp;D molecules</p>
+      <div class="viz__body">
+      <ul class="viz__list">
+        <li><span class="viz__tile" aria-hidden="true">N</span><span class="viz__main"><b>NW-201</b><small>Fits your chemistry · late stage</small></span><b class="viz__score">8 / 10</b><span class="viz__pill viz__pill--act">Go</span></li>
+        <li><span class="viz__tile" aria-hidden="true">H</span><span class="viz__main"><b>HX-14</b><small>Early stage, modest volume</small></span><b class="viz__score">5 / 10</b><span class="viz__pill viz__pill--watch">Review</span></li>
+        <li><span class="viz__tile" aria-hidden="true">O</span><span class="viz__main"><b>OR-7</b><small>Out-of-scope modality</small></span><b class="viz__score">2 / 10</b><span class="viz__pill viz__pill--pass">No-Go</span></li>
+      </ul>
+      </div>
+    </div>
+    <ul class="viz__legend">
+      <li><i class="viz__q">Q{{ n.rd_high }}–{{ n.rd_low }}</i><span>Your parameters set what High, Medium and Low mean</span></li>
+    </ul>
+    <p class="viz__note">Illustrative example. Molecules and companies are made up.</p>
+  </figure>
+  <figure class="viz" data-visual="rdactions"{% if "rdactions" != sections.0.key %} hidden{% endif %}>
+    <p class="viz__kicker">What your AI coworkers do with this</p>
+    <ol class="viz__flow" aria-label="Where this section applies"><li>Monitor</li><li>Judge</li><li aria-current="step">Deliver</li></ol>
+    <figcaption class="viz__title">A short to-do list before Go or No-Go</figcaption>
+    <div class="viz__win">
+      <p class="viz__bar"><b>BioLens</b> / Actions · NW-201</p>
+      <div class="viz__body">
+      <ul class="viz__list">
+        <li><span class="viz__tile" aria-hidden="true">BD</span><span class="viz__main"><b>Find who makes the API today</b><small>BD &amp; Commercial · check SEC filings</small></span></li>
+        <li><span class="viz__tile" aria-hidden="true">CR</span><span class="viz__main"><b>Review scale-up risks</b><small>Chemistry &amp; Process R&amp;D</small></span></li>
+        <li><span class="viz__tile" aria-hidden="true">IP</span><span class="viz__main"><b>Confirm patent and exclusivity dates</b><small>Regulatory, IP &amp; Quality</small></span></li>
+      </ul>
+      </div>
+    </div>
+    <ul class="viz__legend">
+      <li><i class="viz__q">Q{{ n.rd_action_teams }}</i><span>Who gets actions</span></li>
+      <li><i class="viz__q">Q{{ n.rd_bd_checks }}–{{ n.rd_tech_checks }}</i><span>What goes on the list</span></li>
+      <li><i class="viz__q">Q{{ n.rd_sources }}–{{ n.rd_always_check }}</i><span>Where to look, and what you always check</span></li>
+    </ul>
+    <p class="viz__note">Illustrative example. Molecules and companies are made up.</p>
+  </figure>
 </aside>

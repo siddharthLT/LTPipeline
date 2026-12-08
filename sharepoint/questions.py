@@ -3,6 +3,8 @@
 Option keys are what the database holds, so keep them stable; labels can be reworded freely.
 """
 CHECK, RADIO, TEXT, PEOPLE = 'checkbox', 'radio', 'paragraph', 'people'
+TOGGLES, PARAMS = 'toggles', 'params'  # a list of switches; a list of {name, text} boxes
+MAX_PARAMS, MAX_PARAM_NAME = 20, 100
 OTHER = 'other'
 MAX_TEXT, MAX_OTHER = 5000, 500
 PERSON_KEYS = ('name', 'email', 'territory')
@@ -28,9 +30,32 @@ PORTALS = {
                    'watchlist': 'e.g. monoclonal antibody, tech transfer, Company A, Company B'}},
 }
 
+# For companies with no wording of their own above: nothing specific to one customer's business.
+NEUTRAL = {
+    'example_names': ('Anna', 'Alex'),
+    'placeholders': {
+        'high_opportunity': 'e.g. A program that needs what you offer, with a partner decision within 12 to 24 months.',
+        'medium_opportunity': 'e.g. Relevant science but earlier stage, or the decision is more than two years away.',
+        'low_opportunity': 'e.g. Nothing in the pipeline that needs you, no funding, or already committed elsewhere.',
+        'watchlist': 'e.g. a technology, a disease area, Company A, Company B',
+    },
+    'examples': {
+        'need': 'Phase III program needs an outside partner', 'decision': 'Partner decision expected within 12 months',
+        'oral': 'No relevant programs', 'site': 'New programs may need outside partners.', 'trial': 'Trial · new study',
+        'device': 'Partner selection usually follows.', 'rival': 'Cobalt Partners', 'capacity': 'Planning commercial supply for 2028',
+        'sitehead': 'Helix Vaccines announces a new program', 'facility': 'Pipeline · vaccines',
+    },
+}
+
+
+def company_for(team):
+    """What the form shows about a team: the database row, plus any wording written for it above."""
+    return dict(PORTALS.get(team.slug, NEUTRAL), slug=team.slug, name=team.name, email_domain=team.email_domain, logo_url=team.logo_url)
+
+
 # Standard time to answer, used for the "time left" estimate: reading and deciding, plus a little per option.
-BASE_SECONDS = {CHECK: 15, RADIO: 15, TEXT: 180, PEOPLE: 120}
-OPTION_SECONDS = {CHECK: 3, RADIO: 3, TEXT: 0, PEOPLE: 0}
+BASE_SECONDS = {CHECK: 15, RADIO: 15, TEXT: 180, PEOPLE: 120, TOGGLES: 60, PARAMS: 240}
+OPTION_SECONDS = {CHECK: 3, RADIO: 3, TEXT: 0, PEOPLE: 0, TOGGLES: 3, PARAMS: 0}
 
 
 def _q(number, field, kind, title, options=(), other_label='Other', **extra):
@@ -136,6 +161,92 @@ SECTIONS = [
     ]},
 ]
 
+# The parameters a priority level is described by: (name, example for High, Medium, Low). Teams can remove them or add their own.
+PARAMETERS = [
+    ('Technical fit', 'Chemistry we run routinely, with a scalable route.', 'In scope, but with hard steps that need a closer look.', 'Out-of-scope modality, or steps we cannot run.'),
+    ('Volume potential', 'Large expected commercial demand, in kg per year.', 'Moderate expected demand.', 'Small expected demand.'),
+    ('Stage and timing', 'Late stage, or a readout within 12 months.', 'Early clinical.', 'Preclinical, or no clear timeline.'),
+    ('Outsourcing openness', 'No in-house manufacturing, or a single-source supplier.', 'Already has a partner, with no sign of switching.', 'Makes it in-house, or is locked into a long contract.'),
+    ('Sponsor viability', 'Recently funded, listed, or partnered with big pharma.', 'Funded, but with a short cash runway.', 'Short of cash, or the program is on hold.'),
+]
+
+
+def _levels(number, field, level, column, **extra):
+    defaults = [{'name': p[0], 'text': '', 'example': 'e.g. ' + p[column]} for p in PARAMETERS]
+    return _q(number, field, PARAMS, 'What makes a molecule a %s priority for {company}?' % level, defaults=defaults, max=MAX_ANSWER, **extra)
+
+
+SECTIONS += [
+    {'key': 'rdcapabilities', 'track': 'rd', 'nav': 'R&D capabilities', 'tab': 'R&D capabilities', 'title': 'What your R&D teams can make',
+     'intro': 'We read these before assessing any molecule.', 'questions': [
+        _q(19, 'rd_platform', TEXT, 'What can you make, at what scale, and what are your limits?', max=MAX_ANSWER, seconds=150,
+           help='What your chemistry and manufacturing teams can and cannot do.',
+           placeholder='e.g. Modalities and routes you run, facilities and the largest scale, and what you do not take on.'),
+        _q(20, 'rd_criteria', TEXT, 'Which kinds of molecules do you want us to find and assess?', max=MAX_ANSWER, seconds=120,
+           help='Which molecules are worth assessing in the first place.',
+           placeholder='e.g. Modalities, stages and therapeutic areas of interest, and what is not of interest.'),
+        _q(21, 'rd_priorities', TEXT, 'What should weigh most, and when should a molecule always score low?', max=MAX_ANSWER, seconds=120,
+           help='What matters most when the factors disagree, and any hard rules.',
+           placeholder='e.g. Technical fit and volume matter most, then timing. Always score Low if the modality is out of scope.'),
+    ]},
+    {'key': 'rdprofile', 'track': 'rd', 'nav': 'Molecule profile', 'tab': 'Molecule profile', 'title': 'What should every molecule profile show?',
+     'intro': 'Switch on what you want in your R&D view. We fill these in for every molecule.', 'questions': [
+        _q(22, 'rd_profile_fields', TOGGLES, 'Which of these should we capture?', [
+            ('product_name', 'Product name', 'Sponsor code, generic name (INN), brand name, other names.'),
+            ('product_type', 'Product type', 'Modality; innovator, generic or biosimilar.'),
+            ('active_ingredient', 'Active ingredient', 'Name and salt form, molecular weight, structure or mechanism, sequence and length for peptides.'),
+            ('therapeutic_area', 'Therapeutic area', 'Therapeutic area, lead indication, all indications.'),
+            ('development_stage', 'Development stage', 'Current phase, trial ID, next readout date, expected Phase 3 or filing date.'),
+            ('dosage_form', 'Dosage form', 'Planned form (tablet, capsule, injectable), strength and dosing frequency.'),
+            ('route', 'Route of administration', 'Oral, IV or subcutaneous; for peptides, oral or long-acting injectable.'),
+            ('target_population', 'Target population', 'Patient group, estimated number of patients, chronic or short-term treatment.'),
+            ('regulatory_status', 'Regulatory status', 'Orphan, breakthrough or fast track designations, approvals by market, filing pathway.'),
+            ('patent_status', 'Patent status', 'Core patent, patent expiry, exclusivity end date.'),
+            ('market_availability', 'Market availability', 'Where it is sold today: approved markets, generic competitors, sales.'),
+            ('manufacturer', 'Manufacturer', 'Current API maker, country of manufacture, source (SEC filing, DMF, press release).'),
+            ('sponsor', 'Sponsor', 'Company name, HQ country, public or private, latest funding.'),
+            ('scope_check', 'Scope check', 'Moves a molecule to a separate list before scoring: a modality you do not handle, a new formulation of an approved API, '
+                                           'an inactive program, a region you do not serve, or an existing customer.'),
+        ]),
+        _q(23, 'rd_extra_fields', TEXT, 'Any extra fields you want?', max=MAX_ANSWER, seconds=60, optional=True,
+           help='Optional. Name, what to capture, and whether it is text or a number.', placeholder='e.g. Step count (number), potency band (text).'),
+    ]},
+    {'key': 'rdscoring', 'track': 'rd', 'nav': 'R&D scoring', 'tab': 'R&D scoring', 'title': 'How should we score molecules?',
+     'intro': 'Describe High, Medium and Low in your own words, one parameter at a time. Remove any that do not matter to you.', 'questions': [
+        _levels(24, 'rd_high', 'HIGH', 1),
+        _levels(25, 'rd_medium', 'MEDIUM', 2),
+        _levels(26, 'rd_low', 'LOW', 3),
+    ]},
+    {'key': 'rdactions', 'track': 'rd', 'nav': 'R&D actions', 'tab': 'R&D actions', 'title': 'What should happen after a molecule is scored?',
+     'intro': 'We write a short to-do list so your team knows what to check before a Go or No-Go.', 'questions': [
+        _q(27, 'rd_action_teams', CHECK, 'Which teams should get actions?', _plain(
+            ('bd_commercial', 'BD & Commercial'), ('chemistry', 'Chemistry & Process R&D'), ('regulatory', 'Regulatory, IP & Quality'),
+            ('supply_chain', 'Supply chain'), ('finance', 'Finance')), other_label='Other (please specify)'),
+        _q(28, 'rd_bd_checks', CHECK, 'What should your BDs find out before reaching out?', _plain(
+            ('current_maker', 'Who makes the API today, and where'), ('contacts', 'Who to contact'), ('demand', 'How much API they will need, and when'),
+            ('other_suppliers', 'Other suppliers already in the picture'), ('funding', "The sponsor's funding and partners"),
+            ('next_trigger', 'The next trigger (readout, phase change, filing)')), other_label='Other (please specify)'),
+        _q(29, 'rd_tech_checks', CHECK, 'What should your technical and regulatory teams check?', _plain(
+            ('route_risks', 'Route complexity and scale-up risks'), ('potency', 'Potency and handling needs'), ('patents', 'Patent and exclusivity dates'),
+            ('filings', 'Regulatory filings and DMF status')), other_label='Other (please specify)'),
+        _q(30, 'rd_sources', CHECK, 'Where should actions point people to look?', _plain(
+            ('sec', 'SEC filings and annual reports'), ('press', 'Press releases'), ('clinicaltrials', 'ClinicalTrials.gov'), ('dmf_cep', 'DMF and CEP lists'),
+            ('patent_databases', 'Patent databases'), ('trade_data', 'Trade data'), ('linkedin', 'LinkedIn')), other_label='Other (please specify)'),
+        _q(31, 'rd_always_check', TEXT, "Anything your team always checks that isn't listed above?", max=MAX_ANSWER, seconds=60, optional=True,
+           help='Optional.', placeholder='e.g. If the current supplier is in a region at risk, flag a possible supplier switch.'),
+    ]},
+]
+
+def sections_for(team):
+    """The tabs this team sees. A section belongs to the BD setup unless it says track='rd'; add R&D tabs to SECTIONS that way."""
+    on = {'bd': team.bd_enabled, 'rd': team.rd_enabled}
+    return [s for s in SECTIONS if on[s.get('track', 'bd')]]
+
+
+def has_rd_questions():
+    return any(s.get('track') == 'rd' for s in SECTIONS)
+
+
 QUESTIONS = {q['field']: q for s in SECTIONS for q in s['questions']}
 
 
@@ -164,8 +275,14 @@ def clean_value(name, value):
             raise ValueError(name)
         rows = [dict({k: row.get(k, '')[:MAX_PERSON_TEXT] for k in PERSON_KEYS}, digest=row.get('digest', False)) for row in value]
         return [row for row in rows if any(row[k].strip() for k in PERSON_KEYS)]  # blank rows are not kept
+    if q['kind'] == PARAMS:
+        if not isinstance(value, list) or len(value) > MAX_PARAMS or not all(
+                isinstance(row, dict) and set(row) <= {'name', 'text'} and all(isinstance(v, str) for v in row.values()) for row in value):
+            raise ValueError(name)
+        rows = [{'name': row.get('name', '')[:MAX_PARAM_NAME], 'text': row.get('text', '')[:q['max']]} for row in value]
+        return [row for row in rows if row['name'].strip() or row['text'].strip()]
     keys = [o['key'] for o in q['options']]
-    if q['kind'] == CHECK:
+    if q['kind'] in (CHECK, TOGGLES):
         if not isinstance(value, list) or any(v not in keys for v in value):
             raise ValueError(name)
         return [k for k in keys if k in value]

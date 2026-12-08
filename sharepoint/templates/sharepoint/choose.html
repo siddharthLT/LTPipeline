@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Choose a team setup{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="{% static 'css/team-setups.css' %}">{% endblock %}
+{% block body %}
+<main class="pick">
+  <img src="{% static 'img/mark.svg' %}" alt="Lunartree" width="36" height="36">
+  <h1 class="t-h2">Which team setup do you want to see?</h1>
+  <ul class="pick__list">
+    {% for team, company in teams %}
+    <li><a class="card pick__item" href="{{ team.path }}">
+      {% if company.logo %}<img src="{% static company.logo %}" alt="" width="32" height="32">{% elif company.logo_url %}<img src="{{ company.logo_url }}" alt="" width="32" height="32">{% else %}<span class="pick__tile">{{ team.name|first }}</span>{% endif %}
+      <span>{{ team.name }}</span>
+    </a></li>
+    {% empty %}<li class="t-meta">No team setups yet. Generate one in the pipeline app.</li>{% endfor %}
+  </ul>
+  <form method="post" action="{% url 'sharepoint:logout' %}">{% csrf_token %}<button type="submit" class="btn btn--quiet btn--sm">Sign out</button></form>
+</main>
+{% endblock %}

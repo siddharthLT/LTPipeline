@@ -212,3 +212,26 @@
   .ts__form { padding: 0 var(--s-4) var(--s-5); }
   .ts__aside { grid-column: 1; }
 }
+
+/* R&D setup: profile switches and per-parameter boxes. */
+.ts__toggles { display: grid; gap: var(--s-2); }
+.ts__toggle { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; }
+.ts__toggle span { display: grid; }
+.ts__toggle small { color: var(--ink-2); }
+.ts__toggle input { flex: none; appearance: none; position: relative; width: 40px; height: 24px; border-radius: var(--r-pill); background: var(--ink-ctl); cursor: pointer; transition: background var(--d-2) var(--ease); }
+.ts__toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: var(--sh-1); transition: transform var(--d-2) var(--ease); }
+.ts__toggle input:checked { background: var(--teal-deep); }
+.ts__toggle input:checked::after { transform: translateX(16px); }
+.ts__params { display: grid; gap: var(--s-4); }
+.ts__param { display: grid; gap: 6px; }
+.ts__paramhead { display: flex; align-items: center; gap: var(--s-2); }
+.ts__paramhead input { flex: 1; font-weight: 600; }
+.ts__minus { font-size: 20px; line-height: 1; }
+.ts__paramhead .ts__remove > span:last-child { display: none; }
+.ts__paramhead .ts__remove[data-armed] > span:last-child { display: inline; }
+.ts__paramhead .ts__remove[data-armed] .ts__minus { display: none; }
+/* The minus is the button's icon, not the "click again" bubble the other span is. */
+.ts__paramhead .ts__remove .ts__minus { display: block; position: static; padding: 0; background: none; color: inherit; font-size: 22px; }
+.ts__paramhead .ts__remove > span:last-child { display: none; }
+.ts__paramhead .ts__remove[data-armed] > span:last-child { display: block; }
+.ts__paramhead .ts__remove[data-armed] .ts__minus { color: #fff; }

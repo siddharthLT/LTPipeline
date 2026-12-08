@@ -1,6 +1,27 @@
 from django.db import models
 
 
+class TeamPortal(models.Model):
+    """A customer company with a setup form. Created from the pipeline app; its form is at /<slug>-lunartree-setup."""
+    slug = models.SlugField(max_length=40, unique=True)  # also what User.portal and TeamSetupResponse.portal hold
+    name = models.CharField(max_length=200)
+    email_domain = models.CharField(max_length=200, blank=True, default='')
+    logo_url = models.URLField(max_length=500, blank=True, default='')
+    bd_enabled = models.BooleanField(default=True)
+    rd_enabled = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def path(self):
+        return '/%s-lunartree-setup' % self.slug
+
+
 class TeamSetupResponse(models.Model):
     """A customer team's answers to the setup questionnaire: one shared row per portal. Questions live in sharepoint/questions.py."""
     portal = models.CharField(max_length=40, unique=True)
@@ -35,6 +56,26 @@ class TeamSetupResponse(models.Model):
     drug_programs_other = models.CharField('Q16 other', max_length=500, default='', blank=True)
     watchlist = models.TextField('Q17', default='', blank=True, help_text='Keywords, accounts or organizations to track in watchlist emails.')
     additional_inputs = models.TextField('Q18', default='', blank=True, help_text='Are there any specific companies, company types, criteria or scenarios that should be included or excluded from the targeting logic?')
+
+    # R&D setup: only asked of teams with R&D switched on.
+    rd_platform = models.TextField('Q19', default='', blank=True, help_text='What can you make, at what scale, and what are your limits?')
+    rd_criteria = models.TextField('Q20', default='', blank=True, help_text='Which kinds of molecules should we find and assess?')
+    rd_priorities = models.TextField('Q21', default='', blank=True, help_text='What should weigh most, and when should a molecule always score low?')
+    rd_profile_fields = models.JSONField('Q22', default=list, blank=True, help_text='Which molecule profile fields should we capture?')
+    rd_extra_fields = models.TextField('Q23', default='', blank=True, help_text='Any extra fields?')
+    # A list of {name, text}. Empty (null) means never answered, so the form offers the standard parameters; [] means all were removed.
+    rd_high = models.JSONField('Q24', null=True, blank=True, help_text='HIGH priority molecule, by parameter.')
+    rd_medium = models.JSONField('Q25', null=True, blank=True, help_text='MEDIUM priority molecule, by parameter.')
+    rd_low = models.JSONField('Q26', null=True, blank=True, help_text='LOW priority molecule, by parameter.')
+    rd_action_teams = models.JSONField('Q27', default=list, blank=True, help_text='Which teams should get actions?')
+    rd_action_teams_other = models.CharField('Q27 other', max_length=500, default='', blank=True)
+    rd_bd_checks = models.JSONField('Q28', default=list, blank=True, help_text='What should BDs find out before reaching out?')
+    rd_bd_checks_other = models.CharField('Q28 other', max_length=500, default='', blank=True)
+    rd_tech_checks = models.JSONField('Q29', default=list, blank=True, help_text='What should technical and regulatory teams check?')
+    rd_tech_checks_other = models.CharField('Q29 other', max_length=500, default='', blank=True)
+    rd_sources = models.JSONField('Q30', default=list, blank=True, help_text='Where should actions point people to look?')
+    rd_sources_other = models.CharField('Q30 other', max_length=500, default='', blank=True)
+    rd_always_check = models.TextField('Q31', default='', blank=True, help_text='Anything the team always checks?')
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

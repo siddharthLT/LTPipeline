@@ -39,6 +39,10 @@
         <svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4 3 11l7 2.5L12.5 21 21 4Z"/><path d="m10 13.5 4-4"/></svg>
         Outreach
       </a>
+      <a class="navitem" href="{% url 'pipeline:team_setups' %}" {% if nav == 'team_setups' %}aria-current="page"{% endif %}>
+        <svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.5"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M18 7.5v6M15 10.5h6"/></svg>
+        Team setups
+      </a>
       <a class="navitem" href="{% url 'pipeline:demo' %}" {% if nav == 'demo' %}aria-current="page"{% endif %}>
         <svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M10.5 9.5v5l4-2.5-4-2.5Z"/></svg>
         Demo

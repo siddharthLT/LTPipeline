@@ -1,6 +1,8 @@
 from django.contrib import admin
 
-from .models import TeamSetupResponse
+from .models import TeamPortal, TeamSetupResponse
+
+admin.site.register(TeamPortal)
 
 
 @admin.register(TeamSetupResponse)
