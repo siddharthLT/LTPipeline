@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Stevanato · Team setup{% endblock %}
+{% block title %}{{ company.name }} · Team setup{% endblock %}
 {% block head %}<meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="{% static 'css/team-setup.css' %}">{% endblock %}
 {% block body %}
-<div class="ts" data-team-setup data-save-url="{% url 'sharepoint:stevanato_save' %}">
+<div class="ts" data-team-setup data-save-url="{{ save_url }}">
   {% include "sharepoint/_icons.html" %}
   <header class="ts__top">
     <div class="brand">
@@ -12,7 +12,7 @@
     </div>
     <div class="ts__for">
       <span class="eyebrow" id="ts-for-label">Team Setup for:</span>
-      <img class="ts__logo" src="{% static company.logo %}" alt="" width="32" height="32">
+      {% if company.logo %}<img class="ts__logo" src="{% static company.logo %}" alt="" width="32" height="32">{% endif %}
       <select class="field__input field__input--plain ts__select" aria-labelledby="ts-for-label">
         <option selected>{{ company.name }}</option>
       </select>
@@ -63,7 +63,7 @@
         <span class="t-meta mono ts__counter" data-counter-for="{{ q.field }}" data-max="{{ q.max }}" aria-hidden="true"></span>
         {% elif q.kind == 'people' %}
         <div class="ts__people" data-people>
-          {% for person in q.value %}{% cycle "Simone" "Fabio" as example silent %}{% include "sharepoint/_person_row.html" %}{% endfor %}
+          {% for person in q.value %}{% cycle company.example_names.0 company.example_names.1 as example silent %}{% include "sharepoint/_person_row.html" %}{% endfor %}
         </div>
         <template data-person-template>{% include "sharepoint/_person_row.html" with person=None %}</template>
         <button type="button" class="btn btn--sm ts__add" data-add-person><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg>Add person</button>

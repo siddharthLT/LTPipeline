@@ -11,8 +11,8 @@
       <ul class="viz__sources"><li><svg class="ico" aria-hidden="true"><use href="#i-trial"/></svg>Pharma &amp; biotech</li><li><svg class="ico" aria-hidden="true"><use href="#i-facility"/></svg>Suppliers</li><li><svg class="ico" aria-hidden="true"><use href="#i-research"/></svg>Med industry</li></ul>
       <p class="viz__head"><span>Sorted for you</span><i class="viz__q">Q1–3</i></p>
       <ul class="viz__list">
-        <li><span class="viz__pill viz__pill--act">Act on</span><span class="viz__main"><b>Northwind Biologics</b><small>Phase III injectable needs a containment partner</small></span></li>
-        <li><span class="viz__pill viz__pill--watch">Watch</span><span class="viz__main"><b>Helix Vaccines</b><small>Building fill-finish capacity for 2028</small></span></li>
+        <li><span class="viz__pill viz__pill--act">Act on</span><span class="viz__main"><b>Northwind Biologics</b><small>{% firstof company.examples.need "Phase III injectable needs a containment partner" %}</small></span></li>
+        <li><span class="viz__pill viz__pill--watch">Watch</span><span class="viz__main"><b>Helix Vaccines</b><small>{% firstof company.examples.capacity "Building fill-finish capacity for 2028" %}</small></span></li>
         <li><span class="viz__pill viz__pill--pass">Pass</span><span class="viz__main"><b>Orchard Oral Pharma</b><small>Oral solids only</small></span></li>
       </ul>
       </div>
@@ -52,13 +52,13 @@
       <p class="viz__bar"><b>BioLens</b> / Opportunities</p>
       <div class="viz__body">
       <div class="viz__lane viz__lane--act"><p class="viz__head"><span>High · Act on now</span><i class="viz__q">Q9</i></p><ul class="viz__list">
-        <li><span class="viz__tile" aria-hidden="true">N</span><span class="viz__main"><b>Northwind Biologics</b><small>Packaging decision expected within 12 months</small></span></li>
+        <li><span class="viz__tile" aria-hidden="true">N</span><span class="viz__main"><b>Northwind Biologics</b><small>{% firstof company.examples.decision "Packaging decision expected within 12 months" %}</small></span></li>
       </ul></div>
       <div class="viz__lane viz__lane--watch"><p class="viz__head"><span>Medium · Watch</span><i class="viz__q">Q10</i></p><ul class="viz__list">
         <li><span class="viz__tile" aria-hidden="true">H</span><span class="viz__main"><b>Helix Vaccines</b><small>Right modality, decision two or more years away</small></span></li>
       </ul></div>
       <div class="viz__lane viz__lane--pass"><p class="viz__head"><span>Low · Pass</span><i class="viz__q">Q11</i></p><ul class="viz__list">
-        <li><span class="viz__tile" aria-hidden="true">O</span><span class="viz__main"><b>Orchard Oral Pharma</b><small>No injectable programs</small></span></li>
+        <li><span class="viz__tile" aria-hidden="true">O</span><span class="viz__main"><b>Orchard Oral Pharma</b><small>{% firstof company.examples.oral "No injectable programs" %}</small></span></li>
       </ul></div>
       
       </div>
@@ -73,7 +73,7 @@
     <ol class="viz__flow" aria-label="Where this section applies"><li>Monitor</li><li>Judge</li><li aria-current="step">Deliver</li></ol>
     <figcaption class="viz__title">Each person starts Monday knowing where to look</figcaption>
     <div class="viz__win">
-      <p class="viz__bar"><b>BioLens</b> / Monday brief · Simone, DACH</p>
+      <p class="viz__bar"><b>BioLens</b> / Monday brief · {{ company.example_names.0 }}, DACH</p>
       <div class="viz__body">
       <div class="viz__stats"><p><b>4</b>accounts moved</p><p><b>2</b>to act on</p><p><b>11</b>signals</p></div>
       <p class="viz__head"><span>Needs your attention</span><i class="viz__q">Q12–13</i></p>
@@ -83,7 +83,7 @@
       </ul>
       <p class="viz__head"><span>Also sent to</span><i class="viz__q">Q14</i></p>
       <ul class="viz__list">
-        <li><span class="viz__tile" aria-hidden="true">F</span><span class="viz__main"><b>Fabio · US East Coast</b><small>3 accounts moved · notifications on</small></span></li>
+        <li><span class="viz__tile" aria-hidden="true">{{ company.example_names.1|first }}</span><span class="viz__main"><b>{{ company.example_names.1 }} · US East Coast</b><small>3 accounts moved · notifications on</small></span></li>
       </ul>
       </div>
     </div>
@@ -106,7 +106,7 @@
       </ul>
       <p class="viz__head"><span>Decision makers</span><i class="viz__q">Q15</i></p>
       <ul class="viz__list">
-        <li><span class="viz__tile" aria-hidden="true">MR</span><span class="viz__main"><b>Maya Rossi</b><small>Head of CMC</small></span><span class="viz__warm">Simone knows Maya</span></li>
+        <li><span class="viz__tile" aria-hidden="true">MR</span><span class="viz__main"><b>Maya Rossi</b><small>Head of CMC</small></span><span class="viz__warm">{{ company.example_names.0 }} knows Maya</span></li>
         <li><span class="viz__tile" aria-hidden="true">JK</span><span class="viz__main"><b>Jonas Keller</b><small>Director of Procurement</small></span></li>
       </ul>
       </div>
@@ -126,8 +126,8 @@
       <div class="viz__body">
       <p class="viz__head"><span>New this week</span><i class="viz__q">Q17</i></p>
       <div class="viz__signal"><p class="viz__tagline"><svg class="ico" aria-hidden="true"><use href="#i-funding"/></svg>Funding · Watched account</p><b>Northwind Biologics raises a new round</b><p class="viz__why"><span>Why it matters</span> Funds the move to commercial supply.</p></div>
-      <div class="viz__signal"><p class="viz__tagline"><svg class="ico" aria-hidden="true"><use href="#i-facility"/></svg>Facility · fill-finish</p><b>Helix Vaccines announces a fill-finish site</b><p class="viz__why"><span>Why it matters</span> New lines need containment choices.</p></div>
-      <div class="viz__signal"><p class="viz__tagline"><svg class="ico" aria-hidden="true"><use href="#i-trial"/></svg>Trial · pre-filled syringe</p><b>Alpine Cell Works starts Phase III</b><p class="viz__why"><span>Why it matters</span> Device selection usually follows.</p></div>
+      <div class="viz__signal"><p class="viz__tagline"><svg class="ico" aria-hidden="true"><use href="#i-facility"/></svg>{% firstof company.examples.facility "Facility · fill-finish" %}</p><b>{% firstof company.examples.sitehead "Helix Vaccines announces a fill-finish site" %}</b><p class="viz__why"><span>Why it matters</span> {% firstof company.examples.site "New lines need containment choices." %}</p></div>
+      <div class="viz__signal"><p class="viz__tagline"><svg class="ico" aria-hidden="true"><use href="#i-trial"/></svg>{% firstof company.examples.trial "Trial · pre-filled syringe" %}</p><b>Alpine Cell Works starts Phase III</b><p class="viz__why"><span>Why it matters</span> {% firstof company.examples.device "Device selection usually follows." %}</p></div>
       
       </div>
     </div>
@@ -146,7 +146,7 @@
       <p class="viz__head"><span>Applied to your lists</span><i class="viz__q">Q18</i></p>
       <ul class="viz__list">
         <li><span class="viz__tile" aria-hidden="true">H</span><span class="viz__main"><b>Helix Vaccines</b><small>You asked us to always include it</small></span><span class="viz__pill viz__pill--watch">Watch</span></li>
-        <li><span class="viz__tile" aria-hidden="true">C</span><span class="viz__main"><b>Cobalt Containment</b><small>A competitor</small></span><span class="viz__pill viz__pill--pass">Pass</span></li>
+        <li><span class="viz__tile" aria-hidden="true">C</span><span class="viz__main"><b>{% firstof company.examples.rival "Cobalt Containment" %}</b><small>A competitor</small></span><span class="viz__pill viz__pill--pass">Pass</span></li>
         <li><span class="viz__tile" aria-hidden="true">O</span><span class="viz__main"><b>Orchard Oral Pharma</b><small>Oral solids only</small></span><span class="viz__pill viz__pill--pass">Pass</span></li>
       </ul>
       </div>

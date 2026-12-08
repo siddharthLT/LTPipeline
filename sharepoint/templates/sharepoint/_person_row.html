@@ -1,5 +1,5 @@
 <div class="ts__person" data-person>
-  <label><span class="t-label">Name</span><input type="text" class="field__input field__input--plain" name="{{ q.field }}" data-key="name" value="{{ person.name|default:'' }}" maxlength="200" placeholder="e.g. {{ example|default:'Simone' }}"></label>
+  <label><span class="t-label">Name</span><input type="text" class="field__input field__input--plain" name="{{ q.field }}" data-key="name" value="{{ person.name|default:'' }}" maxlength="200" placeholder="e.g. {{ example|default:company.example_names.0 }}"></label>
   <label><span class="t-label">Email</span><input type="email" class="field__input field__input--plain" name="{{ q.field }}" data-key="email" value="{{ person.email|default:'' }}" maxlength="200" placeholder="name@{{ company.email_domain }}"></label>
   <div class="ts__terrfield" data-territory><span class="t-label">Territory they cover</span>
     <input type="hidden" name="{{ q.field }}" data-key="territory" value="{{ person.territory|default:'' }}">

@@ -6,6 +6,7 @@ from django.contrib.auth import logout
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
@@ -28,13 +29,20 @@ def _landing(request):
     nxt = request.session.get('otp_next', '')
     if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
         return nxt
+    return _default_page(request.user)
+
+
+def _default_page(user):
+    """A customer lands on their own portal's setup page; the team on the usual one."""
+    if user.portal in questions.PORTALS:
+        return '/%s-lunartree-setup' % user.portal
     return settings.LOGIN_REDIRECT_URL
 
 
 @never_cache
 def login_view(request):
     if request.user.is_authenticated:
-        return redirect(settings.LOGIN_REDIRECT_URL)
+        return redirect(_default_page(request.user))
     nxt = request.GET.get('next')
     if nxt:
         request.session['otp_next'] = nxt
@@ -52,7 +60,7 @@ def login_view(request):
 @never_cache
 def code_view(request):
     if request.user.is_authenticated:
-        return redirect(settings.LOGIN_REDIRECT_URL)
+        return redirect(_default_page(request.user))
     email = request.session.get('otp_email')
     if not email:
         return redirect('sharepoint:login')
@@ -89,10 +97,9 @@ def _saved(response):
     return {'at': response.updated_at.isoformat(), 'by': response.updated_by}
 
 
-@portal_required('stevanato')
-def stevanato_setup(request):
-    response = TeamSetupResponse.objects.filter(portal='stevanato').first()
-    company = questions.PORTALS['stevanato']
+def _setup(request, portal):
+    response = TeamSetupResponse.objects.filter(portal=portal).first()
+    company = questions.PORTALS[portal]
     sections = []
     for section in questions.SECTIONS:
         items = []
@@ -101,15 +108,13 @@ def stevanato_setup(request):
             chosen = value if isinstance(value, list) else [value]
             if q['kind'] == questions.PEOPLE:
                 value = value or [{}, {}]  # start with two blank rows
-            items.append(dict(q, title=q['title'].replace('{company}', company['name']), value=value or '', other=getattr(response, questions.other_field(q['field']), ''),
+            items.append(dict(q, placeholder=company.get('placeholders', {}).get(q['field'], q.get('placeholder', '')), title=q['title'].replace('{company}', company['name']), value=value or '', other=getattr(response, questions.other_field(q['field']), ''),
                               options=[dict(o, checked=o['key'] in chosen) for o in q['options']]))
         sections.append(dict(section, questions=items))
-    return render(request, 'sharepoint/stevanato_setup.html', {'sections': sections, 'saved': _saved(response), 'company': company, 'regions': questions.region_labels()})
+    return render(request, 'sharepoint/team_setup.html', {'save_url': reverse('sharepoint:%s_save' % portal), 'sections': sections, 'saved': _saved(response), 'company': company, 'regions': questions.region_labels()})
 
 
-@portal_required('stevanato')
-@require_POST
-def stevanato_save(request):
+def _save(request, portal):
     """Save only the answers sent, so people filling in different questions do not overwrite each other."""
     try:
         answers = json.loads(request.body)['answers']
@@ -119,8 +124,8 @@ def stevanato_save(request):
     except (ValueError, KeyError, TypeError):
         return JsonResponse({'error': 'invalid answers'}, status=400)
     with transaction.atomic():
-        TeamSetupResponse.objects.get_or_create(portal='stevanato')
-        response = TeamSetupResponse.objects.select_for_update().get(portal='stevanato')
+        TeamSetupResponse.objects.get_or_create(portal=portal)
+        response = TeamSetupResponse.objects.select_for_update().get(portal=portal)
         columns = set()
         for name, value in cleaned.items():
             setattr(response, name, value)
@@ -130,5 +135,14 @@ def stevanato_save(request):
     return JsonResponse({'saved': _saved(response)})
 
 
+def _portal_views(portal):
+    return (portal_required(portal)(lambda request: _setup(request, portal)),
+            portal_required(portal)(require_POST(lambda request: _save(request, portal))))
+
+
+stevanato_setup, stevanato_save = _portal_views('stevanato')
+mabion_setup, mabion_save = _portal_views('mabion')
+
+
 def home(request):
-    return redirect(settings.LOGIN_REDIRECT_URL if request.user.is_authenticated else 'sharepoint:login')
+    return redirect(_default_page(request.user) if request.user.is_authenticated else 'sharepoint:login')
