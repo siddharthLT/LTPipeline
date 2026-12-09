@@ -139,7 +139,7 @@ GUIDE = {'finding-opportunities': {'purpose': 'Find the companies most likely to
  'molecule-and-program-intelligence': {'purpose': 'Judge a molecule or program for fit with your company: where it '
                                                   'stands, who makes it, and whether it is worth pursuing.',
                                        'does': ['Lists molecules with their status, score and decision',
-                                                'Scores the opportunity and how closely it matches a clone',
+                                                'Scores the opportunity and how closely it matches your platform',
                                                 'Profiles dosage form, manufacturer, stage, regulatory status and '
                                                 'target population, with sources'],
                                        'before': 'The facts about a molecule sit in labels, regulator sites and news, '
@@ -151,7 +151,7 @@ GUIDE = {'finding-opportunities': {'purpose': 'Find the companies most likely to
                                        'steps': [{'text_guide': 'Molecule facts are scattered across labels, regulator '
                                                                 'sites and news, and end up in a spreadsheet. Our '
                                                                 'Copilot keeps them in one list with status, score and '
-                                                                'how closely each matches a clone.',
+                                                                'how closely each matches your platform.',
                                                   'marks': [{'sel': '.mt__pill--score',
                                                              'nth': 0,
                                                              'msg': 'An opportunity score for every molecule',
@@ -162,7 +162,7 @@ GUIDE = {'finding-opportunities': {'purpose': 'Find the companies most likely to
                                                              'delay': 3100},
                                                             {'sel': '.mt__clone-c',
                                                              'nth': 0,
-                                                             'msg': 'How closely it matches a clone',
+                                                             'msg': 'How closely it matches your platform',
                                                              'delay': 3600}]},
                                                  {'text_guide': 'Dosage form, manufacturer, stage and regulatory '
                                                                 'status each come from a different source, and each '

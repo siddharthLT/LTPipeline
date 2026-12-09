@@ -81,52 +81,30 @@ ANGLES = [
     (r'financ|legal|cfo|counsel|procure', 'finance'),
 ]
 HOOKS = {
-    'cmc': ['Getting {mod} programs into dependable clinical supply usually comes down to the cell line behind them.',
-            'For {mod} programs, a cell line that scales cleanly saves a lot of rework at tech transfer.',
-            'Expression titer and clone stability tend to decide how smoothly a {mod} program moves into GMP.'],
-    'leader': ['Early cell-line decisions tend to set the timeline and cost of getting {mod} programs to the clinic.',
-               'As {short} advances its {mod} pipeline, the cell line is one of the few choices that is hard to undo later.',
-               'Most {mod} teams we talk to want the cell-line step off their critical path.'],
-    'clinical': ['Clinical supply for {mod} programs depends on a cell line that is ready when the trial is.',
-                 'A delay in cell-line development can hold up first-in-human supply for a {mod} program.',
-                 'Having clinical material on schedule for {mod} programs starts with the cell line.'],
-    'research': ['Moving a {mod} candidate from discovery to something developable often hinges on how well it expresses.',
-                 'Some {mod} candidates look great in research but turn out hard to express at scale.',
-                 'Early expression data can show quickly whether a {mod} lead is ready to progress.'],
-    'bd': ['Partnering a {mod} asset goes more smoothly when the manufacturing story is already solid.',
-           'Partners and licensees tend to ask early how a {mod} program will be manufactured.',
-           'A de-risked cell line makes a {mod} program easier to talk about with partners.'],
-    'finance': ['Cell-line development is one of the lines in a {mod} budget that can be fixed up front.',
-                'Predictable timelines and no royalties make the cost of a {mod} program easier to plan.',
-                'Royalty-free cell lines keep the long-term cost of a {mod} program simple.'],
-    'default': ['As the {mod} programs advance, expression and cell-line development can become part of the path to clinical supply.',
-                'For {mod} programs, the cell line is an early choice with long consequences.',
-                'Cell-line development often sits quietly on the critical path of a {mod} program.'],
+    'cmc': ['Getting {mod} programs into dependable clinical supply takes planning well ahead of the trial.'],
+    'leader': ['Early manufacturing decisions tend to set the timeline and cost of getting {mod} programs to the clinic.'],
+    'clinical': ['Clinical supply for {mod} programs has to be ready when the trial is.'],
+    'research': ['Moving a {mod} candidate from discovery to something developable often hinges on the process behind it.'],
+    'bd': ['Partnering a {mod} asset goes more smoothly when the manufacturing story is already solid.'],
+    'finance': ['Development and manufacturing are lines in a {mod} budget that are worth fixing early.'],
+    'default': ['As {mod} programs advance, process development becomes part of the path to clinical supply.'],
 }
-OFFERS = [
-    'we develop CHO and HEK cell lines for complex biologics, including {mods}, with contractually guaranteed timelines and yields and no royalties.',
-    'our team builds CHO and HEK cell lines for complex biologics such as {mods}. Timelines and yields are contractually guaranteed, and there are no royalties.',
-    'we specialise in CHO and HEK cell-line development for complex biologics, {mods} included. We guarantee timelines and yields in the contract and charge no royalties.',
-]
+OFFERS = ['we develop and manufacture complex biologics, including {mods}, for clinical supply.']
 EXTRA = [
-    ' We can support the path from cell-line development through cGMP master cell banking and process transfer.',
-    ' We can also take it on through master cell banking and hand over to your process team.',
-    ' Work can continue through cGMP cell banking and process transfer when you are ready.',
+    ' We can support the path from process development through GMP manufacture.',
+    ' We can also take it on through tech transfer and hand over to your process team.',
 ]
 ASKS = [
     'Would a 20-minute conversation be useful to compare approaches for {short}\u2019s {mod} work?',
     'Open to a short call this month to see whether this fits {short}\u2019s plans?',
     'Would it be worth a quick chat about how this could apply to {short}?',
-    'Happy to share a few relevant case studies if that would be useful. Should I send them over?',
 ]
 GREETS = ['Hi {first},', 'Hello {first},', '{first},', 'Dear {first},']
 SIGNOFFS = ['Best,', 'Kind regards,', 'Thanks,', 'Best regards,']
 SUBJECTS = [
-    'Cell-line development for {short}\u2019s {mod} programs',
-    '{short} and {mod} cell lines',
-    'Question about {short}\u2019s {mod} manufacturing',
-    'Guaranteed timelines for {short}\u2019s {mod} cell lines',
+    'Manufacturing for {short}\u2019s {mod} programs',
     'Supporting {short}\u2019s {mod} programs',
+    'Question about {short}\u2019s {mod} manufacturing',
 ]
 OBSERVATIONS = [
     '{short}\u2019s work on {mod} programs caught my attention.',
@@ -190,7 +168,7 @@ def _contacts_view(dms):
     c = dms[i]
     people = []
     for n, p in enumerate(c['people'][:5]):
-        people.append(dict(p, initials=p['initials'], co=i, connected=('Uday Ulhe' if n == 1 else 'Katie Kilgour' if n == 3 else None)))
+        people.append(dict(p, initials=p['initials'], co=i, connected=('Alex Morgan' if n == 1 else 'Nina Patel' if n == 3 else None)))
     return {'co': i, 'name': c['name'], 'domain': c['domain'], 'country': c['country'], 'people': people}
 
 
@@ -209,8 +187,8 @@ def _signal_companies(dms):
     return out
 
 
-ROLES = {'Jiangsu HengRui Medicine': 'Exhibiting', 'Teva': 'Speaking', 'Viatris': 'Exhibiting', 'LG Chem': 'Attending',
-         'Adagene': 'Exhibiting', 'Avenzo Therapeutics, Inc.': 'Speaking', 'Zai Lab': 'Attending', 'Diagonal Therapeutics': 'Attending'}
+ROLES = {'Dunmore Medicine': 'Exhibiting', 'Brackwell': 'Speaking', 'Solvara': 'Exhibiting', 'Hollis Chem': 'Attending',
+         'Pellvane Bio': 'Exhibiting', 'Veltora Therapeutics, Inc.': 'Speaking', 'Norvane Lab': 'Attending', 'Tessaly Therapeutics': 'Attending'}
 
 
 def _meeting(c, conf):
@@ -221,14 +199,14 @@ def _meeting(c, conf):
         steps.append('Choosing who to meet')
     steps.append('Drafting your meeting brief')
     who = c['contacts'][0] if c['contacts'] else None
-    questions = ['Which biologics programs will need new cell lines or more expression capacity in the next 12 to 18 months?',
-                 'How are you handling cell-line development today: in house, with a CDMO, or both?',
-                 'What would make a change of cell-line partner worth it for your team?']
+    questions = ['Which biologics programs will need development or manufacturing capacity in the next 12 to 18 months?',
+                 'How are you handling manufacturing today: in house, with a CDMO, or both?',
+                 'What would make a change of manufacturing partner worth it for your team?']
     to_do = ['Book the meeting%s before the event fills up' % (' with %s' % who['name'] if who else ''),
-             'Bring the %s one-page overview and a cell-line case study' % CUSTOMER,
-             'Read the three signals above so you can open with something current',
+             'Bring the %s one-page overview and a case study' % CUSTOMER,
+             'Read the signals above so you can open with something current',
              'Decide who from %s will attend, and what a good outcome looks like' % CUSTOMER]
-    goal = 'Use %s to open a conversation about cell-line development with %s, and leave with a named technical contact and a next step.' % (conf['name'], short)
+    goal = 'Use %s to open a conversation about manufacturing with %s, and leave with a named technical contact and a next step.' % (conf['name'], short)
     return dict(c, role=ROLES.get(c['name'], 'Attending'), steps=steps, questions=questions, to_do=to_do, goal=goal, met=sum(1 for f in c['fit'] if f['ok']))
 
 
@@ -287,24 +265,24 @@ def _digest(dms, signal_companies):
     by_name = {d['name']: d for d in dms}
     sc = {c['name']: c for c in signal_companies}
     attention = [{'name': c['short'], 'headline': h} for c, h in (
-        (sc['Avenzo Therapeutics, Inc.'], 'Reverse merger closes with $215M financing'),
-        (sc['Adagene'], 'Sanofi\u2019s second $8M closing completes its $25M investment'),
-        (sc['Zai Lab'], 'Five medicines added to China\u2019s 2026 reimbursement list'))]
+        (sc['Veltora Therapeutics, Inc.'], 'Merger closes with new financing'),
+        (sc['Pellvane Bio'], 'Strategic investment completes'),
+        (sc['Norvane Lab'], 'New medicines added to a reimbursement list'))]
     connect = [{'n': i, 'who': by_name[n]['people'][0]['name'], 'company': by_name[n]['name'], 'title': by_name[n]['people'][0]['title']}
-               for i, n in enumerate(('Avenzo Therapeutics, Inc.', 'Zai Lab', 'Diagonal Therapeutics'), 1)]
+               for i, n in enumerate(('Veltora Therapeutics, Inc.', 'Norvane Lab', 'Tessaly Therapeutics'), 1)]
     fit_of = {c['name']: c for c in COMPANIES}
     pipeline = []
     for n in NEW_PIPELINE:
         fit = [f['why'] for f in fit_of[n['name']]['fit'] if f['ok']][:3]
         pipeline.append({'name': n['name'], 'blurb': ' '.join(re.sub(r'\s+', ' ', w) for w in fit), 'updates': [{'title': t, 'date': d} for t, d in n['updates']]})
-    deep = by_name['Avenzo Therapeutics, Inc.']
+    deep = by_name['Veltora Therapeutics, Inc.']
     return {
         'monday': {'count': 4, 'attention': attention, 'more': 1, 'connect': connect, 'signals': sum(len(c['signals']) for c in signal_companies)},
         'pipeline': pipeline,
-        'deep': {'name': 'Avenzo Therapeutics', 'blurb': 'Clinical-stage oncology company developing next-generation antibody-drug conjugates and targeted small molecules.',
-                 'hq': 'San Diego, California', 'funding': 'Public, through a reverse merger with Rallybio that closed on Nov 20, 2026', 'headcount': '45\u201360',
-                 'why': 'Avenzo\u2019s EGFR/HER3 bispecific ADC, AVZO-1418, reported a 63% response rate in EGFR-mutant lung cancer and is moving into a rapid global development plan. '
-                        '$215M of new financing and about $267M of pro forma cash fund it, so manufacturing decisions are close. That makes Avenzo a high-priority account for Excellgene.',
+        'deep': {'name': 'Veltora Therapeutics', 'blurb': 'Clinical-stage oncology company developing antibody-drug conjugates.',
+                 'hq': 'San Diego, California', 'funding': 'Public, through a merger that closed on Nov 20, 2026', 'headcount': '45\u201360',
+                 'why': 'Veltora\u2019s lead bispecific antibody-drug conjugate reported encouraging early results and is moving into a global development plan. '
+                        'New financing funds it, so manufacturing decisions are close. That makes Veltora a high-priority account for %s.' % CUSTOMER,
                  'people': [{'name': p['name'], 'title': p['title'], 'initials': p['initials']} for p in deep['people'][:3]]},
         'newsletter': NEWSLETTER,
     }
@@ -336,7 +314,7 @@ def _segment_context(segment):
             template = None
         steps.append({'n': n, 'text': text, 'template': template, 'cta': ctas[n - 1] if n <= len(ctas) else None})
     companies = _companies()
-    companies_ft = sorted(companies, key=lambda c: not c['name'].lower().startswith('crescent'))  # step 3 opens on crescent, which has ten criteria
+    companies_ft = sorted(companies, key=lambda c: not c['name'].lower().startswith('corvessa'))  # step 3 opens on Corvessa, which has ten criteria
     dms = _decision_makers()
     dm4 = _contacts_view(dms)
     signal_companies = _signal_companies(dms)
@@ -356,7 +334,6 @@ def demo_segment(request, slug):
     return render(request, 'pipeline/demo.html', _segment_context(segment))
 
 
-@login_required
 def guide_home(request):
     cards = [dict(s, n=i, guide=GUIDE[s['slug']]) for i, s in enumerate(SEGMENTS, 1)]
     return _neutral(request, 'pipeline/guide_home.html', {'nav': 'guide', 'segments': SEGMENTS, 'segment': None, 'intro': GUIDE_INTRO, 'cards': cards, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL})
@@ -367,10 +344,11 @@ def _neutral(request, template, ctx):
     html = get_template(template).render(ctx, request)
     html = re.sub(r'excell\s?gene\.com', 'acmecdmo.com', html, flags=re.I)
     html = re.sub(r'excell\s?gene', 'Acme CDMO', html, flags=re.I)
-    return HttpResponse(html)
+    response = HttpResponse(html)
+    response['X-Robots-Tag'] = 'noindex, nofollow'  # public by link, kept out of search engines
+    return response
 
 
-@login_required
 def guide_segment(request, slug):
     segment = BY_SLUG.get(slug)
     if segment is None:
