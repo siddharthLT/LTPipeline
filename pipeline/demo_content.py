@@ -6,7 +6,7 @@ To give a segment a real screen, add pipeline/templates/pipeline/demo/<slug>.htm
 step's screen with data-step-panel="<n>" and the page shows the one that is chosen).
 """
 
-CUSTOMER = 'Excellgene'  # the company the demo is for; named in the step 2 heading and the bar at the bottom
+CUSTOMER = 'Acme CDMO'  # the company the demo is for; named in the step 2 heading and the bar at the bottom
 BIOLENS_URL = 'https://app.lunartree.bio'
 
 SEGMENTS = [
@@ -83,7 +83,7 @@ SEGMENTS = [
     },
 ]
 
-# Phase 1 is what is live today; Phase 2 is scoped with the Excellgene team after the contract is signed.
+# Phase 1 is what is live today; Phase 2 is scoped with the customer team after the contract is signed.
 for _i, _s in enumerate(SEGMENTS):
     _s['phase'] = 1 if _i < 4 else 2
 

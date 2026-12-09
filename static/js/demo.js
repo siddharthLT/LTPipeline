@@ -695,7 +695,7 @@
   root.querySelectorAll('[data-crm-add]').forEach(function (b) { b.dataset.label = b.innerHTML; });
 })();
 
-// Segment 5, step 2: the Excellgene CRM. The account pushed in step 1 appears as New; stages, search, sorting, tabs and fields all work.
+// Segment 5, step 2: the Acme CDMO CRM. The account pushed in step 1 appears as New; stages, search, sorting, tabs and fields all work.
 (function () {
   var root = document.querySelector('[data-demo-crm]');
   if (!root) return;

@@ -1401,8 +1401,8 @@ class DemoTests(Base):
         for label, goes_to in (('Show me more companies like this', 2), ('Tell me why these companies fit', 3), ('Find the decision makers', 4), ('Draft outreach', 5)):
             self.assertContains(page, 'data-goto-step="%d">%s' % (goes_to, label))
         self.assertContains(page, 'href="https://app.lunartree.bio"')
-        self.assertContains(page, 'Go to BioLens for Excellgene')
-        self.assertContains(self.client.get('/demo-classic/deal-intelligence/'), 'Go to BioLens for Excellgene')  # the bar is on every segment
+        self.assertContains(page, 'Go to BioLens for Acme CDMO')
+        self.assertContains(self.client.get('/demo-classic/deal-intelligence/'), 'Go to BioLens for Acme CDMO')  # the bar is on every segment
 
     def test_step_four_groups_start_collapsed_with_dummy_contacts_and_step_five_drafts_the_email(self):
         import json
@@ -1424,7 +1424,7 @@ class DemoTests(Base):
         bodies = [p['draft']['body'] for c in data['companies'] for p in c['people']]
         self.assertEqual(len(bodies), len(set(bodies)))  # nobody gets the same email
         self.assertContains(page, 'data-oc-copy disabled>Send Email</button>')
-        self.assertIn('Excellgene', one['draft']['body'])
+        self.assertIn('Acme CDMO', one['draft']['body'])
         self.assertLess(len(one['draft']['short']), len(one['draft']['body']))
 
     def test_deal_intelligence_shows_signals_per_company_and_a_copilot_brief(self):
@@ -1435,7 +1435,7 @@ class DemoTests(Base):
         self.assertContains(page, 'data-sg-co=', count=len(SIGNAL_COMPANIES))
         self.assertContains(page, 'data-sg-panel=', count=len(SIGNAL_COMPANIES))
         self.assertContains(page, 'class="sg__item"', count=sum(len(c['signals']) for c in SIGNAL_COMPANIES))
-        self.assertContains(page, 'Sanofi $8M investment closes after Phase 2 milestone')
+        self.assertContains(page, '$60M financing closes')
         self.assertContains(page, 'data-goto-step="2">Give me a brief')
         for hook in ('data-demo-brief', 'data-cp-steps', 'data-cp-answer', 'data-cp-download', 'Download the brief'):
             self.assertContains(page, hook)
@@ -1464,7 +1464,7 @@ class DemoTests(Base):
     def test_rfp_steps_show_opportunity_requirements_routing_and_tracking(self):
         from .demo_rfp import POST, REQS, ROUTES
         page = self.client.get('/demo-classic/rfp-build-and-tracking/')
-        self.assertContains(page, 'Adcendo ApS')
+        self.assertContains(page, 'Skelder ApS')
         self.assertContains(page, 'Account and Contact pushed')
         self.assertContains(page, 'data-rf-row=', count=len(REQS))
         self.assertContains(page, 'data-rf-item=', count=len(ROUTES))
@@ -1494,6 +1494,18 @@ class DemoTests(Base):
         self.assertContains(self.client.get('/demo-classic/conference-prep/'), '/demo/conference-prep/')
         self.assertContains(self.client.get('/demo/'), 'AI Coworkers that simplify CDMO BD')  # the guide is the demo
         self.assertContains(self.client.get('/demo/conference-prep/'), 'data-step-panel="1"')
+
+    def test_the_demo_is_public_and_nothing_else_is(self):
+        from .demo_content import SEGMENTS
+        self.client.logout()
+        for path in ['/demo/'] + ['/demo/%s/' % s['slug'] for s in SEGMENTS]:
+            page = self.client.get(path)
+            self.assertEqual(page.status_code, 200)
+            self.assertEqual(page['X-Robots-Tag'], 'noindex, nofollow')
+            for real in ('excellgene', 'uday', 'joeri', 'kilgour'):
+                self.assertNotIn(real, page.content.decode().lower())
+        for path in ('/', '/demo-classic/', '/demo-classic/finding-opportunities/', '/search.json', '/actions/', '/team-setups/'):
+            self.assertEqual(self.client.get(path).status_code, 302)
 
     def test_insights_phases_and_trimmed_steps(self):
         from .demo_insights import REGIONS, TEAM, TRIALS
@@ -1557,7 +1569,7 @@ class DemoTests(Base):
         for header in ('Molecule', 'Status', 'Overall', 'Score', 'Decision', 'Product name', 'Product type'):
             self.assertContains(page, header)
         self.assertContains(page, 'data-goto-step="2">Show Details')
-        for label in ('Opportunity Score', 'Product Profile', 'Dosage Form', 'Manufacturer', 'Development Stage', 'Regulatory Status', 'Target Population', 'Excellgene Lunartree'):
+        for label in ('Opportunity Score', 'Product Profile', 'Dosage Form', 'Manufacturer', 'Development Stage', 'Regulatory Status', 'Target Population', 'Acme CDMO'):
             self.assertContains(page, label)
         for m in MOLECULES:
             self.assertEqual(len(m['profile']), 5)
