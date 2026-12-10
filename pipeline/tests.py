@@ -366,6 +366,42 @@ class UsageVisualTests(Base):
         self.assertEqual(posthog._title([], ['Signing in']), 'Sign-in only')
         self.assertEqual(posthog._title([], ['Signing in', 'Home']), 'Browsed Home')
 
+    def test_posthog_outage_retries_then_falls_back_to_last_saved_copy(self):
+        import io
+        import urllib.error
+        from unittest import mock
+        from django.core.cache import cache
+        from . import posthog
+        from .models import PostHogSnapshot
+
+        def err(code, body):
+            return urllib.error.HTTPError('u', code, 'x', {}, io.BytesIO(body))
+        self.assertTrue(posthog._transient(err(500, b'{"code":"network_error"}')))
+        self.assertTrue(posthog._transient(err(503, b'')))
+        self.assertFalse(posthog._transient(err(500, b'{"code":"query_error"}')))
+        self.assertFalse(posthog._transient(err(400, b'')))
+
+        cache.clear()
+        good = [['a@x.com', 'Ann', 3, 1, 1, 0, 0, 2, 1, '2026-12-01T10:00:00Z', 0]]
+        with mock.patch.object(posthog, 'hql_all', return_value=[(1, good)]), \
+                mock.patch.dict('os.environ', {'POSTHOG_PROJECT_IDS': '1'}):
+            self.assertEqual(posthog.usage(30)['users'][0]['email'], 'a@x.com')
+        self.assertTrue(PostHogSnapshot.objects.filter(key='posthog-usage-30').exists())
+
+        cache.clear()
+        with mock.patch.object(posthog, 'hql_all', side_effect=err(500, b'{"code":"network_error"}')):
+            data = posthog.usage(30)
+            self.assertEqual(data['users'][0]['email'], 'a@x.com')
+            self.assertIsNotNone(data['stale'])
+            r = self.client.get('/usage/?tab=accounts')
+        self.assertContains(r, 'PostHog is not answering right now')
+        self.assertNotContains(r, 'Could not load usage')
+
+        cache.clear()
+        PostHogSnapshot.objects.all().delete()
+        with mock.patch.object(posthog, 'hql_all', side_effect=err(500, b'{"code":"network_error"}')):
+            self.assertContains(self.client.get('/usage/?tab=accounts'), 'Could not load usage')
+
     def test_duration_filters(self):
         from .templatetags.pipeline_extras import clock, spent
         self.assertEqual(clock(65), '1:05')

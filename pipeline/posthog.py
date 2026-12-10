@@ -56,6 +56,20 @@ def project_ids():
     return [int(p) for p in os.environ.get('POSTHOG_PROJECT_IDS', '234813,600726').split(',') if p.strip()]
 
 
+def _transient(e):
+    """True for errors worth retrying: rate limits, gateway errors, and the 500 PostHog sends when its database
+    has a passing problem ("network_error"). A 500 for a broken query is not retried."""
+    if e.code in (429, 502, 503, 504):
+        return True
+    if e.code != 500:
+        return False
+    try:
+        body = e.read().decode('utf-8', 'replace')
+    except Exception:
+        return False
+    return '"network_error"' in body or 'temporary problem' in body
+
+
 def hql(query, pid):
     key = os.environ.get('POSTHOG_API_TRACKER') or os.environ.get('POSTHOG_API_KEY')
     if not key:
@@ -70,7 +84,7 @@ def hql(query, pid):
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.load(r).get('results', [])
         except urllib.error.HTTPError as e:
-            if e.code not in (429, 502, 503, 504) or attempt == 2:
+            if not _transient(e) or attempt == 2:
                 raise
         except (urllib.error.URLError, TimeoutError):
             if attempt == 2:
@@ -148,14 +162,27 @@ def daily_rows(days, where=None):
 
 
 def usage(days):
-    """Cached users and daily rows for the window."""
+    """Cached users and daily rows for the window. Each good answer is also saved to the database; when PostHog
+    is down the last saved copy is returned instead, with 'stale' set to when it was saved."""
+    from .models import PostHogSnapshot
     k = 'posthog-usage-%d' % days
     data = cache.get(k)
     if data is None:
         where = _where(days)
-        with ThreadPoolExecutor(2) as ex:
-            u, d = ex.submit(user_rows, days, where), ex.submit(daily_rows, days, where)
-            data = {'users': u.result(), 'daily': d.result()}
+        try:
+            with ThreadPoolExecutor(2) as ex:
+                u, d = ex.submit(user_rows, days, where), ex.submit(daily_rows, days, where)
+                data = {'users': u.result(), 'daily': d.result()}
+        except NotConfigured:
+            raise
+        except Exception:
+            snap = PostHogSnapshot.objects.filter(key=k).first()
+            if not snap:
+                raise
+            data = dict(snap.data, stale=snap.saved_at)
+            cache.set(k, data, 60)  # try PostHog again in a minute
+            return data
+        PostHogSnapshot.objects.update_or_create(key=k, defaults={'data': data})
         cache.set(k, data, 300)
     return data
 
