@@ -2,19 +2,22 @@
 {% block title %}Guide · BioLens{% endblock %}
 {% block content %}
 <section class="gd-hero">
+  <p class="gh-eyebrow"><span aria-hidden="true"></span>BioLens guide</p>
   <h1 class="gd-h1">{{ intro.title }}</h1>
   <p class="gd-lede">{{ intro.lede }}</p>
 </section>
 {% for phase in "12" %}
-<section class="gd-group gd-group--{{ phase }}">
-  <header class="gd-group__h">
-    {% if phase == "1" %}<span class="demo-phase demo-phase--1">Phase 1</span><h2 class="gd-h2">{{ intro.phases.1.1 }}</h2>{% else %}<span class="demo-phase demo-phase--2">Phase 2</span><h2 class="gd-h2">{{ intro.phases.2.1 }}</h2>{% endif %}
+<section class="gd-group gd-group--{{ phase }}" aria-labelledby="gh-phase-{{ phase }}">
+  <header class="gh-phase">
+    <span class="gh-phase__k mono"><i class="gd-dot gd-dot--{{ phase }}" aria-hidden="true"></i>Phase {{ phase }}</span>
+    <h2 class="gh-phase__t" id="gh-phase-{{ phase }}">{% if phase == "1" %}{{ intro.phases.1.1 }}{% else %}{{ intro.phases.2.1 }}{% endif %}</h2>
   </header>
-  <ul class="gd-tiles">
+  <ul class="gd-tiles gh-tiles">
     {% for c in cards %}{% if c.phase|stringformat:"s" == phase %}
-    <li><a class="gd-tile" href="{% url 'pipeline:demo_segment' c.slug %}">
-      <span class="gd-tile__i" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ c.guide.icon|safe }}</svg></span>
-      <span class="gd-tile__t">{{ c.title }}</span>
+    <li><a class="gh-card" href="{% url 'pipeline:demo_segment' c.slug %}">
+      <span class="gh-card__thumb" aria-hidden="true"><svg viewBox="0 0 240 96" preserveAspectRatio="xMidYMid meet">{% with "pipeline/guide_thumbs/"|add:c.slug|add:".svg" as thumb %}{% include thumb %}{% endwith %}</svg></span>
+      <span class="gh-card__t">{{ c.title }}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      <span class="gh-card__p">{{ c.guide.purpose }}</span>
     </a></li>
     {% endif %}{% endfor %}
   </ul>

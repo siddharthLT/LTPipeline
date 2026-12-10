@@ -336,7 +336,7 @@ def demo_segment(request, slug):
 
 def guide_home(request):
     cards = [dict(s, n=i, guide=GUIDE[s['slug']]) for i, s in enumerate(SEGMENTS, 1)]
-    return _neutral(request, 'pipeline/guide_home.html', {'nav': 'guide', 'segments': SEGMENTS, 'segment': None, 'intro': GUIDE_INTRO, 'cards': cards, 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL})
+    return _neutral(request, 'pipeline/guide_home.html', {'nav': 'guide', 'segments': SEGMENTS, 'segment': None, 'intro': GUIDE_INTRO, 'cards': cards, 'live_now': sum(1 for c in cards if c['phase'] == 1), 'live_later': sum(1 for c in cards if c['phase'] == 2), 'customer': CUSTOMER, 'biolens_url': BIOLENS_URL})
 
 
 def _neutral(request, template, ctx):
