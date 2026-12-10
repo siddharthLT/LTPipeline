@@ -31,6 +31,7 @@
 {% if error %}
 <section class="card"><p class="t-body"><strong>Could not load usage.</strong> {{ error }}</p></section>
 {% else %}
+{% if stale %}<section class="card"><p class="t-body"><strong>PostHog is not answering right now.</strong> Showing the last copy we saved, from {{ stale|timesince }} ago ({{ stale|date:"j M, H:i" }}). Hit Refresh in a few minutes to try again.</p></section>{% endif %}
 {% if tab == 'overview' %}<section class="usage__stats">
   <div class="card usage__stat"><span class="t-meta">Tracker accounts using it</span><strong>{{ with_usage }} of {{ tracked }}</strong></div>
   <div class="card usage__stat"><span class="t-meta">Users matched to an account</span><strong>{{ totals.matched_users }} of {{ totals.users }}</strong></div>

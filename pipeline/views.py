@@ -413,6 +413,7 @@ def usage(request):
     ctx['insight'] = UsageInsight.objects.filter(tab=tab, days=days).first()
     try:
         rows, unmatched, daily, totals = posthog.join(accounts, days)
+        ctx['stale'] = posthog.usage(days).get('stale')  # set when PostHog is down and this is the last saved copy
         by_day = {}
         for d in daily:
             by_day.setdefault(d['day'], []).append(d)

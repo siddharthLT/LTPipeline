@@ -2,6 +2,7 @@ import datetime
 import re
 from urllib.parse import urlparse
 
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
@@ -526,6 +527,16 @@ class UsageInsight(models.Model):
 
     def __str__(self):
         return '%s (%dd)' % (self.tab, self.days)
+
+
+class PostHogSnapshot(models.Model):
+    """The last good PostHog answer for one usage window, shown (marked as old) when PostHog is down."""
+    key = models.CharField(max_length=60, unique=True)
+    data = models.JSONField(default=dict, encoder=DjangoJSONEncoder)
+    saved_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.key
 
 
 class Campaign(models.Model):
