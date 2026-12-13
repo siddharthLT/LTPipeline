@@ -116,6 +116,7 @@ def account_detail(request, pk):
         'path_pct': round(sum(p['fraction'] for p in path) / len(path) * 100),
         'commercial': account.commercial_nodes(),
         'stage_rows': account.stage_rows(),
+        'tasks_done': sum(1 for t in account.tasks.all() if t.done),
         'meetings': account.meetings.all(),
         'events': account.events.all(),
         'emails': account.emails.all(),
