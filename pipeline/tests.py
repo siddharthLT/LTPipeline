@@ -1,6 +1,6 @@
 import datetime
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import User
@@ -1609,3 +1609,85 @@ class DemoTests(Base):
             self.assertContains(page, label)
         for m in MOLECULES:
             self.assertEqual(len(m['profile']), 5)
+
+
+class JtbdAndRequirementTests(Base):
+    def test_feature_table_leads_with_jtbd_and_requirement_from(self):
+        page = self.client.get(reverse('pipeline:features')).content.decode()
+        self.assertLess(page.index('<th>JTBD</th>'), page.index('<th>Requirement from</th>'))
+        self.assertLess(page.index('<th>Requirement from</th>'), page.index('<th>Priority</th>'))
+
+    def test_a_feature_keeps_its_jtbds_and_the_accounts_it_came_from(self):
+        from .models import Feature, FeatureJTBD
+        self.assertEqual(FeatureJTBD.objects.count(), 28)
+        j1, j6 = FeatureJTBD.objects.get(number=1), FeatureJTBD.objects.get(number=6)
+        r = self.client.post(reverse('pipeline:feature_save'), {
+            'title': 'Territory view', 'area': '__new__', 'new_area': 'Leads', 'priority': 'high', 'status': 'not_started',
+            'design_status': 'queued', 'dev_status': 'queued', 'qa_status': 'queued',
+            'jtbds': [j1.pk, j6.pk], 'requested_by': [self.account.pk]})
+        self.assertEqual(r.status_code, 302)
+        f = Feature.objects.get()
+        self.assertEqual(sorted(f.jtbds.values_list('number', flat=True)), [1, 6])
+        self.assertEqual(list(f.requested_by.all()), [self.account])
+        page = self.client.get(reverse('pipeline:features'))
+        self.assertContains(page, 'OneSource')
+        self.assertContains(page, 'J6')
+
+    def test_account_page_has_an_empty_jtbd_section_between_deal_and_thesis(self):
+        page = self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])).content.decode()
+        self.assertLess(page.index('id="deal"'), page.index('id="jtbd"'))
+        self.assertLess(page.index('id="jtbd"'), page.index('id="thesis"'))
+        self.assertIn('Requirement asked', page)
+        self.assertIn('Tied to JTBD', page)
+
+    def test_add_a_requirement_then_send_it_to_the_feature_tracker(self):
+        from .models import AccountRequirement, Feature, FeatureJTBD
+        j = FeatureJTBD.objects.get(number=12)
+        r = self.client.post(reverse('pipeline:item_new', args=[self.account.pk, 'requirement']),
+                             {'requirement': 'Prep a call brief in under a minute', 'jtbds': [j.pk]})
+        self.assertEqual(r.json()['ok'], True)
+        req = AccountRequirement.objects.get()
+        self.assertContains(self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])), 'Add to feature tracker')
+        url = reverse('pipeline:requirement_to_feature', args=[self.account.pk, req.pk])
+        self.assertEqual(self.client.post(url).json()['ok'], True)
+        self.client.post(url)  # a second click does not make a second feature
+        f = Feature.objects.get()
+        req.refresh_from_db()
+        self.assertEqual(req.feature, f)
+        self.assertEqual(list(f.requested_by.all()), [self.account])
+        self.assertEqual(list(f.jtbds.all()), [j])
+        self.assertContains(self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])), 'In feature tracker')
+
+    def test_requirement_can_be_edited_and_deleted(self):
+        from .models import AccountRequirement
+        req = AccountRequirement.objects.create(account=self.account, requirement='x')
+        self.client.post(reverse('pipeline:item_edit', args=[self.account.pk, 'requirement', req.pk]), {'requirement': 'y'})
+        req.refresh_from_db()
+        self.assertEqual(req.requirement, 'y')
+        self.client.post(reverse('pipeline:item_delete', args=[self.account.pk, 'requirement', req.pk]))
+        self.assertFalse(AccountRequirement.objects.exists())
+
+
+class UsageSidenavTests(Base):
+    @override_settings(APP_MODE='usage')
+    def test_sidebar_links_leave_the_feature_track_page(self):
+        page = self.client.get(reverse('pipeline:features')).content.decode()
+        self.assertNotIn('href="?days', page)
+        self.assertIn(reverse('pipeline:usage') + '?days=30&tab=recordings', page.replace('&amp;', '&'))
+
+
+class PendingActionsCostTests(Base):
+    def test_panel_fetches_only_what_it_shows_and_dialogs_skip_it(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        Task.objects.create(account=self.account, title='Send deck', owner='Vedant')
+        with CaptureQueriesContext(connection) as q:
+            page = self.client.get(reverse('pipeline:account_detail', args=[self.account.pk]))
+        self.assertContains(page, 'Send deck')
+        task_sql = [x['sql'] for x in q.captured_queries if 'FROM "pipeline_task" INNER JOIN "pipeline_account"' in x['sql'] and '"done"' in x['sql']]
+        self.assertEqual(len(task_sql), 1)
+        self.assertIn('"pipeline_account"."name"', task_sql[0])
+        self.assertNotIn('"pipeline_account"."why_buy"', task_sql[0])
+        with CaptureQueriesContext(connection) as q:
+            self.client.get(reverse('pipeline:item_new', args=[self.account.pk, 'action']))
+        self.assertFalse([x for x in q.captured_queries if 'pipeline_task' in x['sql']])
