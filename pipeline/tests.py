@@ -77,7 +77,7 @@ class ThesisTests(Base):
     def test_detail_renders(self):
         r = self.client.get(reverse('pipeline:account_detail', args=[self.account.pk]))
         self.assertContains(r, 'Buying thesis')
-        self.assertContains(r, 'On this page')
+        self.assertContains(r, 'Sections of this account')
         self.assertNotContains(r, 'Tasks and next actions')
 
     def test_edit_company_overview_profile_icp(self):
@@ -1691,3 +1691,63 @@ class PendingActionsCostTests(Base):
         with CaptureQueriesContext(connection) as q:
             self.client.get(reverse('pipeline:item_new', args=[self.account.pk, 'action']))
         self.assertFalse([x for x in q.captured_queries if 'pipeline_task' in x['sql']])
+
+
+class AccountPageLayoutTests(Base):
+    SECTION_IDS = ('deal', 'next-actions', 'timeline-strip', 'path-block', 'jtbd', 'thesis', 'thesis-why', 'thesis-who', 'thesis-first',
+                   'thesis-before', 'thesis-expand', 'thesis-path', 'thesis-whynot', 'company', 'overview', 'profile', 'icp', 'stages',
+                   'meetings', 'timeline', 'emails', 'other-people')
+    PANELS = ('overview', 'jtbd', 'thesis', 'company', 'stages', 'meetings', 'timeline')
+
+    def page(self):
+        return self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])).content.decode()
+
+    def test_every_section_is_still_on_the_page_inside_a_tab(self):
+        page = self.page()
+        for panel in self.PANELS:
+            self.assertIn('data-acct-tab="%s"' % panel, page)
+            self.assertIn('data-acct-panel="%s"' % panel, page)
+        for sid in self.SECTION_IDS:
+            self.assertIn('id="%s"' % sid, page, sid)
+
+    def test_tabs_keep_the_old_order_of_ideas(self):
+        page = self.page()
+        order = [page.index('data-acct-panel="%s"' % p) for p in self.PANELS]
+        self.assertEqual(order, sorted(order))
+
+    def test_edit_buttons_survive_the_move(self):
+        from .models import MeetingNote, SentEmail, Task, TimelineEvent
+        import datetime
+        a = self.account
+        Task.objects.create(account=a, title='Open one')
+        Task.objects.create(account=a, title='Done one', done=True)
+        m = MeetingNote.objects.create(account=a, title='Intro', held_on=datetime.date(2026, 1, 5))
+        TimelineEvent.objects.create(account=a, date=datetime.date(2026, 1, 6), kind='email', text='Sent deck')
+        SentEmail.objects.create(account=a, sent_on=datetime.date(2026, 1, 7), subject='Hello')
+        page = self.page()
+        for url_name, args in (('item_new', (a.pk, 'action')), ('item_new', (a.pk, 'meeting')), ('item_new', (a.pk, 'event')),
+                               ('item_new', (a.pk, 'email')), ('item_new', (a.pk, 'requirement')), ('stage_edit', (a.pk, 1)),
+                               ('meeting_part', (a.pk, m.pk, 'who')), ('edit_section', (a.pk, 'company')), ('edit_section', (a.pk, 'icp')),
+                               ('edit_section', (a.pk, 'why')), ('edit_section', (a.pk, 'people')), ('edit_section', (a.pk, 'move'))):
+            self.assertIn('data-edit-url="%s"' % reverse('pipeline:' + url_name, args=args), page, url_name)
+        t = Task.objects.get(title='Done one')
+        self.assertIn(reverse('pipeline:action_toggle', args=[a.pk, t.pk]), page)
+        self.assertIn('Open one', page)
+        self.assertIn('Done one', page)
+
+    def test_done_actions_sit_under_a_disclosure_and_only_when_there_are_some(self):
+        from .models import Task
+        self.assertNotIn('class="action-done"', self.page())
+        Task.objects.create(account=self.account, title='Open one')
+        Task.objects.create(account=self.account, title='Done one', done=True)
+        page = self.page()
+        self.assertIn('class="action-done"', page)
+        self.assertIn('Done <span class="mono">(1)</span>', page)
+
+    def test_empty_meeting_parts_are_compact_and_filled_ones_are_not(self):
+        from .models import MeetingNote
+        MeetingNote.objects.create(account=self.account, title='Intro', who='Someone on the call')
+        page = self.page()
+        self.assertIn('part part--empty', page)
+        self.assertIn('Someone on the call', page)
+        self.assertEqual(page.count('class="part"'), 1)

@@ -1,6 +1,7 @@
 {% extends "app.html" %}
-{% load pipeline_extras %}
+{% load pipeline_extras static %}
 {% block title %}{{ account.name }} · Buying thesis{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/account.css' %}?v=1">{% endblock %}
 {% block page_class %}page--thesis{% endblock %}
 {% block content %}
 <a class="back link-btn" href="{% url 'pipeline:dashboard' %}">
@@ -8,15 +9,17 @@
   Pipeline
 </a>
 
-<header class="thesis-head">
-  <span class="eyebrow">Buying thesis</span>
-  <h1 class="t-h1 thesis-head__title">{% include "partials/logo.html" with url=account.logo_url name=account.name %}<span>{{ account.name }}</span></h1>
-  <div class="tags">
-    <span class="tag tag--type">{{ account.furthest_stage_name }}</span>
-    {% if account.deal_value %}<span class="tag mono">{{ account.deal_value }}</span>{% endif %}
-    <span class="tag mono">{{ account.score }}% score</span>
-    <span class="tag tag--outline mono">{{ account.domain }}</span>
-    {% with od=account.overdue_actions|length %}{% if od %}<span class="tag tag--mark">{{ od }} action{{ od|pluralize }} overdue</span>{% endif %}{% endwith %}
+<header class="thesis-head acct-head">
+  <div class="acct-head__main">
+    <span class="eyebrow">Buying thesis</span>
+    <h1 class="t-h1 thesis-head__title">{% include "partials/logo.html" with url=account.logo_url name=account.name %}<span>{{ account.name }}</span></h1>
+    <div class="tags">
+      <span class="tag tag--type">{{ account.furthest_stage_name }}</span>
+      {% if account.deal_value %}<span class="tag mono">{{ account.deal_value }}</span>{% endif %}
+      <span class="tag mono">{{ account.score }}% score</span>
+      <span class="tag tag--outline mono">{{ account.domain }}</span>
+      {% with od=account.overdue_actions|length %}{% if od %}<span class="tag tag--mark">{{ od }} action{{ od|pluralize }} overdue</span>{% endif %}{% endwith %}
+    </div>
   </div>
   <div class="thesis-head__actions">
     <a class="btn btn--sm" href="{% url 'pipeline:download_pdf' account.pk %}" download><svg class="ico ico-16" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v10.25"/><path d="m7.75 10.75 4.25 4.25 4.25-4.25"/><path d="M5 19.25h14"/></svg> Download PDF</a>
@@ -24,25 +27,20 @@
   </div>
 </header>
 
-<div class="thesis-layout">
-<nav class="toc" aria-label="On this page">
-  <ul class="toc__list">
-    <li><a href="#deal" class="toc__a toc__a--key">Deal snapshot</a></li>
-    <li><a href="#jtbd" class="toc__a toc__a--key">JTBD for this account</a></li>
-    <li><a href="#thesis" class="toc__a toc__a--key">Thesis in short</a></li>
-    <li class="toc__sep" aria-hidden="true">Full buying thesis</li>
-    <li><a href="#company" class="toc__a"><span class="mono">1</span>Company</a></li>
-    <li><a href="#overview" class="toc__a"><span class="mono">2</span>What they do</a></li>
-    <li><a href="#profile" class="toc__a"><span class="mono">3</span>Modality and phase</a></li>
-    <li><a href="#icp" class="toc__a"><span class="mono">4</span>Their ICP</a></li>
-    <li><a href="#stages" class="toc__a"><span class="mono">5</span>Stage tracker</a></li>
-    <li><a href="#meetings" class="toc__a"><span class="mono">6</span>Meeting notes</a></li>
-    <li><a href="#timeline" class="toc__a"><span class="mono">7</span>Timeline and emails</a></li>
-    <li><a href="#other-people" class="toc__a"><span class="mono">8</span>Other people{% if other_people %} <span class="mono">{{ other_people|length }}</span>{% endif %}</a></li>
-  </ul>
+<div class="acct" data-acct>
+<nav class="acct-tabs" aria-label="Sections of this account" role="tablist" data-acct-tabs>
+  <a class="acct-tab" href="#t-overview" role="tab" data-acct-tab="overview">Overview{% with n=account.open_actions|length %}{% if n %}<span class="acct-tab__n mono" title="Open next actions">{{ n }}</span>{% endif %}{% endwith %}</a>
+  <a class="acct-tab" href="#t-jtbd" role="tab" data-acct-tab="jtbd">JTBD{% with n=account.requirements.all|length %}{% if n %}<span class="acct-tab__n mono">{{ n }}</span>{% endif %}{% endwith %}</a>
+  <a class="acct-tab" href="#t-thesis" role="tab" data-acct-tab="thesis">Thesis</a>
+  <span class="acct-tabs__sep" aria-hidden="true"></span>
+  <a class="acct-tab" href="#t-company" role="tab" data-acct-tab="company">Company</a>
+  <a class="acct-tab" href="#t-stages" role="tab" data-acct-tab="stages">Stage tracker</a>
+  <span class="acct-tabs__sep" aria-hidden="true"></span>
+  <a class="acct-tab" href="#t-meetings" role="tab" data-acct-tab="meetings">Meetings{% if meetings %}<span class="acct-tab__n mono">{{ meetings|length }}</span>{% endif %}</a>
+  <a class="acct-tab" href="#t-timeline" role="tab" data-acct-tab="timeline">Timeline &amp; emails</a>
 </nav>
-<div class="thesis-main">
 
+<div class="acct-panel" id="t-overview" role="tabpanel" data-acct-panel="overview">
 {# ===== Deal snapshot ===== #}
 <section class="sec card snapshot" id="deal">
   <header class="sec__head">
@@ -92,6 +90,59 @@
       <p class="note">Click a step to see its criteria. A step is done only when every criterion is met, and the score, path and dates follow from that. The number in each step is criteria met out of total. Open steps behind your furthest step are gaps. A <span class="mono">*</span> marks a target date you set. <a href="{% url 'pipeline:rules' %}">See all the rules</a>.</p>
     </div>
 
+    <div class="snap-grid">
+      <div class="snap-col">
+        <div class="block nextact" id="next-actions">
+          <div class="block__head">
+            <h3 class="block__t">Next actions</h3>
+            <button type="button" class="btn btn--ghost btn--sm" data-edit-url="{% url 'pipeline:item_new' account.pk 'action' %}">{% include "partials/plus.html" %} Add action</button>
+          </div>
+          {% if account.tasks.all %}
+          <ul class="actions">
+            {% for t in account.tasks.all %}{% if not t.done %}{% include "pipeline/_action_item.html" %}{% endif %}{% endfor %}
+          </ul>
+          {% if account.open_actions|length == 0 %}<p class="t-muted">Nothing open. Every action is done.</p>{% endif %}
+          {% if tasks_done %}
+          <details class="action-done"{% if account.open_actions|length == 0 %} open{% endif %}>
+            <summary>Done <span class="mono">({{ tasks_done }})</span></summary>
+            <ul class="actions">
+              {% for t in account.tasks.all %}{% if t.done %}{% include "pipeline/_action_item.html" %}{% endif %}{% endfor %}
+            </ul>
+          </details>
+          {% endif %}
+          {% else %}
+          <p class="t-muted">Waiting for you: the exact next actions, who owns each, and the date.</p>
+          {% endif %}
+        </div>
+      </div>
+      <div class="snap-col">
+      <div class="block">
+        <div class="block__head">
+          <h3 class="block__t">What has to happen for it to move</h3>
+          <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:edit_section' account.pk 'move' %}" aria-label="Edit what has to happen and risk">{% include "partials/pen.html" %}</button>
+        </div>
+        {% with i=account.must_happen|bullets %}{% if i %}<ol class="steps">{% for x in i %}<li>{{ x }}</li>{% endfor %}</ol>{% else %}<p class="t-muted">Not set yet</p>{% endif %}{% endwith %}
+        <div class="risk">
+          <span class="risk__k"><span class="dot-orange" aria-hidden="true"></span> Biggest current risk</span>
+          {% if account.biggest_risk %}<p>{{ account.biggest_risk|linebreaksbr }}</p>{% else %}<p class="t-muted">Not set yet</p>{% endif %}
+        </div>
+      </div>
+      </div>
+      <div class="snap-col">
+      <div class="block">
+        <div class="block__head">
+          <h3 class="block__t">Buyer, users and blockers</h3>
+          <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:edit_section' account.pk 'people' %}" aria-label="Edit people">{% include "partials/pen.html" %}</button>
+        </div>
+        <dl class="people">
+          <dt>Buyer</dt><dd>{% with i=account.buyer|bullets %}{% if i %}<ul class="pts">{% for x in i %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<span class="t-muted">Not set yet</span>{% endif %}{% endwith %}</dd>
+          <dt>Champion</dt><dd>{% with i=account.champion|bullets %}{% if i %}<ul class="pts">{% for x in i %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<span class="t-muted">Not set yet</span>{% endif %}{% endwith %}</dd>
+          <dt>Users</dt><dd>{% with i=account.users|bullets %}{% if i %}<ul class="pts">{% for x in i %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<span class="t-muted">Not set yet</span>{% endif %}{% endwith %}</dd>
+          <dt>Can block it</dt><dd>{% with i=account.blockers|bullets %}{% if i %}<ul class="pts">{% for x in i %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<span class="t-muted">Not set yet</span>{% endif %}{% endwith %}</dd>
+        </dl>
+      </div>
+      </div>
+      <div class="snap-col">
     <div class="block" id="path-block">
       <div class="block__head">
         <h3 class="block__t">Path: demo &rarr; usage &rarr; pilot &rarr; annual &rarr; expansion <span class="mono block__pct">{{ path_pct }}%</span></h3>
@@ -114,64 +165,13 @@
       </ul>
       <p class="note">Click a check to tick it. The path also follows the 12 steps: Demo = steps 1&ndash;8, Pilot = steps 10&ndash;11, Annual contract = step 12. A done pilot counts all usage checks as met.</p>
     </div>
-
-    <div class="twocol">
-      <div class="block">
-        <div class="block__head">
-          <h3 class="block__t">Buyer, users and blockers</h3>
-          <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:edit_section' account.pk 'people' %}" aria-label="Edit people">{% include "partials/pen.html" %}</button>
-        </div>
-        <dl class="people">
-          <dt>Buyer</dt><dd>{% with i=account.buyer|bullets %}{% if i %}<ul class="pts">{% for x in i %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<span class="t-muted">Not set yet</span>{% endif %}{% endwith %}</dd>
-          <dt>Champion</dt><dd>{% with i=account.champion|bullets %}{% if i %}<ul class="pts">{% for x in i %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<span class="t-muted">Not set yet</span>{% endif %}{% endwith %}</dd>
-          <dt>Users</dt><dd>{% with i=account.users|bullets %}{% if i %}<ul class="pts">{% for x in i %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<span class="t-muted">Not set yet</span>{% endif %}{% endwith %}</dd>
-          <dt>Can block it</dt><dd>{% with i=account.blockers|bullets %}{% if i %}<ul class="pts">{% for x in i %}<li>{{ x }}</li>{% endfor %}</ul>{% else %}<span class="t-muted">Not set yet</span>{% endif %}{% endwith %}</dd>
-        </dl>
       </div>
-      <div class="block">
-        <div class="block__head">
-          <h3 class="block__t">What has to happen for it to move</h3>
-          <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:edit_section' account.pk 'move' %}" aria-label="Edit what has to happen and risk">{% include "partials/pen.html" %}</button>
-        </div>
-        {% with i=account.must_happen|bullets %}{% if i %}<ol class="steps">{% for x in i %}<li>{{ x }}</li>{% endfor %}</ol>{% else %}<p class="t-muted">Not set yet</p>{% endif %}{% endwith %}
-        <div class="risk">
-          <span class="risk__k"><span class="dot-orange" aria-hidden="true"></span> Biggest current risk</span>
-          {% if account.biggest_risk %}<p>{{ account.biggest_risk|linebreaksbr }}</p>{% else %}<p class="t-muted">Not set yet</p>{% endif %}
-        </div>
-      </div>
-    </div>
-
-    <div class="block nextact" id="next-actions">
-      <div class="block__head">
-        <h3 class="block__t">Next actions</h3>
-        <button type="button" class="btn btn--ghost btn--sm" data-edit-url="{% url 'pipeline:item_new' account.pk 'action' %}">{% include "partials/plus.html" %} Add action</button>
-      </div>
-      {% if account.tasks.all %}
-      <ul class="actions">
-        {% for t in account.tasks.all %}
-        <li class="action{% if t.done %} is-done{% endif %}">
-          <button type="button" class="action__check" role="checkbox" aria-checked="{% if t.done %}true{% else %}false{% endif %}"
-                  data-toggle-url="{% url 'pipeline:action_toggle' account.pk t.pk %}" aria-label="Mark done: {{ t.title }}">
-            <span class="checks__box" aria-hidden="true">{% if t.done %}<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.6l4.3 4.3L19 7.2"/></svg>{% endif %}</span>
-          </button>
-          <div class="action__body">
-            <p class="action__t">{{ t.title }}</p>
-            <p class="t-meta">
-              <span class="tag tag--outline">Owner: {{ t.owner|default:"not set" }}</span>
-              <span class="tag mono{% if not t.done and t.due_date and t.due_date < today %} tag--mark{% endif %}">{% if t.due_date %}{{ t.due_date|date:"M j, Y" }}{% else %}No date{% endif %}</span>
-            </p>
-          </div>
-          <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:item_edit' account.pk 'action' t.pk %}" aria-label="Edit action">{% include "partials/pen.html" %}</button>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <p class="t-muted">Waiting for you: the exact next actions, who owns each, and the date.</p>
-      {% endif %}
     </div>
   </div>
 </section>
+</div>
 
+<div class="acct-panel" id="t-jtbd" role="tabpanel" data-acct-panel="jtbd">
 {# ===== JTBD for this account ===== #}
 <section class="sec card" id="jtbd">
   <header class="sec__head">
@@ -199,14 +199,16 @@
     <p><button type="button" class="btn btn--ghost btn--sm" data-edit-url="{% url 'pipeline:item_new' account.pk 'requirement' %}">{% include "partials/plus.html" %} Add requirement</button></p>
   </div>
 </section>
+</div>
 
+<div class="acct-panel" id="t-thesis" role="tabpanel" data-acct-panel="thesis">
 {# ===== Short buying thesis ===== #}
 <section class="sec card" id="thesis">
   <header class="sec__head">
     <h2 class="t-h3">Buying thesis in short</h2>
     <span class="t-meta">Why they buy, and what it takes</span>
   </header>
-  <div class="sec__body qs">
+  <div class="sec__body qgrid">
     <div class="q" id="thesis-why">
       <div class="q__head"><span class="sec__n mono">Q1</span><h3 class="q__t">Why would {{ account.name }} buy BioLens?</h3>
         <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:edit_section' account.pk 'why' %}" aria-label="Edit why they would buy">{% include "partials/pen.html" %}</button></div>
@@ -260,13 +262,14 @@
     <p class="note">What healthy usage looks like at each stage, and where to gate or guide in the product, is on the <a href="{% url 'pipeline:playbook' %}">Usage playbook</a>.</p>
   </div>
 </section>
+</div>
 
-<div class="divider"><span class="eyebrow">Full buying thesis</span></div>
-
-{# 1 · Company #}
+<div class="acct-panel" id="t-company" role="tabpanel" data-acct-panel="company">
+<div class="cgrid">
+{# Company #}
 <section class="sec card" id="company">
   <header class="sec__head">
-    <span class="sec__n mono">1</span><h2 class="t-h3">Company</h2>
+    <h2 class="t-h3">Company</h2>
     <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:edit_section' account.pk 'company' %}" aria-label="Edit company">{% include "partials/pen.html" %}</button>
   </header>
   <div class="sec__body">
@@ -280,26 +283,10 @@
     </dl>
   </div>
 </section>
-
-{# 2 · Overview #}
-<section class="sec card" id="overview">
-  <header class="sec__head">
-    <span class="sec__n mono">2</span><h2 class="t-h3">What they do, service, and who they service</h2>
-    <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:edit_section' account.pk 'overview' %}" aria-label="Edit overview">{% include "partials/pen.html" %}</button>
-  </header>
-  <div class="sec__body">
-    <dl class="kv">
-      <dt>What they do</dt><dd>{{ account.what_they_do|linebreaksbr|default:'<span class="t-muted">Nothing added yet</span>' }}</dd>
-      <dt>What they service</dt><dd>{{ account.what_they_service|linebreaksbr|default:'<span class="t-muted">Nothing added yet</span>' }}</dd>
-      <dt>Who they service</dt><dd>{{ account.who_they_service|linebreaksbr|default:'<span class="t-muted">Nothing added yet</span>' }}</dd>
-    </dl>
-  </div>
-</section>
-
-{# 3 · Profile #}
+{# Profile #}
 <section class="sec card" id="profile">
   <header class="sec__head">
-    <span class="sec__n mono">3</span><h2 class="t-h3">Modality, focus area, phase, geography</h2>
+    <h2 class="t-h3">Modality, focus area, phase, geography</h2>
     <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:edit_section' account.pk 'profile' %}" aria-label="Edit profile">{% include "partials/pen.html" %}</button>
   </header>
   <div class="sec__body">
@@ -311,11 +298,24 @@
     </dl>
   </div>
 </section>
-
-{# 4 · ICP #}
-<section class="sec card" id="icp">
+{# Overview #}
+<section class="sec card sec--wide" id="overview">
   <header class="sec__head">
-    <span class="sec__n mono">4</span><h2 class="t-h3">Their ICP</h2>
+    <h2 class="t-h3">What they do, service, and who they service</h2>
+    <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:edit_section' account.pk 'overview' %}" aria-label="Edit overview">{% include "partials/pen.html" %}</button>
+  </header>
+  <div class="sec__body">
+    <dl class="kv">
+      <dt>What they do</dt><dd>{{ account.what_they_do|linebreaksbr|default:'<span class="t-muted">Nothing added yet</span>' }}</dd>
+      <dt>What they service</dt><dd>{{ account.what_they_service|linebreaksbr|default:'<span class="t-muted">Nothing added yet</span>' }}</dd>
+      <dt>Who they service</dt><dd>{{ account.who_they_service|linebreaksbr|default:'<span class="t-muted">Nothing added yet</span>' }}</dd>
+    </dl>
+  </div>
+</section>
+{# ICP #}
+<section class="sec card sec--wide" id="icp">
+  <header class="sec__head">
+    <h2 class="t-h3">Their ICP</h2>
     <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:edit_section' account.pk 'icp' %}" aria-label="Edit ICP">{% include "partials/pen.html" %}</button>
   </header>
   <div class="sec__body">
@@ -325,11 +325,21 @@
     {% if account.icp_source %}<p class="note">Source: {{ account.icp_source }}</p>{% endif %}
   </div>
 </section>
+{# Other people, from the Company Map #}
+<section class="sec card sec--wide" id="other-people">
+  <header class="sec__head">
+    <h2 class="t-h3">Other people in company</h2>
+    <span class="t-meta">{{ other_people|length }} from the Company Map, beyond the buyer, champion and users above</span>
+  </header>
+  <div class="sec__body">{% include "partials/people.html" with people=other_people %}</div>
+</section>
+</div>
+</div>
 
-{# 5 · Stage tracker and score #}
+<div class="acct-panel" id="t-stages" role="tabpanel" data-acct-panel="stages">
 <section class="sec card" id="stages">
   <header class="sec__head">
-    <span class="sec__n mono">5</span><h2 class="t-h3">Stage tracker and score</h2>
+    <h2 class="t-h3">Stage tracker and score</h2>
   </header>
   <div class="sec__body">
     <div class="score">
@@ -364,11 +374,12 @@
     </div>
   </div>
 </section>
+</div>
 
-{# 6 · Meeting notes #}
+<div class="acct-panel" id="t-meetings" role="tabpanel" data-acct-panel="meetings">
 <section class="sec card" id="meetings">
   <header class="sec__head">
-    <span class="sec__n mono">6</span><h2 class="t-h3">Meeting notes</h2>
+    <h2 class="t-h3">Meeting notes</h2>
     <button type="button" class="btn btn--ghost btn--sm" data-edit-url="{% url 'pipeline:item_new' account.pk 'meeting' %}">{% include "partials/plus.html" %} Add meeting</button>
   </header>
   <div class="sec__body">
@@ -381,16 +392,16 @@
       </summary>
       <div class="meeting__body">
         {% for key, label, text in m.parts %}
-        <div class="part">
+        {% with items=text|bullets %}
+        <div class="part{% if not items %} part--empty{% endif %}">
           <div class="part__head">
             <span class="sec__n mono">{{ forloop.counter }}</span>
             <h3 class="part__title">{{ label }}</h3>
             <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:meeting_part' account.pk m.pk key %}" aria-label="Edit {{ label }}">{% include "partials/pen.html" %}</button>
           </div>
-          {% with items=text|bullets %}
-            {% if items %}<ul class="pts">{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul>{% else %}<p class="t-muted t-meta">Nothing added yet</p>{% endif %}
-          {% endwith %}
+          {% if items %}<ul class="pts">{% for i in items %}<li>{{ i }}</li>{% endfor %}</ul>{% else %}<p class="t-muted t-meta part__none">Nothing added yet</p>{% endif %}
         </div>
+        {% endwith %}
         {% endfor %}
       </div>
     </details>
@@ -399,11 +410,14 @@
     {% endfor %}
   </div>
 </section>
+</div>
 
-{# 7 · Timeline and sent emails #}
+<div class="acct-panel" id="t-timeline" role="tabpanel" data-acct-panel="timeline">
+<div class="tlgrid">
+{# Timeline #}
 <section class="sec card" id="timeline">
   <header class="sec__head">
-    <span class="sec__n mono">7</span><h2 class="t-h3">Timeline and sent emails</h2>
+    <h2 class="t-h3">Timeline</h2>
     <button type="button" class="btn btn--ghost btn--sm" data-edit-url="{% url 'pipeline:item_new' account.pk 'event' %}">{% include "partials/plus.html" %} Add entry</button>
   </header>
   <div class="sec__body">
@@ -419,11 +433,16 @@
       {% endfor %}
     </ul>
     {% else %}<p class="t-muted">No timeline entries yet.</p>{% endif %}
+  </div>
+</section>
 
-    <div class="subhead">
-      <h3 class="t-sm subhead__t">Sent emails</h3>
-      <button type="button" class="btn btn--ghost btn--sm" data-edit-url="{% url 'pipeline:item_new' account.pk 'email' %}">{% include "partials/plus.html" %} Add email</button>
-    </div>
+{# Sent emails #}
+<section class="sec card" id="emails">
+  <header class="sec__head">
+    <h2 class="t-h3">Sent emails</h2>
+    <button type="button" class="btn btn--ghost btn--sm" data-edit-url="{% url 'pipeline:item_new' account.pk 'email' %}">{% include "partials/plus.html" %} Add email</button>
+  </header>
+  <div class="sec__body">
     {% for em in emails %}
     <details class="email">
       <summary>
@@ -437,20 +456,12 @@
     {% empty %}<p class="t-muted t-meta">No emails logged yet.</p>{% endfor %}
   </div>
 </section>
-
-{# 8 · Other people in the company, from the Company Map #}
-<section class="sec card" id="other-people">
-  <header class="sec__head">
-    <span class="sec__n mono">8</span><h2 class="t-h3">Other people in company</h2>
-    <span class="t-meta">{{ other_people|length }} from the Company Map, beyond the buyer, champion and users above</span>
-  </header>
-  <div class="sec__body">{% include "partials/people.html" with people=other_people %}</div>
-</section>
-
 </div>
 </div>
+</div>{# /acct #}
 
 <dialog class="modal modal--edit" id="edit-modal" aria-labelledby="edit-modal-title">
   <div data-modal-slot></div>
 </dialog>
+<script src="{% static 'js/account-tabs.js' %}?v=1" defer></script>
 {% endblock %}
