@@ -38,6 +38,8 @@
         {% include "pipeline/_ft_field.html" with field=form.status %}
       </div>
       <div class="ft-panel" data-ft-panel="why" hidden>
+        {% include "pipeline/_ft_picker.html" with field=form.jtbds label="JTBD" placeholder="Search jobs to be done" %}
+        {% include "pipeline/_ft_picker.html" with field=form.requested_by label="Requirement from" placeholder="Search pipeline accounts" %}
         {% include "pipeline/_ft_field.html" with field=form.problem wide=True help="The problem this solves, and where the idea came from." %}
         {% include "pipeline/_ft_field.html" with field=form.details wide=True %}
         {% include "pipeline/_ft_field.html" with field=form.metrics wide=True help="How we will know it worked." %}

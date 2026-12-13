@@ -62,6 +62,26 @@
   }
   tabs.forEach(function (t) { t.addEventListener('click', function () { tab(t.dataset.ftTab); }); });
 
+  // Searchable checkbox lists (JTBD, Requirement from): typing narrows the list, ticks are kept, and the count shows how many are picked.
+  var pickerEls = Array.from(dlg.querySelectorAll('[data-ft-picker]'));
+  function pickers() {
+    pickerEls.forEach(function (p) {
+      var q = p.querySelector('[data-ft-picker-search]').value.trim().toLowerCase(), any = false;
+      p.querySelectorAll('[data-ft-picker-item]').forEach(function (l) {
+        var ok = !q || l.dataset.ftPickerItem.indexOf(q) >= 0;
+        l.hidden = !ok; if (ok) any = true;
+      });
+      p.querySelector('.ft-picker__none').hidden = any;
+      var n = p.querySelectorAll('input:checked').length;
+      p.querySelector('[data-ft-picked]').textContent = n ? n + ' selected' : '';
+    });
+  }
+  pickerEls.forEach(function (p) {
+    p.querySelector('[data-ft-picker-search]').addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+  });
+  form.addEventListener('input', pickers);
+  form.addEventListener('change', pickers);
+
   function field(name) { return form.elements[name]; }
   var LEVEL = { high: 3, medium: 2, low: 1 };
   function conditions() {
@@ -94,11 +114,14 @@
     if (f) {
       Object.keys(f).forEach(function (k) {
         var el = form.elements[k];
-        if (!el || k === 'id' || k === 'goals') return;
+        if (!el || k === 'id' || k === 'goals' || k === 'jtbds' || k === 'requested_by') return;
         if (el.type === 'checkbox') el.checked = !!f[k]; else el.value = f[k] === null ? '' : f[k];
       });
-      form.querySelectorAll('input[name="goals"]').forEach(function (c) { c.checked = f.goals.indexOf(Number(c.value)) >= 0; });
+      ['goals', 'jtbds', 'requested_by'].forEach(function (name) {
+        form.querySelectorAll('input[name="' + name + '"]').forEach(function (c) { c.checked = f[name].indexOf(Number(c.value)) >= 0; });
+      });
     }
+    pickers();
     dlg.querySelector('[data-ft-title]').textContent = f ? 'Edit feature' : 'Add feature';
     dlg.querySelector('[data-ft-submit]').textContent = f ? 'Save changes' : 'Add feature';
     var del = dlg.querySelector('[data-ft-delete]');
@@ -158,7 +181,7 @@
     dlg.querySelector('[data-ft-submit]').textContent = edit ? 'Save changes' : 'Add feature';
     var del0 = dlg.querySelector('[data-ft-delete]');
     if (edit) { del0.hidden = false; del0.formAction = dlg.dataset.ftDeleteUrl.replace(/0\/delete\/$/, edit.id + '/delete/'); }
-    conditions(); score();
+    conditions(); score(); pickers();
     var bad = dlg.querySelector('.field-error');
     tab(bad ? bad.closest('[data-ft-panel]').dataset.ftPanel : 'basics');
   } else {

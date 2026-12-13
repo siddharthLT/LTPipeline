@@ -1,7 +1,7 @@
 {% extends "app.html" %}
 {% load static %}
 {% block title %}Feature track · Lunartree{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/features.css' %}?v=3">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/features.css' %}?v=4">{% endblock %}
 {% block page_class %}page--usage page--features{% endblock %}
 {% block content %}
 <header class="thesis-head">
@@ -75,9 +75,11 @@
 
   <section data-ft-section="table" class="card usage__card" aria-label="Table" hidden>
     <div class="usage__scroll"><table class="rules-table ft-table">
-      <thead><tr><th>Priority</th><th>Feature</th><th>Area</th><th>Goals</th><th class="num">Effort</th><th>Status</th><th>Stages</th><th>Owner</th><th>Expected</th><th class="num">Score</th></tr></thead>
+      <thead><tr><th>JTBD</th><th>Requirement from</th><th>Priority</th><th>Feature</th><th>Area</th><th>Goals</th><th class="num">Effort</th><th>Status</th><th>Stages</th><th>Owner</th><th>Expected</th><th class="num">Score</th></tr></thead>
       <tbody>{% for f in features %}
         <tr class="ft-item ft-row" tabindex="0" role="button" data-id="{{ f.pk }}" data-priority="{{ f.priority }}" data-status="{{ f.status }}" data-area="{{ f.area }}" data-goals="{{ f.goal_ids }}" data-text="{{ f.search_text }}" aria-label="Edit {{ f.title }}">
+          <td class="ft-table__jtbd">{% for j in f.jtbd_list %}<span class="tag tag--outline" title="{{ j.name }}">J{{ j.number }}</span> {% endfor %}</td>
+          <td class="ft-table__from">{% for a in f.account_list %}{{ a.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
           <td>{% include "pipeline/_ft_priority.html" %}</td>
           <td class="ft-table__t">{{ f.title }}{% if f.blocked and f.status != 'live' %} <span class="tag ft-tag--blocked">Blocked</span>{% endif %}</td>
           <td>{{ f.area }}</td>
@@ -145,5 +147,5 @@
 
 {% include "pipeline/_ft_dialog.html" %}
 {{ features_json|json_script:"ft-data" }}
-<script src="{% static 'js/features.js' %}?v=3" defer></script>
+<script src="{% static 'js/features.js' %}?v=4" defer></script>
 {% endblock %}

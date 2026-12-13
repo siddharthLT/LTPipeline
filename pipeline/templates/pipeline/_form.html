@@ -13,7 +13,13 @@
     {% if form.intro %}<p class="field-help">{{ form.intro }}</p>{% endif %}
     {% if True %}
       {% for field in form %}
-      {% if field.field.widget.input_type == 'checkbox' %}
+      {% if field.field.widget.allow_multiple_selected and field.field.widget.input_type == 'checkbox' %}
+      <div>
+        <span class="field-label">{{ field.label }}</span>
+        <div class="check-list">{% for c in field %}<label class="check-row">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
+        {% for e in field.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+      </div>
+      {% elif field.field.widget.input_type == 'checkbox' %}
       <div>
         <label class="check-row">{{ field }}<span>{{ field.label }}</span></label>
       </div>

@@ -357,6 +357,21 @@ class Task(models.Model):
         ordering = ['done', models.F('due_date').asc(nulls_last=True), 'id']
 
 
+class AccountRequirement(models.Model):
+    """Something an account asked for, the jobs to be done it ties to, and (once sent) the roadmap feature made from it."""
+    account = models.ForeignKey(Account, on_delete=models.CASCADE, related_name='requirements')
+    requirement = models.TextField('Requirement asked')
+    jtbds = models.ManyToManyField('FeatureJTBD', blank=True, related_name='requirements', verbose_name='Tied to JTBD')
+    feature = models.ForeignKey('Feature', null=True, blank=True, on_delete=models.SET_NULL, related_name='from_requirements')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+
+    def __str__(self):
+        return self.requirement[:60]
+
+
 # --- Usage playbook: what healthy usage looks like at each stage, and where to gate or guide ---
 class UsageStage(models.Model):
     order = models.PositiveSmallIntegerField(unique=True)
@@ -701,6 +716,19 @@ class FeatureGoal(models.Model):
         return '%s: %s' % (self.code, self.name)
 
 
+class FeatureJTBD(models.Model):
+    """A job to be done that BioLens addresses (the JTBD sheet). A feature can serve several."""
+    number = models.PositiveSmallIntegerField(unique=True)
+    name = models.CharField(max_length=200)
+
+    class Meta:
+        ordering = ['number']
+        verbose_name = 'JTBD'
+
+    def __str__(self):
+        return '%d. %s' % (self.number, self.name)
+
+
 class Feature(models.Model):
     PRIORITIES = [('high', 'High'), ('medium', 'Medium'), ('low', 'Low')]
     STATUSES = [('not_started', 'Not started'), ('under_development', 'Under Development'), ('partially_done', 'Partially Done'),
@@ -713,6 +741,8 @@ class Feature(models.Model):
     LEVEL_POINTS = {'high': 3, 'medium': 2, 'low': 1}  # impact and confidence count as 3, 2, 1 in the RICE score
 
     # what it is
+    jtbds = models.ManyToManyField(FeatureJTBD, blank=True, related_name='features', verbose_name='JTBD')
+    requested_by = models.ManyToManyField('Account', blank=True, related_name='requested_features', verbose_name='Requirement from')
     title = models.CharField(max_length=300)
     area = models.CharField(max_length=120, help_text='The product area it belongs to, e.g. Agent Tools')
     priority = models.CharField(max_length=6, choices=PRIORITIES, blank=True)

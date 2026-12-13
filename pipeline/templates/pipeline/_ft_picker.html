@@ -1,0 +1,10 @@
+{% comment %}A searchable checkbox list for a many-to-many field. Pass field, label, placeholder.{% endcomment %}
+<div class="ft-field ft-field--wide ft-picker" data-ft-picker>
+  <span class="field-label" id="{{ field.auto_id }}-label">{{ label }} <span class="t-meta mono" data-ft-picked></span></span>
+  <input type="search" class="field__input field__input--plain ft-picker__search" placeholder="{{ placeholder }}" aria-label="Search {{ label }}" autocomplete="off" data-ft-picker-search>
+  <div class="ft-picker__list" role="group" aria-labelledby="{{ field.auto_id }}-label">
+    {% for c in field %}<label class="ft-chip" data-ft-picker-item="{{ c.choice_label|lower }}">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% empty %}{% endfor %}
+    <p class="t-meta ft-picker__none" hidden>No match.</p>
+  </div>
+  {% for e in field.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+</div>
