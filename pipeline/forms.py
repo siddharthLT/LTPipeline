@@ -3,7 +3,7 @@ import re
 from django import forms
 
 from accounts.models import User
-from .models import MEETING_PARTS, Account, Feature, FeatureGoal, MeetingNote, SentEmail, Task, TimelineEvent, UsageStage, normalize_domain
+from .models import MEETING_PARTS, Account, AccountRequirement, Feature, FeatureGoal, FeatureJTBD, MeetingNote, SentEmail, Task, TimelineEvent, UsageStage, normalize_domain
 from .stages import CRITERIA
 
 DOMAIN_RE = re.compile(r'^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$')
@@ -171,6 +171,20 @@ class ActionForm(StyledModelForm):
                    'owner': forms.TextInput(attrs={'placeholder': 'Siddharth'}), 'due_date': DateInput()}
 
 
+class RequirementForm(StyledModelForm):
+    class Meta:
+        model = AccountRequirement
+        fields = ['requirement', 'jtbds']
+        labels = {'requirement': 'Requirement asked', 'jtbds': 'Tied to JTBD'}
+        widgets = {'requirement': forms.Textarea(attrs={'rows': 3, 'placeholder': 'What they asked for, in their words'}),
+                   'jtbds': forms.CheckboxSelectMultiple}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['jtbds'].widget.attrs.pop('class', None)
+        self.fields['jtbds'].queryset = FeatureJTBD.objects.all()
+
+
 # --- Deal snapshot, short thesis, commercial path: small forms built from a field spec ---
 def section_form(spec, intro=''):
     """spec: (field, label, kind, hint). kind is text | area | bullets | date | check."""
@@ -261,12 +275,12 @@ class FeatureForm(StyledModelForm):
 
     class Meta:
         model = Feature
-        fields = ['title', 'area', 'priority', 'goals', 'effort_days', 'status', 'problem', 'details', 'metrics', 'source', 'owner',
+        fields = ['jtbds', 'requested_by', 'title', 'area', 'priority', 'goals', 'effort_days', 'status', 'problem', 'details', 'metrics', 'source', 'owner',
                   'start_date', 'expected_release', 'dependencies', 'risks', 'design_status', 'dev_status', 'qa_status', 'blocked',
                   'blocker_notes', 'reach', 'impact', 'confidence', 'actual_release', 'review_status', 'impact_assessment',
                   'communicated', 'iteration_needed', 'next_steps']
         widgets = {
-            'goals': forms.CheckboxSelectMultiple,
+            'goals': forms.CheckboxSelectMultiple, 'jtbds': forms.CheckboxSelectMultiple, 'requested_by': forms.CheckboxSelectMultiple,
             'start_date': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'expected_release': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'actual_release': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
@@ -289,6 +303,9 @@ class FeatureForm(StyledModelForm):
         self.fields['area'].widget.attrs.pop('list', None)
         self.fields['goals'].widget.attrs.pop('class', None)
         self.fields['goals'].queryset = FeatureGoal.objects.all()
+        for name, qs in (('jtbds', FeatureJTBD.objects.all()), ('requested_by', Account.objects.order_by('name'))):
+            self.fields[name].widget.attrs.pop('class', None)
+            self.fields[name].queryset = qs
         for name in ('priority', 'impact', 'confidence', 'source', 'review_status', 'reach'):
             self.fields[name].choices = [('', 'Choose…')] + [c for c in self.fields[name].choices if c[0] != '']
         self.fields['priority'].required = True

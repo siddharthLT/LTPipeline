@@ -127,3 +127,9 @@
 .ft-score { align-self: end; }
 .ft-score__n { display: block; font-size: var(--fs-display); line-height: var(--lh-display); color: var(--teal-deep); }
 @media (max-width: 560px) { .ft-panel { grid-template-columns: 1fr; } }
+
+/* searchable checkbox lists in the dialog (JTBD, Requirement from) */
+.ft-picker__search { margin-bottom: var(--s-2); }
+.ft-picker__list { display: flex; flex-wrap: wrap; gap: var(--s-2); max-height: 168px; overflow-y: auto; padding: 2px; }
+.ft-table__jtbd { white-space: nowrap; }
+.ft-table__from { min-width: 140px; max-width: 240px; }

@@ -1,6 +1,6 @@
 from django.contrib import admin, messages
 
-from .models import Account, DigestRecipient, Feature, FeatureGoal, UsageAlias, UsageDigestRecipient, UsageExclusion
+from .models import Account, DigestRecipient, Feature, FeatureGoal, FeatureJTBD, UsageAlias, UsageDigestRecipient, UsageExclusion
 
 admin.site.register(Account)
 
@@ -9,6 +9,12 @@ admin.site.register(Account)
 class FeatureGoalAdmin(admin.ModelAdmin):
     """The goals a feature can serve (G0 to G6). Add or rename them here and they appear in the Feature track dialog."""
     list_display = ('code', 'name')
+
+
+@admin.register(FeatureJTBD)
+class FeatureJTBDAdmin(admin.ModelAdmin):
+    """The jobs to be done BioLens addresses. Add or rename them here and they appear in the Feature track dialog."""
+    list_display = ('number', 'name')
 
 
 @admin.register(Feature)

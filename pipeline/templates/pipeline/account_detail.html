@@ -28,6 +28,7 @@
 <nav class="toc" aria-label="On this page">
   <ul class="toc__list">
     <li><a href="#deal" class="toc__a toc__a--key">Deal snapshot</a></li>
+    <li><a href="#jtbd" class="toc__a toc__a--key">JTBD for this account</a></li>
     <li><a href="#thesis" class="toc__a toc__a--key">Thesis in short</a></li>
     <li class="toc__sep" aria-hidden="true">Full buying thesis</li>
     <li><a href="#company" class="toc__a"><span class="mono">1</span>Company</a></li>
@@ -168,6 +169,34 @@
       <p class="t-muted">Waiting for you: the exact next actions, who owns each, and the date.</p>
       {% endif %}
     </div>
+  </div>
+</section>
+
+{# ===== JTBD for this account ===== #}
+<section class="sec card" id="jtbd">
+  <header class="sec__head">
+    <h2 class="t-h3">JTBD for this account</h2>
+    <span class="t-meta">What they asked for, and the jobs it ties to</span>
+  </header>
+  <div class="sec__body">
+    <div class="table-scroll">
+      <table class="stage-table">
+        <thead><tr><th>Requirement asked</th><th>Tied to JTBD</th><th>Feature tracker</th><th></th></tr></thead>
+        <tbody>
+        {% for r in account.requirements.all %}
+          <tr>
+            <td>{{ r.requirement|linebreaksbr }}</td>
+            <td>{% for j in r.jtbds.all %}<span class="tag tag--outline" title="{{ j.name }}">J{{ j.number }}</span> {{ j.name }}{% if not forloop.last %}<br>{% endif %}{% empty %}<span class="t-muted">&mdash;</span>{% endfor %}</td>
+            <td class="nowrap">{% if r.feature_id %}<a class="btn btn--ghost btn--sm" href="{% url 'pipeline:features' %}">In feature tracker</a>{% else %}<button type="button" class="btn btn--ghost btn--sm" data-toggle-url="{% url 'pipeline:requirement_to_feature' account.pk r.pk %}">Add to feature tracker</button>{% endif %}</td>
+            <td><button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:item_edit' account.pk 'requirement' r.pk %}" aria-label="Edit requirement">{% include "partials/pen.html" %}</button></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4" class="t-muted">Nothing yet. Add what this account has asked for and tie it to the jobs it serves.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p><button type="button" class="btn btn--ghost btn--sm" data-edit-url="{% url 'pipeline:item_new' account.pk 'requirement' %}">{% include "partials/plus.html" %} Add requirement</button></p>
   </div>
 </section>
 

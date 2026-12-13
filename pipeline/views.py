@@ -10,8 +10,8 @@ from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .forms import (SNAPSHOT_FORMS, AccountForm, ActionForm, CompanyForm, EmailForm, EventForm, IcpForm, MeetingForm, OverviewForm,
-                    ProfileForm, StageEditForm, UsageStageForm, meeting_part_form)
-from .models import MEETING_PARTS, SEGMENTS, Account, MeetingNote, SentEmail, StageProgress, Task, TimelineEvent, UsageStage
+                    ProfileForm, RequirementForm, StageEditForm, UsageStageForm, meeting_part_form)
+from .models import MEETING_PARTS, SEGMENTS, Account, AccountRequirement, Feature, MeetingNote, SentEmail, StageProgress, Task, TimelineEvent, UsageStage
 from . import exports
 from .forecast import build as build_forecast, advisor_names
 from .stages import CRITERIA, PATH, STAGE_DAYS, STAGE_NAMES, STAGE_WEIGHTS, STAGES, USAGE_CHECKS
@@ -29,6 +29,7 @@ ITEMS = {
     'event': (TimelineEvent, EventForm, 'timeline entry', 'timeline'),
     'email': (SentEmail, EmailForm, 'sent email', 'timeline'),
     'action': (Task, ActionForm, 'next action', 'next-actions'),
+    'requirement': (AccountRequirement, RequirementForm, 'requirement', 'jtbd'),
 }
 
 
@@ -102,7 +103,7 @@ def _other_people(account):
 
 @login_required
 def account_detail(request, pk):
-    account = get_object_or_404(Account.objects.prefetch_related('stage_progress', 'tasks'), pk=pk)
+    account = get_object_or_404(Account.objects.prefetch_related('stage_progress', 'tasks', 'requirements__jtbds', 'requirements__feature'), pk=pk)
     today = datetime.date.today()
     schedule = account.schedule()
     path = account.path_steps()
@@ -206,6 +207,20 @@ def delete_item(request, pk, kind, item_id):
     model, _, _, anchor = ITEMS[kind]
     get_object_or_404(model, pk=item_id, account_id=pk).delete()
     return JsonResponse({'ok': True, 'anchor': anchor})
+
+
+@login_required
+@require_POST
+def requirement_to_feature(request, pk, item_id):
+    """Add a requirement to the feature tracker: a feature that says who asked and which jobs it ties to, left for triage."""
+    req = get_object_or_404(AccountRequirement, pk=item_id, account_id=pk)
+    if req.feature_id is None:
+        feature = Feature.objects.create(title=' '.join(req.requirement.split())[:300], area='To triage', problem=req.requirement)
+        feature.requested_by.add(req.account)
+        feature.jtbds.set(req.jtbds.all())
+        req.feature = feature
+        req.save(update_fields=['feature'])
+    return JsonResponse({'ok': True, 'anchor': 'jtbd'})
 
 
 @login_required

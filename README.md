@@ -106,7 +106,7 @@ The score is the sum of completed stage weights: stages 1 to 4 count 5% each, st
 | `UsageInsight` | tab, days, content, generated_by, generated_at |
 | `DigestRecipient` | email, name, active |
 | `InternalDoc` | title, note, html |
-| `Feature` | title, area, priority, goals, effort_days, status, problem, details, metrics, source, owner, start_date, expected_release, dependencies, risks, design_status, dev_status, qa_status, blocked, blocker_notes, reach, impact, confidence, actual_release, review_status, impact_assessment, communicated, iteration_needed, next_steps |
+| `Feature` | jtbds (many `FeatureJTBD`), requested_by (many `Account`), title, area, priority, goals, effort_days, status, problem, details, metrics, source, owner, start_date, expected_release, dependencies, risks, design_status, dev_status, qa_status, blocked, blocker_notes, reach, impact, confidence, actual_release, review_status, impact_assessment, communicated, iteration_needed, next_steps |
 | `FeatureGoal` | code, name (G0 to G6, edited in the admin) |
 
 ### Customer portal responses

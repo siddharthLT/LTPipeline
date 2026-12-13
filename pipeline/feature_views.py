@@ -19,8 +19,8 @@ BOARD = [('not_started', 'Not started'), ('under_development', 'Under Developmen
 
 def _as_dict(f):
     """What the dialog needs to fill itself in for editing."""
-    out = {name: getattr(f, name) for name in FeatureForm.Meta.fields if name not in ('goals', 'owner', 'start_date', 'expected_release', 'actual_release', 'effort_days')}
-    out.update(id=f.pk, goals=[g.pk for g in f.goals.all()], owner=f.owner_id or '', effort_days=str(f.effort_days) if f.effort_days is not None else '',
+    out = {name: getattr(f, name) for name in FeatureForm.Meta.fields if name not in ('goals', 'jtbds', 'requested_by', 'owner', 'start_date', 'expected_release', 'actual_release', 'effort_days')}
+    out.update(id=f.pk, goals=[g.pk for g in f.goals.all()], jtbds=[j.pk for j in f.jtbds.all()], requested_by=[a.pk for a in f.requested_by.all()], owner=f.owner_id or '', effort_days=str(f.effort_days) if f.effort_days is not None else '',
                reach=f.reach or '', score=f.score,
                **{d: getattr(f, d).isoformat() if getattr(f, d) else '' for d in ('start_date', 'expected_release', 'actual_release')})
     return out
@@ -93,12 +93,15 @@ def sort_key(f):
 
 def _page(request, form=None, editing=None):
     today = datetime.date.today()
-    features = list(Feature.objects.select_related('owner').prefetch_related('goals'))
+    features = list(Feature.objects.select_related('owner').prefetch_related('goals', 'jtbds', 'requested_by'))
     features.sort(key=sort_key)
     for f in features:
         f.goal_list = list(f.goals.all())
         f.goal_ids = ','.join(str(g.pk) for g in f.goal_list)
-        f.search_text = ' '.join([f.title, f.area, f.owner.email if f.owner else '', f.details, f.problem]).lower()
+        f.jtbd_list = list(f.jtbds.all())
+        f.account_list = sorted(f.requested_by.all(), key=lambda a: a.name.lower())
+        f.search_text = ' '.join([f.title, f.area, f.owner.email if f.owner else '', f.details, f.problem,
+                                  *(j.name for j in f.jtbd_list), *(a.name for a in f.account_list)]).lower()
     counts = {}
     for f in features:
         counts[f.status] = counts.get(f.status, 0) + 1
