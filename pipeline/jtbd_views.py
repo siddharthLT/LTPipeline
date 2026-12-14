@@ -5,6 +5,19 @@ from django.shortcuts import render
 from .models import Account, AccountRequirement, FeatureJTBD
 
 
+def open_client_requirements():
+    """[(account, [open requirements])] for clients (100% in the tracker) with at least one requirement not yet marked complete."""
+    out = []
+    for a in Account.objects.prefetch_related('stage_progress', 'requirements__jtbds'):
+        if a.score < 100:
+            continue
+        reqs = [r for r in a.requirements.all() if not r.done]
+        if reqs:
+            out.append((a, reqs))
+    out.sort(key=lambda r: (-len(r[1]), r[0].name.lower()))
+    return out
+
+
 def jtbd_demand():
     """One row per JTBD with the accounts that tied a requirement to it. A client is an account at 100% in the pipeline tracker;
     everything below that is pipeline. Demand counts accounts, not requirements, so one chatty account cannot tip the order."""

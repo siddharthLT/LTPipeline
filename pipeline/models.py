@@ -398,10 +398,11 @@ class AccountRequirement(models.Model):
     requirement = models.TextField('Requirement asked')
     jtbds = models.ManyToManyField('FeatureJTBD', blank=True, related_name='requirements', verbose_name='Tied to JTBD')
     feature = models.ForeignKey('Feature', null=True, blank=True, on_delete=models.SET_NULL, related_name='from_requirements')
+    done = models.BooleanField(default=False, db_default=False)  # we delivered what they asked for
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['id']
+        ordering = ['done', 'id']
 
     def __str__(self):
         return self.requirement[:60]

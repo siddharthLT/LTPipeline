@@ -153,3 +153,7 @@
 .block__ico .ico { width: 16px; height: 16px; }
 .snapshot .block__ico { color: rgba(255, 255, 255, 0.78); }
 @media (max-width: 560px) { .sec__ico { width: 26px; height: 26px; } .sec__ico .ico { width: 16px; height: 16px; } }
+
+/* A requirement we have delivered: dimmed and struck through, so the open ones stand out */
+.req-done td:not(:nth-child(4)):not(:nth-child(5)) { color: var(--ink-2); }
+.req-done td:first-child { text-decoration: line-through; text-decoration-color: var(--ink-3); }

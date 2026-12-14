@@ -1,4 +1,4 @@
-"""The pipeline digest email: accounts above 25% probability (each with a buying-thesis button) and the ten most recent open actions."""
+"""The pipeline digest email: accounts above 25% probability (each with a buying-thesis button), the pilot questions still open on accounts past the demo, and the ten most recent open actions."""
 import datetime
 import json
 import os
@@ -29,7 +29,22 @@ def gather(today=None):
                       key=lambda a: (-a.score, a.name.lower()))
     tasks = [t for t in Task.objects.filter(done=False).select_related('account').prefetch_related('account__stage_progress').order_by('-created_at', '-id')
              if t.account.score < 100]  # score 100 = already a client, so not pipeline
-    return {'accounts': accounts, 'tasks': tasks[:TOP_ACTIONS], 'open_total': len(tasks), 'overdue': sum(1 for t in tasks if t.due_date and t.due_date < today), 'today': today}
+    return {'accounts': accounts, 'pilot': pilot_open(), 'tasks': tasks[:TOP_ACTIONS], 'open_total': len(tasks), 'overdue': sum(1 for t in tasks if t.due_date and t.due_date < today), 'today': today}
+
+
+def pilot_open():
+    """[(account, [open pilot questions])] for accounts not yet at 100% whose Pilot tab is open (step 8, Demo, done) and that still have
+    a question unanswered. Fullest gaps first, then the likelier deals."""
+    out = []
+    for a in Account.objects.prefetch_related('stage_progress'):
+        if a.score >= 100 or not a.demo_done:
+            continue
+        answers = a.pilot_answers(a.schedule()[11])
+        missing = [q for q in answers if not q['filled']]
+        if missing:
+            out.append((a, missing, len(answers)))
+    out.sort(key=lambda r: (-len(r[1]), -r[0].score, r[0].name.lower()))
+    return out
 
 
 def _button(href, label, solid=True, small=False):
@@ -76,7 +91,7 @@ def render(data=None, name=''):
     """(subject, html, text)."""
     data = data or gather()
     base, today = base_url(), data['today']
-    accounts, tasks = data['accounts'], data['tasks']
+    accounts, tasks, pilot = data['accounts'], data['tasks'], data.get('pilot', [])
     subject = 'Pipeline digest · %d account%s above %d%% · %s' % (len(accounts), '' if len(accounts) == 1 else 's', MIN_SCORE, today.strftime('%b %-d'))
 
     cards = []
@@ -94,6 +109,19 @@ def render(data=None, name=''):
                'stage': _pill(escape(a.furthest_stage_name), TEAL_50, TEAL), 'track': _track(a.done_stages), 'score': a.score,
                'btn': _button('%s/accounts/%d/' % (base, a.pk), 'Buying thesis', small=True)})
     accounts_html = ''.join(cards) or '<tr><td style="padding:14px 0;font-size:14px;color:%s;font-family:%s;">No accounts are above %d%% yet.</td></tr>' % (INK_2, FONT, MIN_SCORE)
+
+    pcards = []
+    for a, missing, total in pilot:
+        qs = ''.join('<div style="font-size:13px;color:%s;line-height:1.45;padding:2px 0;"><span style="color:%s;font-weight:700;">%02d</span>&nbsp; %s</div>' % (INK, TEAL, q['num'], escape(q['q'])) for q in missing)
+        pcards.append(
+            '<tr><td style="padding:0 0 10px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %(line)s;border-radius:14px;"><tr>'
+            '<td valign="top" style="padding:16px;font-family:%(font)s;"><div style="font-size:16px;font-weight:700;color:%(ink)s;">%(name)s</div>'
+            '<div style="margin:6px 0 8px;">%(pill)s</div>%(qs)s</td>'
+            '<td align="right" valign="middle" style="padding:16px 16px 16px 0;white-space:nowrap;">%(btn)s</td></tr></table></td></tr>'
+            % {'line': LINE, 'font': FONT, 'ink': INK, 'name': escape(a.name), 'qs': qs,
+               'pill': _pill('%d of %d answered &middot; %d%%' % (total - len(missing), total, a.score), TEAL_50, TEAL),
+               'btn': _button('%s/accounts/%d/#t-pilot' % (base, a.pk), 'Answer now', small=True)})
+    pilot_html = ''.join(pcards) or '<tr><td style="padding:14px 0;font-size:14px;color:%s;font-family:%s;">Every account past the demo has answered all eight pilot questions.</td></tr>' % (INK_2, FONT)
 
     items = []
     for i, t in enumerate(tasks, 1):
@@ -128,21 +156,29 @@ def render(data=None, name=''):
 <div style="font-size:20px;font-weight:700;color:%(ink)s;margin-top:6px;">Above %(min)d%% probability</div></td></tr>
 <tr><td style="padding:0 32px 6px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(accounts)s</table></td></tr>
 <tr><td style="padding:24px 32px 12px;font-family:%(font)s;">
+<div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%(teal)s;">Before the pilot starts</div>
+<div style="font-size:20px;font-weight:700;color:%(ink)s;margin-top:6px;">Pilot questions still open</div>
+<div style="font-size:13px;color:%(ink2)s;margin-top:4px;">Accounts that have had the demo and are not yet clients.</div></td></tr>
+<tr><td style="padding:0 32px 6px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(pilot)s</table></td></tr>
+<tr><td style="padding:24px 32px 12px;font-family:%(font)s;">
 <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%(teal)s;">Most recent</div>
 <div style="font-size:20px;font-weight:700;color:%(ink)s;margin-top:6px;">Top %(top)d open actions</div></td></tr>
 <tr><td style="padding:0 32px 6px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(actions)s</table></td></tr>
 <tr><td align="center" style="padding:14px 32px 34px;font-family:%(font)s;">%(all)s%(more)s</td></tr>
 <tr><td style="background:%(tint)s;padding:16px 32px;font-family:%(font)s;font-size:11px;color:%(ink2)s;line-height:1.5;">Lunartree internal &middot; pipeline tracker. Probability is the share of deal stages done. Accounts that have reached 100%% are left out.</td></tr>
 </table></td></tr></table></body></html>''' % {
-        'subject': escape(subject), 'pre': escape('%d accounts above %d%% and your %d newest open actions' % (len(accounts), MIN_SCORE, len(tasks))),
+        'subject': escape(subject), 'pre': escape('%d accounts above %d%%, %d with pilot questions open, and your %d newest open actions' % (len(accounts), MIN_SCORE, len(pilot), len(tasks))),
         'line': LINE, 'teal': TEAL, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'tint': TEAL_50, 'min': MIN_SCORE, 'top': TOP_ACTIONS,
         'hello': 'Hi %s' % escape(name.split()[0]) if name else 'Your pipeline today', 'date': today.strftime('%A, %B %-d'),
         'stats': _stat(len(accounts), 'above %d%%' % MIN_SCORE) + _stat(data['open_total'], 'open actions') + _stat(data['overdue'], 'overdue', '#B42318' if data['overdue'] else TEAL),
-        'accounts': accounts_html, 'actions': actions_html, 'all': _button(base + '/actions/', 'See all actions'),
+        'accounts': accounts_html, 'pilot': pilot_html, 'actions': actions_html, 'all': _button(base + '/actions/', 'See all actions'),
         'more': ('<div style="font-size:12px;color:%s;margin-top:12px;">+ %d more open action%s on the actions page</div>' % (INK_2, more, '' if more == 1 else 's')) if more > 0 else ''}
 
     lines = ['Pipeline digest · %s' % today.strftime('%A, %b %-d'), '', 'Accounts above %d%% probability' % MIN_SCORE]
     lines += ['- %s (%d%%, %s): %s/accounts/%d/' % (a.name, a.score, a.furthest_stage_name, base, a.pk) for a in accounts]
+    lines += ['', 'Pilot questions still open']
+    for a, missing, total in pilot:
+        lines += ['- %s (%d of %d answered): %s' % (a.name, total - len(missing), total, '; '.join('%02d %s' % (q['num'], q['q']) for q in missing)), '  Answer now: %s/accounts/%d/#t-pilot' % (base, a.pk)]
     lines += ['', 'Top %d open actions' % TOP_ACTIONS]
     lines += ['- %s: %s%s%s' % (t.account.name, t.title, ' (%s)' % t.owner if t.owner else '', ' due %s' % t.due_date.strftime('%b %-d') if t.due_date else '') for t in tasks]
     lines += ['', 'See all actions: %s/actions/' % base]
