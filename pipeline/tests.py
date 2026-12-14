@@ -1876,3 +1876,68 @@ class JtbdPriorityTests(Base):
     @override_settings(APP_MODE='usage')
     def test_usage_sidebar_links_to_it(self):
         self.assertContains(self.client.get(reverse('pipeline:jtbd_priority')), reverse('pipeline:jtbd_priority'))
+
+
+class DigestPilotJtbdTests(Base):
+    """The pipeline digest lists open pilot questions; the usage digest lists open client JTBD work. Both link back to the account."""
+    def setUp(self):
+        super().setUp()
+        from .models import AccountRequirement, FeatureJTBD
+        self.j = FeatureJTBD.objects.get_or_create(number=1, defaults={'name': 'Find new leads'})[0]
+        self.account.delete()
+        self.open_pilot = Account.objects.create(name='Pilot Open Co', domain='po.com')
+        self.finish_demo(self.open_pilot)
+        self.no_demo = Account.objects.create(name='No Demo Co', domain='nd.com')
+        self.client_acct = Account.objects.create(name='Client Co', domain='cc.com')
+        StageProgress.objects.filter(account=self.client_acct).update(done=True)
+        self.pipe_req = AccountRequirement.objects.create(account=self.open_pilot, requirement='Pipeline ask')
+        self.pipe_req.jtbds.set([self.j])
+        self.open_req = AccountRequirement.objects.create(account=self.client_acct, requirement='Open client ask')
+        self.open_req.jtbds.set([self.j])
+        self.done_req = AccountRequirement.objects.create(account=self.client_acct, requirement='Finished client ask', done=True)
+
+    def test_pipeline_digest_lists_open_pilot_questions_with_answer_now(self):
+        from pipeline import digest_email as de
+        data = de.gather()
+        self.assertEqual([a.name for a, _, _ in data['pilot']], ['Pilot Open Co'])  # not the account without a demo, not the client
+        subject, html, text = de.render(data)
+        self.assertIn('Pilot questions still open', html)
+        self.assertIn('/accounts/%d/#t-pilot' % self.open_pilot.pk, html)
+        self.assertIn('Answer now', html)
+        self.assertNotIn('No Demo Co', html)
+        self.assertIn('0 of 8 answered', html)
+
+    def test_answered_pilot_leaves_the_digest(self):
+        from pipeline import digest_email as de
+        Account.objects.filter(pk=self.open_pilot.pk).update(
+            pilot_point_a='a', pilot_point_b='b', pilot_metric='c', buying_first='d', expected_credits='e',
+            annual_date=datetime.date(2027, 1, 1), annual_value='$1', buyer='who')
+        self.assertEqual(de.gather()['pilot'], [])
+
+    def test_usage_digest_shows_only_clients_open_jtbd_work_and_chart(self):
+        from pipeline import usage_digest_email as ud
+        j = ud.jtbd_section()
+        self.assertEqual([a.name for a, _ in j['open']], ['Client Co'])
+        self.assertEqual([r.requirement for r in j['open'][0][1]], ['Open client ask'])  # the completed one is not open
+        self.assertEqual([(r['jtbd'].number, r['c']) for r in j['chart']], [(1, 1)])      # the pipeline account does not count
+        html = ud._jtbd_html(j)
+        self.assertIn('Mark complete', html)
+        self.assertIn('/accounts/%d/#t-jtbd' % self.client_acct.pk, html)
+        self.assertNotIn('Pipeline ask', html)
+        self.assertNotIn('Pilot Open Co', html)
+
+    def test_mark_complete_toggles_a_requirement(self):
+        url = reverse('pipeline:requirement_toggle', args=[self.client_acct.pk, self.open_req.pk])
+        self.assertEqual(self.client.post(url).status_code, 200)
+        self.open_req.refresh_from_db()
+        self.assertTrue(self.open_req.done)
+        self.client.post(url)
+        self.open_req.refresh_from_db()
+        self.assertFalse(self.open_req.done)
+        self.assertEqual(self.client.get(url).status_code, 405)
+
+    def test_account_page_shows_the_mark_complete_button(self):
+        self.finish_demo(self.client_acct)
+        r = self.client.get(reverse('pipeline:account_detail', args=[self.client_acct.pk]))
+        self.assertContains(r, 'Mark complete')
+        self.assertContains(r, 'Done &middot; Reopen')

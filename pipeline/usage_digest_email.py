@@ -11,7 +11,7 @@ from collections import defaultdict
 from html import escape
 
 from . import posthog
-from .digest_email import FONT, INK, INK_2, INK_3, LINE, TEAL, TEAL_50, SendError, _button, _pill, send
+from .digest_email import responsive, _logo, FONT, INK, INK_2, INK_3, LINE, TEAL, TEAL_50, SendError, _button, _pill, send
 from .models import Account, UsageDigestRecipient
 
 NIGHT, TEAL_MARK, TEAL_300, TEAL_200, ORANGE = '#02393B', '#078E93', '#67C8CC', '#A9EBEE', '#DC5800'
@@ -46,7 +46,27 @@ def event_rows():
 def gather(now=None):
     now = now or datetime.datetime.now(datetime.timezone.utc)
     accounts = list(Account.objects.prefetch_related('stage_progress'))
-    return build(event_rows(), posthog.recordings(15), accounts, now)
+    data = build(event_rows(), posthog.recordings(15), accounts, now)
+    data['jtbd'] = jtbd_section()
+    return data
+
+
+def jtbd_section():
+    """What clients (100% in the tracker) have asked for, by job. `chart` is every JTBD a client wants, most wanted first. Each open requirement
+    is filed once, under the most wanted JTBD it ties to, so the email reads as a ranked list of jobs with the work still open beneath each."""
+    from .jtbd_views import jtbd_demand, open_client_requirements
+    rows, _ = jtbd_demand()
+    asked = [r for r in rows if r['c']]
+    rank = {r['jtbd'].pk: i for i, r in enumerate(asked)}
+    open_by_account = open_client_requirements()
+    for r in asked:
+        r['items'] = []
+    for acct, reqs in open_by_account:
+        for req in reqs:
+            tied = [j for j in req.jtbds.all() if j.pk in rank]
+            if tied:
+                asked[min(rank[j.pk] for j in tied)]['items'].append((acct, req))
+    return {'open': open_by_account, 'chart': asked, 'top': max([r['c'] for r in asked] + [1])}
 
 
 def build(rows, recordings, accounts, now):
@@ -294,6 +314,59 @@ def _account_row(o, peak, names):
                'bar': bar, 'who': escape(who), 'did': did})
 
 
+def _clip(text, n=120):
+    text = ' '.join(text.split())
+    return text if len(text) <= n else text[:n].rsplit(' ', 1)[0].rstrip(',;:(') + '…'
+
+
+def _jtbd_html(j):
+    """Client demand by job, the first thing in the email. One ranked list: each JTBD with how many clients want it, a bar, and the open
+    requirements filed under it, each with a Mark complete link to that account's JTBD section. Tables and coloured cells only."""
+    if not j:
+        return ''
+    base = pipeline_url()
+    n_open = sum(len(r) for _, r in j['open'])
+    with_work = [r for r in j['chart'] if r['items']]
+    quiet = [r for r in j['chart'] if not r['items']]
+    head = ('<tr><td style="padding:28px 32px 20px;font-family:%s;"><div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%s;">Clients</div>'
+            '<div style="font-size:22px;font-weight:700;color:%s;margin-top:6px;line-height:1.25;">What clients want, by job</div>'
+            '<div style="font-size:13px;color:%s;margin-top:6px;line-height:1.5;"><b style="color:%s;">%d</b> open requirement%s from <b style="color:%s;">%d</b> client%s, filed under the job they serve. Ranked by how many clients want it.</div></td></tr>'
+            % (FONT, TEAL, INK, INK_2, INK, n_open, '' if n_open == 1 else 's', INK, len(j['open']), '' if len(j['open']) == 1 else 's'))
+    blocks = []
+    for r in j['chart']:
+        if not r['items']:
+            continue
+        w = max(round(100 * r['c'] / j['top']), 5)
+        items = ''.join(
+            '<tr><td style="padding:14px 0;%s">'
+            '<div style="font-family:%s;font-size:14px;color:%s;line-height:1.55;">%s</div>'
+            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="margin-top:9px;"><tr>'
+            '<td valign="middle" style="padding-right:8px;width:30px;">%s</td>'
+            '<td valign="middle" style="font-family:%s;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:%s;">%s</td>'
+            '<td valign="middle" align="right" style="white-space:nowrap;font-family:%s;font-size:13px;font-weight:700;">'
+            '<a href="%s/accounts/%d/#t-jtbd" style="color:%s;text-decoration:none;">Mark complete&nbsp;&rarr;</a></td></tr></table></td></tr>'
+            % ('border-top:1px solid #EEF2F2;' if i else '', FONT, INK, escape(_clip(q.requirement, 140)), _logo(a, 22), FONT, TEAL, escape(a.name), FONT, escape(base), a.pk, TEAL)
+            for i, (a, q) in enumerate(r['items']))
+        blocks.append(
+            '<tr><td style="padding:0;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border-top:1px solid %(line)s;"><tr>'
+            '<td class="stack stack-j" width="230" valign="top" style="padding:24px 24px 12px 0;font-family:%(font)s;">'
+            '<div style="font-size:12px;font-weight:700;color:%(ink3)s;">J%(n)d</div>'
+            '<div style="font-size:17px;font-weight:700;color:%(ink)s;line-height:1.3;margin-top:3px;">%(name)s</div>'
+            '<div style="font-size:12px;color:%(ink2)s;font-weight:600;margin:8px 0 7px;">%(c)d client%(pl)s want this</div>'
+            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#EDF2F2;border-radius:3px;"><tr>'
+            '<td width="%(w)d%%" style="background:%(teal)s;border-radius:3px;height:5px;font-size:0;line-height:0;">&nbsp;</td><td style="font-size:0;line-height:0;">&nbsp;</td></tr></table></td>'
+            '<td class="stack" valign="top" style="padding:10px 0 6px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(items)s</table></td></tr></table></td></tr>'
+            % {'line': LINE, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'ink3': INK_3, 'n': r['jtbd'].number, 'name': escape(r['jtbd'].name),
+               'c': r['c'], 'pl': '' if r['c'] == 1 else 's', 'w': w, 'teal': TEAL, 'items': items})
+    body = ''.join(blocks) or '<tr><td style="padding:16px 0 0;font-size:14px;color:%s;font-family:%s;">Nothing open: every client requirement is marked complete.</td></tr>' % (INK_2, FONT)
+    tail = ''
+    if quiet:
+        tail = ('<tr><td style="padding:18px 32px 0;font-family:%s;font-size:12px;color:%s;line-height:1.6;"><b style="color:%s;">Also wanted, nothing open:</b> %s</td></tr>'
+                % (FONT, INK_2, INK, ' &middot; '.join('J%d %s (%d)' % (r['jtbd'].number, escape(r['jtbd'].name), r['c']) for r in quiet)))
+    return (head + '<tr><td style="padding:0 32px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%s</table></td></tr>' % body + tail
+            + '<tr><td style="padding:24px 32px 0;"><div style="height:1px;background:%s;font-size:0;line-height:0;">&nbsp;</div></td></tr>' % LINE)
+
+
 def render(data, name=''):
     """(subject, html, text)."""
     stats, today = data['stats'], data['today']
@@ -329,10 +402,12 @@ def render(data, name=''):
     def block(inner, pad='0 32px 6px'):
         return '<tr><td style="padding:%s;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%s</table></td></tr>' % (pad, inner)
 
+    jtbd_html = _jtbd_html(data.get('jtbd'))
     legend = ''.join('<span style="white-space:nowrap;margin-right:12px;"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:%s;border:1px solid %s;"></span> %s</span>'
                      % (c, LINE, label) for c, label in ((TEAL_300, 'Action'), ('#FFFFFF', 'AI chat'), (TEAL_MARK, 'Company viewed'), (ORANGE, 'Rage click')))
     body = ''.join([
-        block(tiles(stats), '22px 28px 0'),
+        jtbd_html,
+        _eyebrow('Product usage', 'Last 24 hours'), block(tiles(stats), '0 28px'),
         note('Last 24 hours. Arrows compare with the 24 hours before.'),
         _eyebrow('Start here', 'What matters today'), block(highlights),
         _eyebrow('Last 7 days', '%s to %s' % (_date(data['week'][0]['date']), _date(data['week'][-1]['date']))), block(tiles(data['week_stats']), '0 28px'),
@@ -349,13 +424,13 @@ def render(data, name=''):
     hello = 'Hi %s, here is BioLens usage' % escape(name.split()[0]) if name else 'BioLens usage'
     html = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta name="color-scheme" content="light"><title>%(subject)s</title>'
-            '<style>@media (max-width:520px){.stack{display:block!important;width:auto!important;padding:10px!important}}</style></head>'
+            '</head>'
             '<body style="margin:0;padding:0;background:#F4F7F7;"><div style="display:none;max-height:0;overflow:hidden;opacity:0;">%(pre)s</div>'
-            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F4F7F7;"><tr><td align="center" style="padding:28px 12px;">'
-            '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%%;max-width:600px;background:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid %(line)s;">'
+            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F4F7F7;"><tr><td class="wrap" align="center" style="padding:28px 12px;">'
+            '<table role="presentation" width="760" cellpadding="0" cellspacing="0" style="width:100%%;max-width:760px;background:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid %(line)s;">'
             '<tr><td style="background:%(teal)s;padding:30px 32px 26px;font-family:%(font)s;">'
             '<div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:%(teal200)s;">Lunartree &middot; Usage digest</div>'
-            '<div style="font-size:28px;font-weight:700;color:#FFFFFF;margin-top:8px;line-height:1.2;">%(hello)s</div>'
+            '<div class="h1" style="font-size:28px;font-weight:700;color:#FFFFFF;margin-top:8px;line-height:1.2;">%(hello)s</div>'
             '<div style="font-size:14px;color:#D7F3F4;margin-top:6px;">%(date)s &middot; last 24 hours and last 7 days</div></td></tr>%(body)s'
             '<tr><td style="background:%(tint)s;padding:16px 32px;font-family:%(font)s;font-size:11px;color:%(ink2)s;line-height:1.5;">'
             'Lunartree internal. Client users only (Lunartree addresses are left out), from PostHog. Contains client names: please do not forward outside the team.</td></tr>'
@@ -370,8 +445,14 @@ def render(data, name=''):
     lines += ['- %s: %s, active %d of 7 days' % (o['name'], _plural(o['actions'], 'action'), o['active_days']) for o in data['week_accounts'][:TOP_ACCOUNTS]]
     lines += ['', 'Key sessions'] + ['- %s, %s (%s): %s %s' % (s['org'], s['name'] or s['email'], _duration(s['dur']), s['title'], s['url']) for s in data['sessions']]
     lines += ['', 'Active accounts'] + ['- %s: %s' % (o['name'], _plural(o['actions'], 'action')) for o in shown]
+    j = data.get('jtbd')
+    if j:
+        lines += ['', 'What clients want, by job (clients asking)']
+        for r in j['chart']:
+            lines += ['- J%d %s: %d' % (r['jtbd'].number, r['jtbd'].name, r['c'])]
+            lines += ['    %s: %s. Mark complete: %s/accounts/%d/#t-jtbd' % (a.name, _clip(q.requirement, 90), pipeline_url(), a.pk) for a, q in r['items']]
     lines += ['', 'Open product usage: %s/usage/' % usage_url()]
-    return subject, html, '\n'.join(lines)
+    return subject, responsive(html), '\n'.join(lines)
 
 
 def send_usage_digest(emails, data=None, subject_prefix=''):

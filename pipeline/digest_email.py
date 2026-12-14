@@ -1,7 +1,8 @@
-"""The pipeline digest email: accounts above 25% probability (each with a buying-thesis button) and the ten most recent open actions."""
+"""The pipeline digest email: accounts above 25% probability (each with a buying-thesis button), the pilot questions still open on accounts past the demo, and the ten most recent open actions."""
 import datetime
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -29,7 +30,43 @@ def gather(today=None):
                       key=lambda a: (-a.score, a.name.lower()))
     tasks = [t for t in Task.objects.filter(done=False).select_related('account').prefetch_related('account__stage_progress').order_by('-created_at', '-id')
              if t.account.score < 100]  # score 100 = already a client, so not pipeline
-    return {'accounts': accounts, 'tasks': tasks[:TOP_ACTIONS], 'open_total': len(tasks), 'overdue': sum(1 for t in tasks if t.due_date and t.due_date < today), 'today': today}
+    return {'accounts': accounts, 'pilot': pilot_open(), 'tasks': tasks[:TOP_ACTIONS], 'open_total': len(tasks), 'overdue': sum(1 for t in tasks if t.due_date and t.due_date < today), 'today': today}
+
+
+# What each of the eight pilot questions is asking, in a few words, for the email
+PILOT_LABELS = {1: 'Point A: where they are today', 2: 'Point B: where they want to be', 3: 'The metric that should change', 4: 'The work BioLens takes on',
+                5: 'How credits will be consumed', 6: 'When the production decision is made', 7: 'What production costs if it works', 8: 'Which senior person decides'}
+
+RESPONSIVE_CSS = ('<style>@media (max-width:640px){.px{padding-left:18px!important;padding-right:18px!important}'
+                  '.stack{display:block!important;width:auto!important}'
+                  '.stack-j{padding:22px 0 4px!important}.stack-p{padding:0 0 14px!important}'
+                  '.hide-sm{display:none!important}.h1{font-size:24px!important}.wrap{padding:12px 6px!important}}</style>')
+
+
+def responsive(html):
+    """Make the side padding of the 600px layout shrink on a phone: tag every cell whose shorthand padding has 32px or 28px on the sides with class px."""
+    def tag(m):
+        parts = m.group(1).split()
+        if len(parts) in (2, 3, 4) and parts[1] in ('32px', '28px'):
+            return '<td class="px" style="padding:%s;' % m.group(1)
+        return m.group(0)
+    html = re.sub(r'<td style="padding:([^";]+);', tag, html)
+    return html.replace('</head>', RESPONSIVE_CSS + '</head>', 1)
+
+
+def pilot_open():
+    """[(account, [open pilot questions])] for accounts not yet at 100% whose Pilot tab is open (step 8, Demo, done) and that still have
+    a question unanswered. Fullest gaps first, then the likelier deals."""
+    out = []
+    for a in Account.objects.prefetch_related('stage_progress'):
+        if a.score >= 100 or not a.demo_done:
+            continue
+        answers = a.pilot_answers(a.schedule()[11])
+        missing = [q for q in answers if not q['filled']]
+        if missing:
+            out.append((a, missing, len(answers)))
+    out.sort(key=lambda r: (-len(r[1]), -r[0].score, r[0].name.lower()))
+    return out
 
 
 def _button(href, label, solid=True, small=False):
@@ -61,14 +98,16 @@ def _track(done):
     return '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="margin-top:9px;"><tr>%s</tr></table>' % cells
 
 
-def _logo(account):
-    """The company logo as a 44px rounded image. With no logo, or if the mail app blocks images, the teal tile with the first letter shows instead."""
+def _logo(account, size=44):
+    """The company logo as a rounded image. With no logo, or if the mail app blocks images, the teal tile with the first letter shows instead."""
     ini = escape(account.name[:1].upper())
-    tile = 'width:44px;height:44px;line-height:44px;border-radius:12px;background:%s;color:#FFFFFF;font-size:19px;font-weight:700;text-align:center;font-family:%s;' % (TEAL, FONT)
+    r = round(size * 0.27)
+    fs = round(size * 0.43)
+    tile = 'width:%dpx;height:%dpx;line-height:%dpx;border-radius:%dpx;background:%s;color:#FFFFFF;font-size:%dpx;font-weight:700;text-align:center;font-family:%s;' % (size, size, size, r, TEAL, fs, FONT)
     url = (account.logo_url or '').strip()
     if url.startswith(('https://', 'http://')):
-        return ('<img src="%s" alt="%s" width="44" height="44" style="display:block;width:44px;height:44px;border-radius:12px;border:0;object-fit:contain;'
-                'background:%s;color:#FFFFFF;font-size:19px;font-weight:700;text-align:center;line-height:44px;font-family:%s;">' % (escape(url), ini, TEAL, FONT))
+        return ('<img src="%s" alt="%s" width="%d" height="%d" style="display:block;width:%dpx;height:%dpx;border-radius:%dpx;border:0;object-fit:contain;'
+                'background:%s;color:#FFFFFF;font-size:%dpx;font-weight:700;text-align:center;line-height:%dpx;font-family:%s;">' % (escape(url), ini, size, size, size, size, r, TEAL, fs, size, FONT))
     return '<div style="%s">%s</div>' % (tile, ini)
 
 
@@ -76,7 +115,7 @@ def render(data=None, name=''):
     """(subject, html, text)."""
     data = data or gather()
     base, today = base_url(), data['today']
-    accounts, tasks = data['accounts'], data['tasks']
+    accounts, tasks, pilot = data['accounts'], data['tasks'], data.get('pilot', [])
     subject = 'Pipeline digest · %d account%s above %d%% · %s' % (len(accounts), '' if len(accounts) == 1 else 's', MIN_SCORE, today.strftime('%b %-d'))
 
     cards = []
@@ -94,6 +133,38 @@ def render(data=None, name=''):
                'stage': _pill(escape(a.furthest_stage_name), TEAL_50, TEAL), 'track': _track(a.done_stages), 'score': a.score,
                'btn': _button('%s/accounts/%d/' % (base, a.pk), 'Buying thesis', small=True)})
     accounts_html = ''.join(cards) or '<tr><td style="padding:14px 0;font-size:14px;color:%s;font-family:%s;">No accounts are above %d%% yet.</td></tr>' % (INK_2, FONT, MIN_SCORE)
+
+    pcards = []
+    for a, missing, total in pilot:
+        open_nums = {q['num'] for q in missing}
+        strip = ''.join(
+            '<td width="12.5%%" style="padding:0 2px;"><div style="height:26px;line-height:26px;border-radius:6px;text-align:center;font-size:11px;font-weight:700;font-family:%s;%s">%d</div></td>'
+            % (FONT, 'background:#FFFFFF;color:#A23B00;border:1px solid #DC5800;line-height:24px;height:24px;' if n in open_nums else 'background:%s;color:#FFFFFF;' % TEAL, n)
+            for n in range(1, total + 1))
+        qs = ''.join('<tr><td width="30" valign="top" style="padding:5px 0;font-family:%s;font-size:13px;font-weight:700;color:%s;">%02d</td>'
+                     '<td valign="top" style="padding:5px 0;font-family:%s;font-size:14px;color:%s;line-height:1.45;">%s</td></tr>'
+                     % (FONT, TEAL, q['num'], FONT, INK, escape(PILOT_LABELS.get(q['num'], q['q']))) for q in missing)
+        pcards.append(
+            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %(line)s;border-radius:12px;">'
+            '<tr><td style="padding:18px 18px 12px;font-family:%(font)s;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+            '<td valign="middle" style="padding-right:12px;">%(logo)s</td>'
+            '<td valign="middle" style="font-family:%(font)s;"><div style="font-size:17px;font-weight:700;color:%(ink)s;">%(name)s</div>'
+            '<div style="font-size:12px;color:%(ink2)s;margin-top:4px;font-weight:600;">%(done)d of %(total)d answered &middot; %(score)d%% to contract</div></td></tr></table></td></tr>'
+            '<tr><td style="padding:0 16px 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr>%(strip)s</tr></table></td></tr>'
+            '<tr><td style="padding:12px 18px 6px;"><div style="font-family:%(font)s;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:%(ink2)s;padding-bottom:4px;">Still to answer</div>'
+            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(qs)s</table></td></tr>'
+            '<tr><td style="padding:10px 18px 18px;">%(btn)s</td></tr></table>'
+            % {'line': LINE, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'name': escape(a.name), 'logo': _logo(a), 'qs': qs, 'strip': strip, 'done': total - len(missing),
+               'total': total, 'score': a.score,
+               'btn': '<a href="%s/accounts/%d/#t-pilot" style="display:block;background:%s;color:#FFFFFF;border-radius:999px;padding:11px 20px;font-size:14px;font-weight:600;text-align:center;text-decoration:none;font-family:%s;">Answer now</a>' % (escape(base), a.pk, TEAL, FONT)})
+    rows = []
+    for i in range(0, len(pcards), 2):
+        pair = pcards[i:i + 2]
+        left = '<td class="stack stack-p" width="50%%" valign="top" style="padding:0 7px 14px 0;">%s</td>' % pair[0]
+        right = '<td class="stack stack-p" width="50%%" valign="top" style="padding:0 0 14px 7px;">%s</td>' % pair[1] if len(pair) > 1 else '<td class="hide-sm" width="50%%" style="font-size:0;">&nbsp;</td>'
+        rows.append('<tr>%s%s</tr>' % (left, right))
+    pcards = rows
+    pilot_html = ''.join(pcards) or '<tr><td style="padding:14px 0;font-size:14px;color:%s;font-family:%s;">Every account past the demo has answered all eight pilot questions.</td></tr>' % (INK_2, FONT)
 
     items = []
     for i, t in enumerate(tasks, 1):
@@ -116,13 +187,18 @@ def render(data=None, name=''):
 <meta name="color-scheme" content="light"><title>%(subject)s</title></head>
 <body style="margin:0;padding:0;background:#F4F7F7;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">%(pre)s</div>
-<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F4F7F7;"><tr><td align="center" style="padding:28px 12px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%%;max-width:600px;background:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid %(line)s;">
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F4F7F7;"><tr><td class="wrap" align="center" style="padding:28px 12px;">
+<table role="presentation" width="760" cellpadding="0" cellspacing="0" style="width:100%%;max-width:760px;background:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid %(line)s;">
 <tr><td style="background:%(teal)s;padding:30px 32px 26px;font-family:%(font)s;">
 <div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#A9EBEE;">Lunartree &middot; Pipeline digest</div>
-<div style="font-size:28px;font-weight:700;color:#FFFFFF;margin-top:8px;line-height:1.2;">%(hello)s</div>
+<div class="h1" style="font-size:28px;font-weight:700;color:#FFFFFF;margin-top:8px;line-height:1.2;">%(hello)s</div>
 <div style="font-size:14px;color:#D7F3F4;margin-top:6px;">%(date)s</div></td></tr>
 <tr><td style="padding:22px 28px 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr>%(stats)s</tr></table></td></tr>
+<tr><td style="padding:26px 32px 0;font-family:%(font)s;"><div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%(teal)s;"><span style="display:inline-block;width:7px;height:7px;border-radius:50%%;background:#DC5800;margin-right:7px;"></span>Needs you &middot; before the pilot starts</div>
+<div style="font-size:22px;font-weight:700;color:%(ink)s;margin-top:6px;">Pilot questions still open</div>
+<div style="font-size:13px;color:%(ink2)s;margin-top:4px;line-height:1.45;">%(pn)d account%(ps)s past the demo, not yet clients. Without all eight answers a pilot has no production decision and no way to prove value.</div></td></tr>
+<tr><td style="padding:14px 32px 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(pilot)s</table></td></tr>
+<tr><td style="padding:0 32px;"><div style="height:1px;background:%(line)s;font-size:0;line-height:0;">&nbsp;</div></td></tr>
 <tr><td style="padding:26px 32px 12px;font-family:%(font)s;">
 <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%(teal)s;">Worth a closer look</div>
 <div style="font-size:20px;font-weight:700;color:%(ink)s;margin-top:6px;">Above %(min)d%% probability</div></td></tr>
@@ -134,19 +210,22 @@ def render(data=None, name=''):
 <tr><td align="center" style="padding:14px 32px 34px;font-family:%(font)s;">%(all)s%(more)s</td></tr>
 <tr><td style="background:%(tint)s;padding:16px 32px;font-family:%(font)s;font-size:11px;color:%(ink2)s;line-height:1.5;">Lunartree internal &middot; pipeline tracker. Probability is the share of deal stages done. Accounts that have reached 100%% are left out.</td></tr>
 </table></td></tr></table></body></html>''' % {
-        'subject': escape(subject), 'pre': escape('%d accounts above %d%% and your %d newest open actions' % (len(accounts), MIN_SCORE, len(tasks))),
+        'subject': escape(subject), 'pre': escape('%d accounts above %d%%, %d with pilot questions open, and your %d newest open actions' % (len(accounts), MIN_SCORE, len(pilot), len(tasks))),
         'line': LINE, 'teal': TEAL, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'tint': TEAL_50, 'min': MIN_SCORE, 'top': TOP_ACTIONS,
         'hello': 'Hi %s' % escape(name.split()[0]) if name else 'Your pipeline today', 'date': today.strftime('%A, %B %-d'),
         'stats': _stat(len(accounts), 'above %d%%' % MIN_SCORE) + _stat(data['open_total'], 'open actions') + _stat(data['overdue'], 'overdue', '#B42318' if data['overdue'] else TEAL),
-        'accounts': accounts_html, 'actions': actions_html, 'all': _button(base + '/actions/', 'See all actions'),
+        'accounts': accounts_html, 'pilot': pilot_html, 'pn': len(pilot), 'ps': '' if len(pilot) == 1 else 's', 'actions': actions_html, 'all': _button(base + '/actions/', 'See all actions'),
         'more': ('<div style="font-size:12px;color:%s;margin-top:12px;">+ %d more open action%s on the actions page</div>' % (INK_2, more, '' if more == 1 else 's')) if more > 0 else ''}
 
     lines = ['Pipeline digest · %s' % today.strftime('%A, %b %-d'), '', 'Accounts above %d%% probability' % MIN_SCORE]
     lines += ['- %s (%d%%, %s): %s/accounts/%d/' % (a.name, a.score, a.furthest_stage_name, base, a.pk) for a in accounts]
+    lines += ['', 'Pilot questions still open']
+    for a, missing, total in pilot:
+        lines += ['- %s (%d of %d answered): %s' % (a.name, total - len(missing), total, '; '.join('%02d %s' % (q['num'], q['q']) for q in missing)), '  Answer now: %s/accounts/%d/#t-pilot' % (base, a.pk)]
     lines += ['', 'Top %d open actions' % TOP_ACTIONS]
     lines += ['- %s: %s%s%s' % (t.account.name, t.title, ' (%s)' % t.owner if t.owner else '', ' due %s' % t.due_date.strftime('%b %-d') if t.due_date else '') for t in tasks]
     lines += ['', 'See all actions: %s/actions/' % base]
-    return subject, html, '\n'.join(lines)
+    return subject, responsive(html), '\n'.join(lines)
 
 
 class SendError(Exception):

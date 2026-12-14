@@ -1,7 +1,7 @@
 {% extends "app.html" %}
 {% load pipeline_extras static %}
 {% block title %}{{ account.name }} · Buying thesis{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/account.css' %}?v=2">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/account.css' %}?v=3">{% endblock %}
 {% block page_class %}page--thesis{% endblock %}
 {% block content %}
 <a class="back link-btn" href="{% url 'pipeline:dashboard' %}">
@@ -185,17 +185,18 @@
   <div class="sec__body">
     <div class="table-scroll">
       <table class="stage-table">
-        <thead><tr><th>Requirement asked</th><th>Tied to JTBD</th><th>Feature tracker</th><th></th></tr></thead>
+        <thead><tr><th>Requirement asked</th><th>Tied to JTBD</th><th>Feature tracker</th><th>Status</th><th></th></tr></thead>
         <tbody>
         {% for r in account.requirements.all %}
-          <tr>
+          <tr{% if r.done %} class="req-done"{% endif %}>
             <td>{{ r.requirement|linebreaksbr }}</td>
             <td>{% for j in r.jtbds.all %}<span class="tag tag--outline" title="{{ j.name }}">J{{ j.number }}</span> {{ j.name }}{% if not forloop.last %}<br>{% endif %}{% empty %}<span class="t-muted">&mdash;</span>{% endfor %}</td>
             <td class="nowrap">{% if r.feature_id %}<a class="btn btn--ghost btn--sm" href="{% url 'pipeline:features' %}">In feature tracker</a>{% else %}<button type="button" class="btn btn--ghost btn--sm" data-toggle-url="{% url 'pipeline:requirement_to_feature' account.pk r.pk %}">Add to feature tracker</button>{% endif %}</td>
+            <td class="nowrap"><button type="button" class="btn btn--sm {% if r.done %}btn--ghost{% endif %}" data-toggle-url="{% url 'pipeline:requirement_toggle' account.pk r.pk %}">{% if r.done %}Done &middot; Reopen{% else %}Mark complete{% endif %}</button></td>
             <td><button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:item_edit' account.pk 'requirement' r.pk %}" aria-label="Edit requirement">{% include "partials/pen.html" %}</button></td>
           </tr>
         {% empty %}
-          <tr><td colspan="4" class="t-muted">Nothing yet. Add what this account has asked for and tie it to the jobs it serves.</td></tr>
+          <tr><td colspan="5" class="t-muted">Nothing yet. Add what this account has asked for and tie it to the jobs it serves.</td></tr>
         {% endfor %}
         </tbody>
       </table>

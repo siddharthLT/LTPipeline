@@ -243,6 +243,15 @@ def requirement_to_feature(request, pk, item_id):
 
 @login_required
 @require_POST
+def toggle_requirement(request, pk, item_id):
+    req = get_object_or_404(AccountRequirement, pk=item_id, account_id=pk)
+    req.done = not req.done
+    req.save(update_fields=['done'])
+    return JsonResponse({'ok': True, 'anchor': 'jtbd'})
+
+
+@login_required
+@require_POST
 def toggle_action(request, pk, item_id):
     task = get_object_or_404(Task, pk=item_id, account_id=pk)
     task.done = not task.done
