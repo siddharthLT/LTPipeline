@@ -11,7 +11,7 @@ from collections import defaultdict
 from html import escape
 
 from . import posthog
-from .digest_email import FONT, INK, INK_2, INK_3, LINE, TEAL, TEAL_50, SendError, _button, _pill, send
+from .digest_email import responsive, FONT, INK, INK_2, INK_3, LINE, TEAL, TEAL_50, SendError, _button, _pill, send
 from .models import Account, UsageDigestRecipient
 
 NIGHT, TEAL_MARK, TEAL_300, TEAL_200, ORANGE = '#02393B', '#078E93', '#67C8CC', '#A9EBEE', '#DC5800'
@@ -338,18 +338,19 @@ def _jtbd_html(j):
             continue
         w = max(round(100 * r['c'] / j['top']), 5)
         items = ''.join(
-            '<tr><td valign="top" width="86" style="padding:9px 10px 0 0;font-family:%s;font-size:12px;font-weight:700;color:%s;">%s</td>'
-            '<td valign="top" style="padding:9px 10px 0 0;font-family:%s;font-size:13px;color:%s;line-height:1.45;">%s</td>'
-            '<td valign="top" align="right" style="padding:9px 0 0;white-space:nowrap;font-family:%s;font-size:12px;font-weight:700;">'
+            '<tr><td class="stack stack-t" valign="top" style="padding:14px 16px 14px 0;border-top:1px solid #EEF2F2;font-family:%s;">'
+            '<div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:%s;">%s</div>'
+            '<div style="font-size:14px;color:%s;line-height:1.55;margin-top:4px;">%s</div></td>'
+            '<td class="stack stack-l" valign="top" align="right" style="padding:14px 0;border-top:1px solid #EEF2F2;white-space:nowrap;font-family:%s;font-size:13px;font-weight:700;">'
             '<a href="%s/accounts/%d/#t-jtbd" style="color:%s;text-decoration:none;">Mark complete&nbsp;&rarr;</a></td></tr>'
-            % (FONT, TEAL, escape(a.name), FONT, INK, escape(_clip(q.requirement)), FONT, escape(base), a.pk, TEAL)
+            % (FONT, TEAL, escape(a.name), INK, escape(_clip(q.requirement)), FONT, escape(base), a.pk, TEAL)
             for a, q in r['items'])
         blocks.append(
-            '<tr><td style="padding:18px 0 0;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border-top:1px solid %(line)s;">'
-            '<tr><td colspan="3" style="padding:16px 0 8px;font-family:%(font)s;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr>'
-            '<td style="font-size:15px;font-weight:700;color:%(ink)s;line-height:1.3;"><span style="color:%(ink3)s;font-weight:600;font-size:12px;">J%(n)d</span>&nbsp; %(name)s</td>'
+            '<tr><td style="padding:26px 0 0;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border-top:1px solid %(line)s;">'
+            '<tr><td colspan="2" style="padding:22px 0 12px;font-family:%(font)s;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr>'
+            '<td style="font-size:16px;font-weight:700;color:%(ink)s;line-height:1.35;"><span style="color:%(ink3)s;font-weight:600;font-size:12px;">J%(n)d</span>&nbsp; %(name)s</td>'
             '<td align="right" style="white-space:nowrap;padding-left:12px;font-size:12px;color:%(ink2)s;font-weight:600;">%(c)d client%(pl)s</td></tr></table></td></tr>'
-            '<tr><td colspan="3" style="padding:0 0 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#EDF2F2;border-radius:3px;"><tr>'
+            '<tr><td colspan="2" style="padding:0 0 10px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#EDF2F2;border-radius:3px;"><tr>'
             '<td width="%(w)d%%" style="background:%(teal)s;border-radius:3px;height:5px;font-size:0;line-height:0;">&nbsp;</td><td style="font-size:0;line-height:0;">&nbsp;</td></tr></table></td></tr>'
             '%(items)s</table></td></tr>'
             % {'line': LINE, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'ink3': INK_3, 'n': r['jtbd'].number, 'name': escape(r['jtbd'].name),
@@ -420,13 +421,13 @@ def render(data, name=''):
     hello = 'Hi %s, here is BioLens usage' % escape(name.split()[0]) if name else 'BioLens usage'
     html = ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta name="color-scheme" content="light"><title>%(subject)s</title>'
-            '<style>@media (max-width:520px){.stack{display:block!important;width:auto!important;padding:10px!important}}</style></head>'
+            '</head>'
             '<body style="margin:0;padding:0;background:#F4F7F7;"><div style="display:none;max-height:0;overflow:hidden;opacity:0;">%(pre)s</div>'
-            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F4F7F7;"><tr><td align="center" style="padding:28px 12px;">'
+            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F4F7F7;"><tr><td class="wrap" align="center" style="padding:28px 12px;">'
             '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%%;max-width:600px;background:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid %(line)s;">'
             '<tr><td style="background:%(teal)s;padding:30px 32px 26px;font-family:%(font)s;">'
             '<div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:%(teal200)s;">Lunartree &middot; Usage digest</div>'
-            '<div style="font-size:28px;font-weight:700;color:#FFFFFF;margin-top:8px;line-height:1.2;">%(hello)s</div>'
+            '<div class="h1" style="font-size:28px;font-weight:700;color:#FFFFFF;margin-top:8px;line-height:1.2;">%(hello)s</div>'
             '<div style="font-size:14px;color:#D7F3F4;margin-top:6px;">%(date)s &middot; last 24 hours and last 7 days</div></td></tr>%(body)s'
             '<tr><td style="background:%(tint)s;padding:16px 32px;font-family:%(font)s;font-size:11px;color:%(ink2)s;line-height:1.5;">'
             'Lunartree internal. Client users only (Lunartree addresses are left out), from PostHog. Contains client names: please do not forward outside the team.</td></tr>'
@@ -448,7 +449,7 @@ def render(data, name=''):
             lines += ['- J%d %s: %d' % (r['jtbd'].number, r['jtbd'].name, r['c'])]
             lines += ['    %s: %s. Mark complete: %s/accounts/%d/#t-jtbd' % (a.name, _clip(q.requirement, 90), pipeline_url(), a.pk) for a, q in r['items']]
     lines += ['', 'Open product usage: %s/usage/' % usage_url()]
-    return subject, html, '\n'.join(lines)
+    return subject, responsive(html), '\n'.join(lines)
 
 
 def send_usage_digest(emails, data=None, subject_prefix=''):

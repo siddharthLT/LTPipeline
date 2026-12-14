@@ -2,6 +2,7 @@
 import datetime
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -30,6 +31,23 @@ def gather(today=None):
     tasks = [t for t in Task.objects.filter(done=False).select_related('account').prefetch_related('account__stage_progress').order_by('-created_at', '-id')
              if t.account.score < 100]  # score 100 = already a client, so not pipeline
     return {'accounts': accounts, 'pilot': pilot_open(), 'tasks': tasks[:TOP_ACTIONS], 'open_total': len(tasks), 'overdue': sum(1 for t in tasks if t.due_date and t.due_date < today), 'today': today}
+
+
+RESPONSIVE_CSS = ('<style>@media (max-width:520px){.px{padding-left:18px!important;padding-right:18px!important}'
+                  '.stack{display:block!important;width:auto!important}'
+                  '.stack-t{padding-bottom:6px!important}.stack-b{padding:0 0 18px 20px!important;text-align:left!important}.stack-l{padding:0 0 16px!important;border-top:0!important;text-align:left!important}'
+                  '.hide-sm{display:none!important}.h1{font-size:24px!important}.wrap{padding:12px 6px!important}}</style>')
+
+
+def responsive(html):
+    """Make the side padding of the 600px layout shrink on a phone: tag every cell whose shorthand padding has 32px or 28px on the sides with class px."""
+    def tag(m):
+        parts = m.group(1).split()
+        if len(parts) in (2, 3, 4) and parts[1] in ('32px', '28px'):
+            return '<td class="px" style="padding:%s;' % m.group(1)
+        return m.group(0)
+    html = re.sub(r'<td style="padding:([^";]+);', tag, html)
+    return html.replace('</head>', RESPONSIVE_CSS + '</head>', 1)
 
 
 def pilot_open():
@@ -112,12 +130,12 @@ def render(data=None, name=''):
 
     pcards = []
     for a, missing, total in pilot:
-        qs = ''.join('<div style="font-size:13px;color:%s;line-height:1.5;padding:3px 0;"><span style="color:%s;font-weight:700;">%02d</span>&nbsp; %s</div>' % (INK, TEAL, q['num'], escape(q['q'])) for q in missing)
+        qs = ''.join('<div style="font-size:14px;color:%s;line-height:1.5;padding:4px 0;"><span style="color:%s;font-weight:700;">%02d</span>&nbsp; %s</div>' % (INK, TEAL, q['num'], escape(q['q'])) for q in missing)
         pcards.append(
             '<tr><td style="padding:0 0 12px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %(line)s;border-left:4px solid #DC5800;border-radius:12px;"><tr>'
-            '<td valign="top" style="padding:14px 12px 14px 16px;font-family:%(font)s;"><div style="font-size:16px;font-weight:700;color:%(ink)s;">%(name)s</div>'
-            '<div style="font-size:12px;color:%(ink2)s;margin:3px 0 8px;font-weight:600;">%(done)d of %(total)d answered &middot; %(score)d%% to contract</div>%(qs)s</td>'
-            '<td align="right" valign="middle" style="padding:14px 16px 14px 0;white-space:nowrap;">%(btn)s</td></tr></table></td></tr>'
+            '<td class="stack stack-t" valign="top" style="padding:18px 14px 18px 20px;font-family:%(font)s;"><div style="font-size:17px;font-weight:700;color:%(ink)s;">%(name)s</div>'
+            '<div style="font-size:12px;color:%(ink2)s;margin:4px 0 10px;font-weight:600;">%(done)d of %(total)d answered &middot; %(score)d%% to contract</div>%(qs)s</td>'
+            '<td class="stack stack-b" align="right" valign="middle" style="padding:18px 20px 18px 0;white-space:nowrap;">%(btn)s</td></tr></table></td></tr>'
             % {'line': LINE, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'name': escape(a.name), 'qs': qs, 'done': total - len(missing), 'total': total, 'score': a.score,
                'btn': _button('%s/accounts/%d/#t-pilot' % (base, a.pk), 'Answer now', small=True)})
     pilot_html = ''.join(pcards) or '<tr><td style="padding:14px 0;font-size:14px;color:%s;font-family:%s;">Every account past the demo has answered all eight pilot questions.</td></tr>' % (INK_2, FONT)
@@ -143,11 +161,11 @@ def render(data=None, name=''):
 <meta name="color-scheme" content="light"><title>%(subject)s</title></head>
 <body style="margin:0;padding:0;background:#F4F7F7;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">%(pre)s</div>
-<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F4F7F7;"><tr><td align="center" style="padding:28px 12px;">
+<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F4F7F7;"><tr><td class="wrap" align="center" style="padding:28px 12px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%%;max-width:600px;background:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid %(line)s;">
 <tr><td style="background:%(teal)s;padding:30px 32px 26px;font-family:%(font)s;">
 <div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#A9EBEE;">Lunartree &middot; Pipeline digest</div>
-<div style="font-size:28px;font-weight:700;color:#FFFFFF;margin-top:8px;line-height:1.2;">%(hello)s</div>
+<div class="h1" style="font-size:28px;font-weight:700;color:#FFFFFF;margin-top:8px;line-height:1.2;">%(hello)s</div>
 <div style="font-size:14px;color:#D7F3F4;margin-top:6px;">%(date)s</div></td></tr>
 <tr><td style="padding:22px 28px 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr>%(stats)s</tr></table></td></tr>
 <tr><td style="padding:26px 32px 0;font-family:%(font)s;"><div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%(teal)s;"><span style="display:inline-block;width:7px;height:7px;border-radius:50%%;background:#DC5800;margin-right:7px;"></span>Needs you &middot; before the pilot starts</div>
@@ -181,7 +199,7 @@ def render(data=None, name=''):
     lines += ['', 'Top %d open actions' % TOP_ACTIONS]
     lines += ['- %s: %s%s%s' % (t.account.name, t.title, ' (%s)' % t.owner if t.owner else '', ' due %s' % t.due_date.strftime('%b %-d') if t.due_date else '') for t in tasks]
     lines += ['', 'See all actions: %s/actions/' % base]
-    return subject, html, '\n'.join(lines)
+    return subject, responsive(html), '\n'.join(lines)
 
 
 class SendError(Exception):
