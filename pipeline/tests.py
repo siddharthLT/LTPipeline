@@ -15,6 +15,10 @@ class Base(TestCase):
         self.client.login(username='a@b.co', password='pw-12345-xyz')
         self.account = Account.objects.create(name='OneSource', domain='onesource.com')
 
+    def finish_demo(self, account=None):
+        """Step 8, Demo, done: from here the account page shows the JTBD and Pilot tabs."""
+        StageProgress.objects.filter(account=account or self.account, stage=8).update(done=True)
+
 
 class DashboardTests(Base):
     def setUp(self):
@@ -1634,6 +1638,7 @@ class JtbdAndRequirementTests(Base):
         self.assertContains(page, 'J6')
 
     def test_account_page_has_an_empty_jtbd_section_between_deal_and_thesis(self):
+        self.finish_demo()
         page = self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])).content.decode()
         self.assertLess(page.index('id="deal"'), page.index('id="jtbd"'))
         self.assertLess(page.index('id="jtbd"'), page.index('id="thesis"'))
@@ -1642,6 +1647,7 @@ class JtbdAndRequirementTests(Base):
 
     def test_add_a_requirement_then_send_it_to_the_feature_tracker(self):
         from .models import AccountRequirement, Feature, FeatureJTBD
+        self.finish_demo()
         j = FeatureJTBD.objects.get(number=12)
         r = self.client.post(reverse('pipeline:item_new', args=[self.account.pk, 'requirement']),
                              {'requirement': 'Prep a call brief in under a minute', 'jtbds': [j.pk]})
@@ -1694,10 +1700,14 @@ class PendingActionsCostTests(Base):
 
 
 class AccountPageLayoutTests(Base):
-    SECTION_IDS = ('deal', 'next-actions', 'timeline-strip', 'path-block', 'jtbd', 'thesis', 'thesis-why', 'thesis-who', 'thesis-first',
+    SECTION_IDS = ('deal', 'next-actions', 'timeline-strip', 'path-block', 'jtbd', 'pilot', 'thesis', 'thesis-why', 'thesis-who', 'thesis-first',
                    'thesis-before', 'thesis-expand', 'thesis-path', 'thesis-whynot', 'company', 'overview', 'profile', 'icp', 'stages',
                    'meetings', 'timeline', 'emails', 'other-people')
-    PANELS = ('overview', 'jtbd', 'thesis', 'company', 'stages', 'meetings', 'timeline')
+    PANELS = ('overview', 'jtbd', 'pilot', 'thesis', 'company', 'stages', 'meetings', 'timeline')
+
+    def setUp(self):
+        super().setUp()
+        self.finish_demo()  # JTBD and Pilot only show once the demo is done
 
     def page(self):
         return self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])).content.decode()
@@ -1751,3 +1761,85 @@ class AccountPageLayoutTests(Base):
         self.assertIn('part part--empty', page)
         self.assertIn('Someone on the call', page)
         self.assertEqual(page.count('class="part"'), 1)
+
+
+class PilotAnswersTests(Base):
+    FORMS = {
+        'pilot_a': {'pilot_point_a': 'Two analysts scanning trials in spreadsheets'},
+        'pilot_b': {'pilot_point_b': 'A maintained opportunity list reviewed weekly'},
+        'pilot_metric': {'pilot_metric': 'Qualified opportunities per quarter'},
+        'pilot_work': {'buying_first': 'Discovery, evidence, fit and monitoring'},
+        'pilot_credits': {'expected_credits': 'Modelled at the agreed universe size'},
+        'pilot_when': {'annual_date': '2027-03-01'},
+        'pilot_cost': {'annual_value': '$60K to $100K'},
+        'pilot_who': {'buyer': 'Commercial head\nCCO approves'},
+    }
+
+    def page(self):
+        return self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])).content.decode()
+
+    def test_pilot_and_jtbd_tabs_wait_for_the_demo(self):
+        before = self.page()
+        for hidden in ('data-acct-tab="pilot"', 'data-acct-tab="jtbd"', 'id="pilot"', 'id="jtbd"', 'Pilot answers'):
+            self.assertNotIn(hidden, before, hidden)
+        self.assertFalse(self.account.demo_done)
+        self.finish_demo()
+        after = self.page()
+        for shown in ('data-acct-tab="pilot"', 'data-acct-tab="jtbd"', 'id="pilot"', 'id="jtbd"', 'Pilot answers'):
+            self.assertIn(shown, after, shown)
+        self.assertLess(after.index('data-acct-tab="jtbd"'), after.index('data-acct-tab="pilot"'))
+        self.assertLess(after.index('data-acct-tab="pilot"'), after.index('data-acct-tab="thesis"'))
+
+    def test_every_account_starts_with_the_eight_questions_open(self):
+        self.finish_demo()
+        page = self.page()
+        for q in ('What does point A look like?', 'What does point B look like?', 'Which metric should change?', 'What work will BioLens take on?',
+                  'How will credits be consumed?', 'When is the production decision?', 'What does production cost if it works?',
+                  'Which senior person makes that decision?'):
+            self.assertIn(q, page, q)
+        self.assertIn('0/8', page)
+        self.assertIn('8 answers still open', page)
+        self.assertEqual(len(self.account.pilot_answers()), 8)
+        self.assertFalse(any(a['filled'] for a in self.account.pilot_answers()))
+
+    def test_every_answer_can_be_given_and_counts_toward_eight(self):
+        self.finish_demo()
+        for key, data in self.FORMS.items():
+            url = reverse('pipeline:edit_section', args=[self.account.pk, key])
+            self.assertEqual(self.client.get(url).status_code, 200, key)
+            r = self.client.post(url, data)
+            self.assertTrue(r.json()['ok'], key)
+            self.assertTrue(r.json()['anchor'].startswith('pilot-q'), key)
+        self.account.refresh_from_db()
+        self.assertTrue(all(a['filled'] for a in self.account.pilot_answers()))
+        page = self.page()
+        self.assertIn('8/8', page)
+        self.assertIn('Every answer is in', page)
+        self.assertIn('Mar 1, 2027', page)
+
+    def test_answers_four_to_eight_are_the_same_fields_the_thesis_uses(self):
+        self.finish_demo()
+        self.client.post(reverse('pipeline:edit_section', args=[self.account.pk, 'pilot_work']), {'buying_first': 'A territory view'})
+        self.client.post(reverse('pipeline:edit_section', args=[self.account.pk, 'pilot_who']), {'buyer': 'Jo Smith, VP'})
+        self.account.refresh_from_db()
+        self.assertEqual((self.account.buying_first, self.account.buyer), ('A territory view', 'Jo Smith, VP'))
+        page = self.page()
+        self.assertEqual(page.count('A territory view'), 2)  # in the thesis question and in the pilot answers
+        self.assertEqual(page.count('Jo Smith, VP'), 2)  # in the deal snapshot and in the pilot answers
+
+    def test_decision_date_and_cost_hints_when_only_a_prediction_or_deal_value_exists(self):
+        self.finish_demo()
+        self.account.deal_value = '$50K'
+        self.account.save()
+        answers = {a['num']: a for a in self.account.pilot_answers(self.account.schedule()[11])}
+        self.assertFalse(answers[6]['filled'])
+        self.assertIn('Predicted', answers[6]['hint'])
+        self.assertTrue(answers[7]['filled'])
+        self.assertEqual(answers[7]['raw'], '$50K')
+        self.assertIn('deal value', answers[7]['hint'])
+
+    def test_blank_and_spaces_do_not_count_as_answers(self):
+        self.finish_demo()
+        self.client.post(reverse('pipeline:edit_section', args=[self.account.pk, 'pilot_a']), {'pilot_point_a': '   '})
+        self.account.refresh_from_db()
+        self.assertFalse(self.account.pilot_answers()[0]['filled'])

@@ -101,12 +101,27 @@ def _other_people(account):
     return people_for(account.domain, MappedCompany.objects.filter(domain=account.domain).first(), named)
 
 
+PILOT_GROUPS = [('Where the pilot starts', (1, 2, 3)), ('What BioLens does', (4, 5)), ('The production decision', (6, 7, 8))]
+
+
+def _pilot(account, contract):
+    """The pilot answers for the page: grouped, with how many are in and which are still open."""
+    answers = account.pilot_answers(contract)
+    by_num = {a['num']: a for a in answers}
+    return {
+        'groups': [{'title': title, 'cards': [by_num[n] for n in nums]} for title, nums in PILOT_GROUPS],
+        'answered': sum(a['filled'] for a in answers), 'total': len(answers),
+        'open': [a for a in answers if not a['filled']],
+    }
+
+
 @login_required
 def account_detail(request, pk):
     account = get_object_or_404(Account.objects.prefetch_related('stage_progress', 'tasks', 'requirements__jtbds', 'requirements__feature'), pk=pk)
     today = datetime.date.today()
     schedule = account.schedule()
     path = account.path_steps()
+    demo_done = account.demo_done
     return render(request, 'pipeline/account_detail.html', {
         'account': account,
         'schedule': schedule,
@@ -117,6 +132,8 @@ def account_detail(request, pk):
         'commercial': account.commercial_nodes(),
         'stage_rows': account.stage_rows(),
         'tasks_done': sum(1 for t in account.tasks.all() if t.done),
+        'demo_done': demo_done,
+        'pilot': _pilot(account, schedule[11]) if demo_done else None,
         'meetings': account.meetings.all(),
         'events': account.events.all(),
         'emails': account.emails.all(),

@@ -30,7 +30,10 @@
 <div class="acct" data-acct>
 <nav class="acct-tabs" aria-label="Sections of this account" role="tablist" data-acct-tabs>
   <a class="acct-tab" href="#t-overview" role="tab" data-acct-tab="overview">Overview{% with n=account.open_actions|length %}{% if n %}<span class="acct-tab__n mono" title="Open next actions">{{ n }}</span>{% endif %}{% endwith %}</a>
+  {% if demo_done %}
   <a class="acct-tab" href="#t-jtbd" role="tab" data-acct-tab="jtbd">JTBD{% with n=account.requirements.all|length %}{% if n %}<span class="acct-tab__n mono">{{ n }}</span>{% endif %}{% endwith %}</a>
+  <a class="acct-tab" href="#t-pilot" role="tab" data-acct-tab="pilot">Pilot<span class="acct-tab__n mono{% if pilot.open %} acct-tab__n--open{% endif %}" title="{{ pilot.answered }} of {{ pilot.total }} pilot answers in">{% if pilot.open %}<i class="dot-orange" aria-hidden="true"></i>{% endif %}{{ pilot.answered }}/{{ pilot.total }}</span></a>
+  {% endif %}
   <a class="acct-tab" href="#t-thesis" role="tab" data-acct-tab="thesis">Thesis</a>
   <span class="acct-tabs__sep" aria-hidden="true"></span>
   <a class="acct-tab" href="#t-company" role="tab" data-acct-tab="company">Company</a>
@@ -171,6 +174,7 @@
 </section>
 </div>
 
+{% if demo_done %}
 <div class="acct-panel" id="t-jtbd" role="tabpanel" data-acct-panel="jtbd">
 {# ===== JTBD for this account ===== #}
 <section class="sec card" id="jtbd">
@@ -200,6 +204,57 @@
   </div>
 </section>
 </div>
+
+{# ===== Pilot answers: the eight things every pilot starts with ===== #}
+<div class="acct-panel" id="t-pilot" role="tabpanel" data-acct-panel="pilot">
+<section class="sec card pilot" id="pilot">
+  <header class="sec__head">
+    <h2 class="t-h3">Pilot answers</h2>
+    <span class="t-meta">Every pilot starts with explicit answers</span>
+  </header>
+  <div class="sec__body">
+    <div class="pilot__status{% if pilot.open %} is-open{% else %} is-ready{% endif %}" role="status">
+      <span class="pilot__count mono">{{ pilot.answered }}/{{ pilot.total }}</span>
+      <div>
+        {% if pilot.open %}
+        <p class="pilot__t">{{ pilot.open|length }} answer{{ pilot.open|length|pluralize }} still open</p>
+        <p class="t-meta">{% for a in pilot.open %}<a href="#pilot-q{{ a.num }}">{{ a.num|stringformat:"02d" }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}. If any answer is missing, the pilot has no production decision and no way to prove value.</p>
+        {% else %}
+        <p class="pilot__t">Every answer is in</p>
+        <p class="t-meta">The pilot has a decision to work towards and a way to prove value.</p>
+        {% endif %}
+      </div>
+    </div>
+    {% for g in pilot.groups %}
+    <div class="pgroup">
+      <h3 class="pgroup__t">{{ g.title }}</h3>
+      <div class="pgroup__cards pgroup__cards--{{ g.cards|length }}">
+        {% for c in g.cards %}
+        <article class="pcard{% if not c.filled %} is-open{% endif %}" id="pilot-q{{ c.num }}">
+          <header class="pcard__head">
+            <span class="pcard__n mono">{{ c.num|stringformat:"02d" }}</span>
+            <h4 class="pcard__q">{{ c.q }}</h4>
+            <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:edit_section' account.pk c.form %}" aria-label="Edit: {{ c.q }}">{% include "partials/pen.html" %}</button>
+          </header>
+          {% if c.filled %}
+            {% if c.kind == 'bullets' %}<ul class="pts">{% for x in c.raw|bullets %}<li>{{ x }}</li>{% endfor %}</ul>
+            {% elif c.kind == 'date' %}<p class="pcard__a mono">{{ c.raw|date:"M j, Y" }}</p>
+            {% else %}<p class="pcard__a">{{ c.raw|linebreaksbr }}</p>{% endif %}
+          {% else %}
+            <p class="pcard__none"><i class="dot-orange" aria-hidden="true"></i> Not answered yet</p>
+            {% if c.sub %}<p class="note">{{ c.sub|capfirst }}</p>{% endif %}
+          {% endif %}
+          {% if c.hint %}<p class="note">{{ c.hint }}</p>{% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+    <p class="note">Questions 4 to 8 use the same fields as the thesis and the deal snapshot, so an answer is kept in one place and shows in both.</p>
+  </div>
+</section>
+</div>
+{% endif %}
 
 <div class="acct-panel" id="t-thesis" role="tabpanel" data-acct-panel="thesis">
 {# ===== Short buying thesis ===== #}
