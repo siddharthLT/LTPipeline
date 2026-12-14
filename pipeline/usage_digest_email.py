@@ -328,7 +328,7 @@ def _jtbd_html(j):
     n_open = sum(len(r) for _, r in j['open'])
     with_work = [r for r in j['chart'] if r['items']]
     quiet = [r for r in j['chart'] if not r['items']]
-    head = ('<tr><td style="padding:28px 32px 0;font-family:%s;"><div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%s;">Clients</div>'
+    head = ('<tr><td style="padding:28px 32px 20px;font-family:%s;"><div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%s;">Clients</div>'
             '<div style="font-size:22px;font-weight:700;color:%s;margin-top:6px;line-height:1.25;">What clients want, by job</div>'
             '<div style="font-size:13px;color:%s;margin-top:6px;line-height:1.5;"><b style="color:%s;">%d</b> open requirement%s from <b style="color:%s;">%d</b> client%s, filed under the job they serve. Ranked by how many clients want it.</div></td></tr>'
             % (FONT, TEAL, INK, INK_2, INK, n_open, '' if n_open == 1 else 's', INK, len(j['open']), '' if len(j['open']) == 1 else 's'))
@@ -338,21 +338,24 @@ def _jtbd_html(j):
             continue
         w = max(round(100 * r['c'] / j['top']), 5)
         items = ''.join(
-            '<tr><td class="stack stack-t" valign="top" style="padding:14px 16px 14px 0;border-top:1px solid #EEF2F2;font-family:%s;">'
-            '<table role="presentation" cellpadding="0" cellspacing="0"><tr><td valign="middle" style="padding-right:8px;">%s</td><td valign="middle" style="font-family:%s;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:%s;">%s</td></tr></table>'
-            '<div style="font-size:14px;color:%s;line-height:1.55;margin-top:4px;">%s</div></td>'
-            '<td class="stack stack-l" valign="top" align="right" style="padding:14px 0;border-top:1px solid #EEF2F2;white-space:nowrap;font-family:%s;font-size:13px;font-weight:700;">'
-            '<a href="%s/accounts/%d/#t-jtbd" style="color:%s;text-decoration:none;">Mark complete&nbsp;&rarr;</a></td></tr>'
-            % (FONT, _logo(a, 22), FONT, TEAL, escape(a.name), INK, escape(_clip(q.requirement)), FONT, escape(base), a.pk, TEAL)
-            for a, q in r['items'])
+            '<tr><td style="padding:14px 0;%s">'
+            '<div style="font-family:%s;font-size:14px;color:%s;line-height:1.55;">%s</div>'
+            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="margin-top:9px;"><tr>'
+            '<td valign="middle" style="padding-right:8px;width:30px;">%s</td>'
+            '<td valign="middle" style="font-family:%s;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:%s;">%s</td>'
+            '<td valign="middle" align="right" style="white-space:nowrap;font-family:%s;font-size:13px;font-weight:700;">'
+            '<a href="%s/accounts/%d/#t-jtbd" style="color:%s;text-decoration:none;">Mark complete&nbsp;&rarr;</a></td></tr></table></td></tr>'
+            % ('border-top:1px solid #EEF2F2;' if i else '', FONT, INK, escape(_clip(q.requirement, 140)), _logo(a, 22), FONT, TEAL, escape(a.name), FONT, escape(base), a.pk, TEAL)
+            for i, (a, q) in enumerate(r['items']))
         blocks.append(
-            '<tr><td style="padding:26px 0 0;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border-top:1px solid %(line)s;">'
-            '<tr><td colspan="2" style="padding:22px 0 12px;font-family:%(font)s;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr>'
-            '<td style="font-size:16px;font-weight:700;color:%(ink)s;line-height:1.35;"><span style="color:%(ink3)s;font-weight:600;font-size:12px;">J%(n)d</span>&nbsp; %(name)s</td>'
-            '<td align="right" style="white-space:nowrap;padding-left:12px;font-size:12px;color:%(ink2)s;font-weight:600;">%(c)d client%(pl)s</td></tr></table></td></tr>'
-            '<tr><td colspan="2" style="padding:0 0 10px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#EDF2F2;border-radius:3px;"><tr>'
-            '<td width="%(w)d%%" style="background:%(teal)s;border-radius:3px;height:5px;font-size:0;line-height:0;">&nbsp;</td><td style="font-size:0;line-height:0;">&nbsp;</td></tr></table></td></tr>'
-            '%(items)s</table></td></tr>'
+            '<tr><td style="padding:0;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border-top:1px solid %(line)s;"><tr>'
+            '<td class="stack stack-j" width="230" valign="top" style="padding:24px 24px 12px 0;font-family:%(font)s;">'
+            '<div style="font-size:12px;font-weight:700;color:%(ink3)s;">J%(n)d</div>'
+            '<div style="font-size:17px;font-weight:700;color:%(ink)s;line-height:1.3;margin-top:3px;">%(name)s</div>'
+            '<div style="font-size:12px;color:%(ink2)s;font-weight:600;margin:8px 0 7px;">%(c)d client%(pl)s want this</div>'
+            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#EDF2F2;border-radius:3px;"><tr>'
+            '<td width="%(w)d%%" style="background:%(teal)s;border-radius:3px;height:5px;font-size:0;line-height:0;">&nbsp;</td><td style="font-size:0;line-height:0;">&nbsp;</td></tr></table></td>'
+            '<td class="stack" valign="top" style="padding:10px 0 6px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(items)s</table></td></tr></table></td></tr>'
             % {'line': LINE, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'ink3': INK_3, 'n': r['jtbd'].number, 'name': escape(r['jtbd'].name),
                'c': r['c'], 'pl': '' if r['c'] == 1 else 's', 'w': w, 'teal': TEAL, 'items': items})
     body = ''.join(blocks) or '<tr><td style="padding:16px 0 0;font-size:14px;color:%s;font-family:%s;">Nothing open: every client requirement is marked complete.</td></tr>' % (INK_2, FONT)
@@ -424,7 +427,7 @@ def render(data, name=''):
             '</head>'
             '<body style="margin:0;padding:0;background:#F4F7F7;"><div style="display:none;max-height:0;overflow:hidden;opacity:0;">%(pre)s</div>'
             '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F4F7F7;"><tr><td class="wrap" align="center" style="padding:28px 12px;">'
-            '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%%;max-width:600px;background:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid %(line)s;">'
+            '<table role="presentation" width="760" cellpadding="0" cellspacing="0" style="width:100%%;max-width:760px;background:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid %(line)s;">'
             '<tr><td style="background:%(teal)s;padding:30px 32px 26px;font-family:%(font)s;">'
             '<div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:%(teal200)s;">Lunartree &middot; Usage digest</div>'
             '<div class="h1" style="font-size:28px;font-weight:700;color:#FFFFFF;margin-top:8px;line-height:1.2;">%(hello)s</div>'

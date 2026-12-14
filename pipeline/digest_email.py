@@ -37,9 +37,9 @@ def gather(today=None):
 PILOT_LABELS = {1: 'Point A: where they are today', 2: 'Point B: where they want to be', 3: 'The metric that should change', 4: 'The work BioLens takes on',
                 5: 'How credits will be consumed', 6: 'When the production decision is made', 7: 'What production costs if it works', 8: 'Which senior person decides'}
 
-RESPONSIVE_CSS = ('<style>@media (max-width:520px){.px{padding-left:18px!important;padding-right:18px!important}'
+RESPONSIVE_CSS = ('<style>@media (max-width:640px){.px{padding-left:18px!important;padding-right:18px!important}'
                   '.stack{display:block!important;width:auto!important}'
-                  '.stack-t{padding-bottom:6px!important}.stack-b{padding:0 0 12px 20px!important;text-align:left!important}.stack-l{padding:0 0 16px!important;border-top:0!important;text-align:left!important}'
+                  '.stack-j{padding:22px 0 4px!important}.stack-p{padding:0 0 14px!important}'
                   '.hide-sm{display:none!important}.h1{font-size:24px!important}.wrap{padding:12px 6px!important}}</style>')
 
 
@@ -145,17 +145,25 @@ def render(data=None, name=''):
                      '<td valign="top" style="padding:5px 0;font-family:%s;font-size:14px;color:%s;line-height:1.45;">%s</td></tr>'
                      % (FONT, TEAL, q['num'], FONT, INK, escape(PILOT_LABELS.get(q['num'], q['q']))) for q in missing)
         pcards.append(
-            '<tr><td style="padding:0 0 14px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %(line)s;border-radius:12px;">'
-            '<tr><td class="stack stack-t" valign="middle" style="padding:18px 14px 12px 20px;font-family:%(font)s;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>'
-            '<td valign="middle" style="padding-right:14px;">%(logo)s</td>'
+            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %(line)s;border-radius:12px;">'
+            '<tr><td style="padding:18px 18px 12px;font-family:%(font)s;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+            '<td valign="middle" style="padding-right:12px;">%(logo)s</td>'
             '<td valign="middle" style="font-family:%(font)s;"><div style="font-size:17px;font-weight:700;color:%(ink)s;">%(name)s</div>'
-            '<div style="font-size:12px;color:%(ink2)s;margin-top:4px;font-weight:600;">%(done)d of %(total)d answered &middot; %(score)d%% to contract</div></td></tr></table></td>'
-            '<td class="stack stack-b" align="right" valign="middle" style="padding:18px 20px 12px 0;white-space:nowrap;">%(btn)s</td></tr>'
-            '<tr><td colspan="2" style="padding:0 18px 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr>%(strip)s</tr></table></td></tr>'
-            '<tr><td colspan="2" style="padding:12px 20px 16px;"><div style="font-family:%(font)s;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:%(ink2)s;padding-bottom:4px;">Still to answer</div>'
-            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(qs)s</table></td></tr></table></td></tr>'
-            % {'line': LINE, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'name': escape(a.name), 'logo': _logo(a), 'qs': qs, 'strip': strip, 'done': total - len(missing), 'total': total, 'score': a.score,
-               'btn': _button('%s/accounts/%d/#t-pilot' % (base, a.pk), 'Answer now', small=True)})
+            '<div style="font-size:12px;color:%(ink2)s;margin-top:4px;font-weight:600;">%(done)d of %(total)d answered &middot; %(score)d%% to contract</div></td></tr></table></td></tr>'
+            '<tr><td style="padding:0 16px 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr>%(strip)s</tr></table></td></tr>'
+            '<tr><td style="padding:12px 18px 6px;"><div style="font-family:%(font)s;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:%(ink2)s;padding-bottom:4px;">Still to answer</div>'
+            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(qs)s</table></td></tr>'
+            '<tr><td style="padding:10px 18px 18px;">%(btn)s</td></tr></table>'
+            % {'line': LINE, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'name': escape(a.name), 'logo': _logo(a), 'qs': qs, 'strip': strip, 'done': total - len(missing),
+               'total': total, 'score': a.score,
+               'btn': '<a href="%s/accounts/%d/#t-pilot" style="display:block;background:%s;color:#FFFFFF;border-radius:999px;padding:11px 20px;font-size:14px;font-weight:600;text-align:center;text-decoration:none;font-family:%s;">Answer now</a>' % (escape(base), a.pk, TEAL, FONT)})
+    rows = []
+    for i in range(0, len(pcards), 2):
+        pair = pcards[i:i + 2]
+        left = '<td class="stack stack-p" width="50%%" valign="top" style="padding:0 7px 14px 0;">%s</td>' % pair[0]
+        right = '<td class="stack stack-p" width="50%%" valign="top" style="padding:0 0 14px 7px;">%s</td>' % pair[1] if len(pair) > 1 else '<td class="hide-sm" width="50%%" style="font-size:0;">&nbsp;</td>'
+        rows.append('<tr>%s%s</tr>' % (left, right))
+    pcards = rows
     pilot_html = ''.join(pcards) or '<tr><td style="padding:14px 0;font-size:14px;color:%s;font-family:%s;">Every account past the demo has answered all eight pilot questions.</td></tr>' % (INK_2, FONT)
 
     items = []
@@ -180,7 +188,7 @@ def render(data=None, name=''):
 <body style="margin:0;padding:0;background:#F4F7F7;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">%(pre)s</div>
 <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#F4F7F7;"><tr><td class="wrap" align="center" style="padding:28px 12px;">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%%;max-width:600px;background:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid %(line)s;">
+<table role="presentation" width="760" cellpadding="0" cellspacing="0" style="width:100%%;max-width:760px;background:#FFFFFF;border-radius:18px;overflow:hidden;border:1px solid %(line)s;">
 <tr><td style="background:%(teal)s;padding:30px 32px 26px;font-family:%(font)s;">
 <div style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#A9EBEE;">Lunartree &middot; Pipeline digest</div>
 <div class="h1" style="font-size:28px;font-weight:700;color:#FFFFFF;margin-top:8px;line-height:1.2;">%(hello)s</div>
