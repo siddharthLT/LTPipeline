@@ -1,0 +1,30 @@
+/* JTBD priority: one stacked bar per job. Tokens come from base.css. */
+.jp { padding: 0; overflow: hidden; margin-top: var(--s-4); }
+.jp__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-4) var(--s-5); border-bottom: 1px solid var(--line); }
+.jp__key { display: flex; flex-wrap: wrap; gap: var(--s-4); }
+.jp__key .t-meta { display: inline-flex; align-items: center; gap: 6px; }
+.jp__sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.jp__sw--c, .jp__seg--c { background: var(--teal-deep); }
+.jp__sw--p, .jp__seg--p { background: var(--teal-300); }
+.jp__empty { padding: var(--s-5); }
+.jp__list { list-style: none; margin: 0; padding: 0; }
+.jp__row { border-bottom: 1px solid var(--line); }
+.jp__row:last-child { border-bottom: 0; }
+.jp__row summary { display: grid; grid-template-columns: 28px minmax(160px, 1.1fr) minmax(0, 2fr) 32px; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-5); cursor: pointer; list-style: none; }
+.jp__row summary::-webkit-details-marker { display: none; }
+.jp__row summary:hover { background: var(--teal-50); }
+.jp__row summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.jp__n { color: var(--ink-2); font-size: var(--fs-meta); }
+.jp__name { font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 500; }
+.jp__bar { display: flex; height: 22px; border-radius: var(--r-sm); background: var(--surface-2); overflow: hidden; }
+.jp__seg { display: grid; place-items: center; min-width: 22px; color: #fff; font-size: var(--fs-micro); font-weight: 600; box-shadow: 1px 0 0 var(--canvas); }
+.jp__seg--p { color: var(--ink); }
+.jp__total { text-align: right; font-weight: 600; }
+.jp__row--none .jp__name, .jp__row--none .jp__n, .jp__row--none .jp__total { color: var(--ink-3); font-weight: 400; }
+.jp__more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); padding: var(--s-2) var(--s-5) var(--s-4) calc(var(--s-5) + 28px + var(--s-3)); }
+.jp__more ul { list-style: none; margin: var(--s-1) 0 0; padding: 0; display: grid; gap: 4px; font-size: var(--fs-sm); }
+@media (max-width: 720px) {
+  .jp__row summary { grid-template-columns: 24px minmax(0, 1fr) 28px; }
+  .jp__bar { grid-column: 2 / 3; grid-row: 2; }
+  .jp__more { grid-template-columns: 1fr; padding-left: var(--s-5); }
+}

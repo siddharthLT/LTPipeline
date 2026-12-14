@@ -3,11 +3,16 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from . import feature_views as fv
+from . import jtbd_views as jv
 from . import views
 
 app_name = 'pipeline'
 
 # Product usage and the pipeline tracker share this codebase; APP_MODE decides which of them a deployment serves.
+shared_urls = [
+    path('jtbd-priority/', jv.jtbd_priority, name='jtbd_priority'),
+]
+
 usage_urls = [
     path('usage/', views.usage, name='usage'),
     path('usage/user/', views.usage_user, name='usage_user'),
@@ -82,8 +87,8 @@ pipeline_urls = [
 
 if settings.APP_MODE == 'usage':
     # the home page of the usage deployment is its Overview; 'dashboard' stays a valid name so shared links keep working
-    urlpatterns = [path('', RedirectView.as_view(pattern_name='pipeline:usage'), name='dashboard')] + usage_urls
+    urlpatterns = [path('', RedirectView.as_view(pattern_name='pipeline:usage'), name='dashboard')] + usage_urls + shared_urls
 elif settings.APP_MODE == 'pipeline':
-    urlpatterns = pipeline_urls
+    urlpatterns = pipeline_urls + shared_urls
 else:
-    urlpatterns = pipeline_urls + usage_urls
+    urlpatterns = pipeline_urls + usage_urls + shared_urls

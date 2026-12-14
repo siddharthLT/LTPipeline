@@ -1,0 +1,54 @@
+{% extends "app.html" %}
+{% load static %}
+{% block title %}JTBD priority · Lunartree{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/jtbd.css' %}?v=1">{% endblock %}
+{% block page_class %}page--usage page--jtbd{% endblock %}
+{% block content %}
+<header class="thesis-head">
+  <span class="eyebrow">Demand</span>
+  <h1 class="t-h1">JTBD priority</h1>
+  <p class="t-meta">Which of our {{ stats.jtbds }} jobs to be done accounts ask for most. Counted from the JTBD section on each account page: one account counts once per job, however many requirements it tied to it.</p>
+</header>
+
+<section class="usage__stats">
+  <div class="card usage__stat"><span class="t-meta">JTBDs</span><strong>{{ stats.jtbds }}</strong></div>
+  <div class="card usage__stat"><span class="t-meta">Asked for</span><strong>{{ stats.asked }}</strong></div>
+  <div class="card usage__stat"><span class="t-meta">Nobody asked yet</span><strong>{{ stats.unasked }}</strong></div>
+  <div class="card usage__stat"><span class="t-meta">Clients (100%)</span><strong>{{ stats.clients }}</strong></div>
+</section>
+
+<section class="card jp">
+  <header class="jp__head">
+    <h2 class="t-h3">Accounts asking, by JTBD</h2>
+    <div class="jp__key" aria-hidden="true">
+      <span class="t-meta"><i class="jp__sw jp__sw--c"></i>Clients: at 100% in the tracker</span>
+      <span class="t-meta"><i class="jp__sw jp__sw--p"></i>Pipeline: below 100%</span>
+    </div>
+  </header>
+  {% if top == 1 and not stats.asked %}
+  <p class="t-meta jp__empty">No account has tied a requirement to a JTBD yet. Add them in the JTBD tab of an account.</p>
+  {% endif %}
+  <ol class="jp__list">
+    {% for r in rows %}
+    <li class="jp__row{% if not r.total %} jp__row--none{% endif %}">
+      <details>
+        <summary>
+          <span class="jp__n mono">{{ r.jtbd.number }}</span>
+          <span class="jp__name">{{ r.jtbd.name }}</span>
+          <span class="jp__bar" role="img" aria-label="{{ r.c }} client{{ r.c|pluralize }}, {{ r.p }} pipeline account{{ r.p|pluralize }}">
+            {% if r.c %}<span class="jp__seg jp__seg--c" style="width:{{ r.c_w }}%">{{ r.c }}</span>{% endif %}{% if r.p %}<span class="jp__seg jp__seg--p" style="width:{{ r.p_w }}%">{{ r.p }}</span>{% endif %}
+          </span>
+          <span class="jp__total mono">{{ r.total }}</span>
+        </summary>
+        <div class="jp__more">
+          {% if r.total %}
+          <div><span class="t-label">Clients</span>{% if r.clients %}<ul>{% for a in r.clients %}<li><a href="{% url 'pipeline:account_detail' a.pk %}#t-jtbd">{{ a.name }}</a></li>{% endfor %}</ul>{% else %}<p class="t-meta">None</p>{% endif %}</div>
+          <div><span class="t-label">Pipeline</span>{% if r.pipeline %}<ul>{% for a in r.pipeline %}<li><a href="{% url 'pipeline:account_detail' a.pk %}#t-jtbd">{{ a.name }}</a> <span class="t-meta mono">{{ a.score }}%</span></li>{% endfor %}</ul>{% else %}<p class="t-meta">None</p>{% endif %}</div>
+          {% else %}<p class="t-meta">No account has asked for this yet.</p>{% endif %}
+        </div>
+      </details>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
+{% endblock %}

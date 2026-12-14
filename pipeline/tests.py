@@ -1843,3 +1843,36 @@ class PilotAnswersTests(Base):
         self.client.post(reverse('pipeline:edit_section', args=[self.account.pk, 'pilot_a']), {'pilot_point_a': '   '})
         self.account.refresh_from_db()
         self.assertFalse(self.account.pilot_answers()[0]['filled'])
+
+
+class JtbdPriorityTests(Base):
+    def setUp(self):
+        super().setUp()
+        from .models import AccountRequirement, FeatureJTBD
+        self.j1 = FeatureJTBD.objects.get_or_create(number=1, defaults={'name': 'Find new leads'})[0]
+        self.j2 = FeatureJTBD.objects.get_or_create(number=2, defaults={'name': 'Find more like these'})[0]
+        self.client_acct = Account.objects.create(name='Paying Co', domain='paying.com')
+        StageProgress.objects.filter(account=self.client_acct).update(done=True)
+        for acct, js in ((self.account, [self.j1]), (self.client_acct, [self.j1, self.j2])):
+            r = AccountRequirement.objects.create(account=acct, requirement='x')
+            r.jtbds.set(js)
+            r2 = AccountRequirement.objects.create(account=acct, requirement='y')  # a second ask counts the account once
+            r2.jtbds.set(js[:1])
+
+    def test_splits_clients_from_pipeline_and_counts_accounts_once(self):
+        from .jtbd_views import jtbd_demand
+        rows, top = jtbd_demand()
+        by = {r['jtbd'].number: r for r in rows}
+        self.assertEqual((by[1]['c'], by[1]['p'], by[1]['total']), (1, 1, 2))
+        self.assertEqual((by[2]['c'], by[2]['p']), (1, 0))
+        self.assertEqual(top, 2)
+        self.assertEqual(rows[0]['jtbd'].number, 1)
+
+    def test_page_renders_and_is_in_the_sidebar(self):
+        r = self.client.get(reverse('pipeline:jtbd_priority'))
+        self.assertContains(r, 'JTBD priority')
+        self.assertContains(r, 'Paying Co')
+
+    @override_settings(APP_MODE='usage')
+    def test_usage_sidebar_links_to_it(self):
+        self.assertContains(self.client.get(reverse('pipeline:jtbd_priority')), reverse('pipeline:jtbd_priority'))
