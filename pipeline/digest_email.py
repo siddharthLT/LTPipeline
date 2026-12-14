@@ -98,14 +98,16 @@ def _track(done):
     return '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="margin-top:9px;"><tr>%s</tr></table>' % cells
 
 
-def _logo(account):
-    """The company logo as a 44px rounded image. With no logo, or if the mail app blocks images, the teal tile with the first letter shows instead."""
+def _logo(account, size=44):
+    """The company logo as a rounded image. With no logo, or if the mail app blocks images, the teal tile with the first letter shows instead."""
     ini = escape(account.name[:1].upper())
-    tile = 'width:44px;height:44px;line-height:44px;border-radius:12px;background:%s;color:#FFFFFF;font-size:19px;font-weight:700;text-align:center;font-family:%s;' % (TEAL, FONT)
+    r = round(size * 0.27)
+    fs = round(size * 0.43)
+    tile = 'width:%dpx;height:%dpx;line-height:%dpx;border-radius:%dpx;background:%s;color:#FFFFFF;font-size:%dpx;font-weight:700;text-align:center;font-family:%s;' % (size, size, size, r, TEAL, fs, FONT)
     url = (account.logo_url or '').strip()
     if url.startswith(('https://', 'http://')):
-        return ('<img src="%s" alt="%s" width="44" height="44" style="display:block;width:44px;height:44px;border-radius:12px;border:0;object-fit:contain;'
-                'background:%s;color:#FFFFFF;font-size:19px;font-weight:700;text-align:center;line-height:44px;font-family:%s;">' % (escape(url), ini, TEAL, FONT))
+        return ('<img src="%s" alt="%s" width="%d" height="%d" style="display:block;width:%dpx;height:%dpx;border-radius:%dpx;border:0;object-fit:contain;'
+                'background:%s;color:#FFFFFF;font-size:%dpx;font-weight:700;text-align:center;line-height:%dpx;font-family:%s;">' % (escape(url), ini, size, size, size, size, r, TEAL, fs, size, FONT))
     return '<div style="%s">%s</div>' % (tile, ini)
 
 
@@ -144,13 +146,15 @@ def render(data=None, name=''):
                      % (FONT, TEAL, q['num'], FONT, INK, escape(PILOT_LABELS.get(q['num'], q['q']))) for q in missing)
         pcards.append(
             '<tr><td style="padding:0 0 14px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %(line)s;border-radius:12px;">'
-            '<tr><td class="stack stack-t" valign="middle" style="padding:18px 14px 12px 20px;font-family:%(font)s;"><div style="font-size:17px;font-weight:700;color:%(ink)s;">%(name)s</div>'
-            '<div style="font-size:12px;color:%(ink2)s;margin-top:4px;font-weight:600;">%(done)d of %(total)d answered &middot; %(score)d%% to contract</div></td>'
+            '<tr><td class="stack stack-t" valign="middle" style="padding:18px 14px 12px 20px;font-family:%(font)s;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+            '<td valign="middle" style="padding-right:14px;">%(logo)s</td>'
+            '<td valign="middle" style="font-family:%(font)s;"><div style="font-size:17px;font-weight:700;color:%(ink)s;">%(name)s</div>'
+            '<div style="font-size:12px;color:%(ink2)s;margin-top:4px;font-weight:600;">%(done)d of %(total)d answered &middot; %(score)d%% to contract</div></td></tr></table></td>'
             '<td class="stack stack-b" align="right" valign="middle" style="padding:18px 20px 12px 0;white-space:nowrap;">%(btn)s</td></tr>'
             '<tr><td colspan="2" style="padding:0 18px 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr>%(strip)s</tr></table></td></tr>'
             '<tr><td colspan="2" style="padding:12px 20px 16px;"><div style="font-family:%(font)s;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:%(ink2)s;padding-bottom:4px;">Still to answer</div>'
             '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(qs)s</table></td></tr></table></td></tr>'
-            % {'line': LINE, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'name': escape(a.name), 'qs': qs, 'strip': strip, 'done': total - len(missing), 'total': total, 'score': a.score,
+            % {'line': LINE, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'name': escape(a.name), 'logo': _logo(a), 'qs': qs, 'strip': strip, 'done': total - len(missing), 'total': total, 'score': a.score,
                'btn': _button('%s/accounts/%d/#t-pilot' % (base, a.pk), 'Answer now', small=True)})
     pilot_html = ''.join(pcards) or '<tr><td style="padding:14px 0;font-size:14px;color:%s;font-family:%s;">Every account past the demo has answered all eight pilot questions.</td></tr>' % (INK_2, FONT)
 

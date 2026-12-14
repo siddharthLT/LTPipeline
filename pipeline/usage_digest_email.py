@@ -11,7 +11,7 @@ from collections import defaultdict
 from html import escape
 
 from . import posthog
-from .digest_email import responsive, FONT, INK, INK_2, INK_3, LINE, TEAL, TEAL_50, SendError, _button, _pill, send
+from .digest_email import responsive, _logo, FONT, INK, INK_2, INK_3, LINE, TEAL, TEAL_50, SendError, _button, _pill, send
 from .models import Account, UsageDigestRecipient
 
 NIGHT, TEAL_MARK, TEAL_300, TEAL_200, ORANGE = '#02393B', '#078E93', '#67C8CC', '#A9EBEE', '#DC5800'
@@ -339,11 +339,11 @@ def _jtbd_html(j):
         w = max(round(100 * r['c'] / j['top']), 5)
         items = ''.join(
             '<tr><td class="stack stack-t" valign="top" style="padding:14px 16px 14px 0;border-top:1px solid #EEF2F2;font-family:%s;">'
-            '<div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:%s;">%s</div>'
+            '<table role="presentation" cellpadding="0" cellspacing="0"><tr><td valign="middle" style="padding-right:8px;">%s</td><td valign="middle" style="font-family:%s;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:%s;">%s</td></tr></table>'
             '<div style="font-size:14px;color:%s;line-height:1.55;margin-top:4px;">%s</div></td>'
             '<td class="stack stack-l" valign="top" align="right" style="padding:14px 0;border-top:1px solid #EEF2F2;white-space:nowrap;font-family:%s;font-size:13px;font-weight:700;">'
             '<a href="%s/accounts/%d/#t-jtbd" style="color:%s;text-decoration:none;">Mark complete&nbsp;&rarr;</a></td></tr>'
-            % (FONT, TEAL, escape(a.name), INK, escape(_clip(q.requirement)), FONT, escape(base), a.pk, TEAL)
+            % (FONT, _logo(a, 22), FONT, TEAL, escape(a.name), INK, escape(_clip(q.requirement)), FONT, escape(base), a.pk, TEAL)
             for a, q in r['items'])
         blocks.append(
             '<tr><td style="padding:26px 0 0;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border-top:1px solid %(line)s;">'
