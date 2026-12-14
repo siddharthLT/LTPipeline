@@ -139,3 +139,17 @@
 @media (max-width: 560px) { .pilot__status { padding: var(--s-3) var(--s-4); } }
 
 .pcard .dot-orange, .acct-tab__n .dot-orange { display: inline-block; }
+
+/* ---- Icons: a glyph per tab and a chip on every section header, so the kinds of content read apart ---- */
+.acct-tab__ico { display: inline-grid; place-items: center; flex: none; color: var(--ink-3, var(--ink-2)); }
+.acct-tab__ico .ico { width: 17px; height: 17px; }
+.acct-tab:hover .acct-tab__ico { color: var(--ink); }
+.acct-tab[aria-selected="true"] .acct-tab__ico { color: var(--teal-deep); }
+.sec__ico { flex: none; display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: var(--r-sm); background: var(--teal-50); color: var(--teal-deep); }
+.sec__ico .ico { width: 18px; height: 18px; }
+.snapshot .sec__ico { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.block__t { display: flex; align-items: center; gap: var(--s-2); }
+.block__ico { flex: none; display: inline-grid; place-items: center; color: var(--teal-deep); }
+.block__ico .ico { width: 16px; height: 16px; }
+.snapshot .block__ico { color: rgba(255, 255, 255, 0.78); }
+@media (max-width: 560px) { .sec__ico { width: 26px; height: 26px; } .sec__ico .ico { width: 16px; height: 16px; } }
