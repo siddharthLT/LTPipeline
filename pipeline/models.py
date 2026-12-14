@@ -89,6 +89,12 @@ class Account(models.Model):
     annual_date = models.DateField(null=True, blank=True)
     expansion_trigger = models.CharField(max_length=300, blank=True)
 
+    # Pilot answers asked before a pilot starts. The other five answers reuse fields above (buying_first, expected_credits,
+    # annual_date, annual_value, buyer). db_default keeps older code that does not know these columns able to add accounts.
+    pilot_point_a = models.TextField('Point A', blank=True, db_default='')
+    pilot_point_b = models.TextField('Point B', blank=True, db_default='')
+    pilot_metric = models.TextField('Metric that should change', blank=True, db_default='')
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -96,6 +102,35 @@ class Account(models.Model):
 
     def __str__(self):
         return self.name
+
+    # --- Pilot answers: shown once the demo (step 8) is done ---
+    @property
+    def demo_done(self):
+        return 8 in self.done_stages
+
+    def pilot_answers(self, contract=None):
+        """The eight questions every pilot starts with, with the answer held for each (blank if none) and where it is edited.
+        `contract` is the schedule entry for step 12, used to hint at the predicted decision date."""
+        def text(v):
+            return (v or '').strip()
+        when_hint = ''
+        if not self.annual_date and contract is not None and not contract['done']:
+            when_hint = 'Predicted %s from the stage tracker. Set a date to answer this.' % contract['date'].strftime('%b %-d, %Y')
+        cost, cost_hint = text(self.annual_value), ''
+        if not cost and text(self.deal_value):
+            cost, cost_hint = text(self.deal_value), 'Taken from the deal value on the Company tab.'
+        rows = [
+            (1, 'What does point A look like?', text(self.pilot_point_a), 'area', 'pilot_a', '', 'where they are today'),
+            (2, 'What does point B look like?', text(self.pilot_point_b), 'area', 'pilot_b', '', 'where the pilot should get them'),
+            (3, 'Which metric should change?', text(self.pilot_metric), 'area', 'pilot_metric', '', ''),
+            (4, 'What work will BioLens take on?', text(self.buying_first), 'area', 'pilot_work', '', ''),
+            (5, 'How will credits be consumed?', text(self.expected_credits), 'text', 'pilot_credits', '', ''),
+            (6, 'When is the production decision?', self.annual_date or '', 'date', 'pilot_when', when_hint, ''),
+            (7, 'What does production cost if it works?', cost, 'text', 'pilot_cost', cost_hint, ''),
+            (8, 'Which senior person makes that decision?', text(self.buyer), 'bullets', 'pilot_who', '', ''),
+        ]
+        return [{'num': n, 'q': q, 'raw': raw, 'kind': kind, 'form': form, 'hint': hint, 'sub': sub, 'filled': bool(raw)}
+                for n, q, raw, kind, form, hint, sub in rows]
 
     def save(self, *args, **kwargs):
         creating = self._state.adding

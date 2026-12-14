@@ -251,6 +251,31 @@ SNAPSHOT_FORMS = {
     'whynot': (section_form([
         ('why_not', 'Why might they not buy', 'bullets', 'Existing tools, weak usage, no budget, wrong buyer, internal build, procurement, no urgency. One per line.'),
     ]), 'Why might they not buy?', 'thesis-whynot'),
+    # Pilot answers. Questions 4 to 8 edit fields that already exist elsewhere, so an answer is only ever kept in one place.
+    'pilot_a': (section_form([
+        ('pilot_point_a', 'What does point A look like?', 'area', 'Where they are today: the people, tools and effort the job takes now'),
+    ]), 'Point A', 'pilot-q1'),
+    'pilot_b': (section_form([
+        ('pilot_point_b', 'What does point B look like?', 'area', 'Where the pilot should get them'),
+    ]), 'Point B', 'pilot-q2'),
+    'pilot_metric': (section_form([
+        ('pilot_metric', 'Which metric should change?', 'area', 'The one number that shows the pilot worked, with how it is measured'),
+    ]), 'The metric that should change', 'pilot-q3'),
+    'pilot_work': (section_form([
+        ('buying_first', 'What work will BioLens take on? The specific workflow, not "the platform"', 'area'),
+    ]), 'The work BioLens takes on', 'pilot-q4'),
+    'pilot_credits': (section_form([
+        ('expected_credits', 'How will credits be consumed?', 'text', 'Modelled at the agreed universe size, 500 credits a month'),
+    ]), 'How credits will be consumed', 'pilot-q5'),
+    'pilot_when': (section_form([
+        ('annual_date', 'When is the production decision?', 'date'),
+    ]), 'The production decision date', 'pilot-q6'),
+    'pilot_cost': (section_form([
+        ('annual_value', 'What does production cost if it works?', 'text', '$75K'),
+    ]), 'What production costs', 'pilot-q7'),
+    'pilot_who': (section_form([
+        ('buyer', 'Which senior person makes that decision? Who signs and holds the budget', 'bullets'),
+    ]), 'Who makes the decision', 'pilot-q8'),
 }
 
 

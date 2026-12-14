@@ -107,3 +107,35 @@
 .snapshot .action__body { gap: 4px; }
 .snapshot .action__body .t-meta { display: flex; flex-wrap: wrap; gap: 4px; }
 .snapshot .action__body .tag { margin-right: 0; }
+
+/* ---- Pilot answers: the eight questions every pilot starts with ---- */
+.acct-tab__n--open { display: inline-flex; align-items: center; gap: 5px; }
+.acct-tab__n .dot-orange { width: 6px; height: 6px; }
+.pilot .sec__body { gap: var(--s-6); }
+.pilot__status { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-4) var(--s-5); border: 1px solid var(--teal-200); border-radius: var(--r-md); background: var(--teal-50); }
+.pilot__status.is-open { border-style: dashed; }
+.pilot__count { font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -0.01em; color: var(--teal-deep); flex: none; }
+.pilot__t { font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 600; }
+.pilot__status a { color: var(--teal-deep); font-weight: 600; text-decoration: none; }
+.pilot__status a:hover { text-decoration: underline; }
+.pgroup { display: grid; gap: var(--s-3); }
+.pgroup__t { font-size: var(--fs-micro); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); display: flex; align-items: center; gap: var(--s-3); }
+.pgroup__t::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.pgroup__cards { display: grid; gap: var(--s-3); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) {
+  .pgroup__cards--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pgroup__cards--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.pcard { display: grid; gap: var(--s-2); align-content: start; padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--canvas); min-height: 132px; scroll-margin-top: 72px; }
+.pcard.is-open { border-style: dashed; border-color: var(--teal-200); background: var(--teal-50); }
+.pcard__head { display: flex; align-items: flex-start; gap: var(--s-2); }
+.pcard__n { font-size: var(--fs-label); color: var(--teal-deep); padding-top: 3px; min-width: 22px; }
+.pcard__q { flex: 1; min-width: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 600; }
+.pcard__head .icon-btn { margin: -4px -6px 0 0; flex: none; }
+.pcard__a { font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.pcard__none { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: var(--fs-meta); color: var(--ink-2); }
+.pcard .dot-orange { flex: none; }
+.pcard .pts { font-size: var(--fs-sm); line-height: var(--lh-sm); }
+@media (max-width: 560px) { .pilot__status { padding: var(--s-3) var(--s-4); } }
+
+.pcard .dot-orange, .acct-tab__n .dot-orange { display: inline-block; }
