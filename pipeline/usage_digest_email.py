@@ -304,40 +304,61 @@ def _account_row(o, peak, names):
                'bar': bar, 'who': escape(who), 'did': did})
 
 
+def _outline_button(href, label):
+    return ('<a href="%s" style="display:inline-block;background:#FFFFFF;color:%s;border:1px solid %s;border-radius:999px;padding:6px 14px;font-size:12px;'
+            'font-weight:600;text-decoration:none;font-family:%s;white-space:nowrap;">%s</a>' % (escape(href), TEAL, TEAL, FONT, escape(label)))
+
+
 def _jtbd_html(j):
-    """Client JTBD work: the open requirements per account, each with a Mark complete button, then the demand chart. Tables and coloured cells only."""
+    """Client JTBD work, the first thing in the email: how much is open, each client's open requirements with a Mark complete button each,
+    then the demand chart. Tables and coloured cells only."""
     if not j:
         return ''
     base = pipeline_url()
-    out = [_eyebrow('Clients', 'JTBD work still open'),
-           '<tr><td style="padding:0 32px 8px;font-size:13px;color:%s;font-family:%s;">Requirements clients asked for that are not marked complete. Each Mark complete button opens the JTBD section of that account.</td></tr>' % (INK_2, FONT)]
+    n_open = sum(len(r) for _, r in j['open'])
+    tile = lambda n, label, color=TEAL: ('<td width="33%%" style="padding:0 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:%s;border-radius:12px;"><tr>'
+                                          '<td align="center" style="padding:14px 6px;font-family:%s;"><div style="font-size:28px;font-weight:700;color:%s;line-height:1;">%s</div>'
+                                          '<div style="font-size:11px;color:%s;margin-top:6px;font-weight:600;">%s</div></td></tr></table></td>' % (TEAL_50, FONT, color, n, INK_2, label))
+    out = ['<tr><td style="padding:26px 32px 0;font-family:%s;"><div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%s;">'
+           '<span style="display:inline-block;width:7px;height:7px;border-radius:50%%;background:%s;margin-right:7px;"></span>Clients &middot; needs you</div>'
+           '<div style="font-size:22px;font-weight:700;color:%s;margin-top:6px;">JTBD work still open</div>'
+           '<div style="font-size:13px;color:%s;margin-top:4px;line-height:1.45;">What clients asked for that we have not marked complete. Each button opens that account&rsquo;s JTBD section.</div></td></tr>'
+           % (FONT, TEAL, ORANGE, INK, INK_2),
+           '<tr><td style="padding:16px 28px 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr>%s%s%s</tr></table></td></tr>'
+           % (tile(n_open, 'open requirements', ORANGE if n_open else TEAL), tile(len(j['open']), 'clients with open work'), tile(len(j['chart']), 'JTBDs clients want'))]
     cards = []
     for a, reqs in j['open']:
         link = '%s/accounts/%d/#t-jtbd' % (base, a.pk)
         rows = ''.join(
             '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border-top:1px solid %s;"><tr>'
-            '<td valign="top" style="padding:10px 12px 10px 0;font-size:13px;color:%s;line-height:1.45;font-family:%s;">%s<div style="margin-top:5px;">%s</div></td>'
-            '<td valign="middle" align="right" style="padding:10px 0;white-space:nowrap;">%s</td></tr></table>'
-            % (LINE, INK, FONT, escape(' '.join(r.requirement.split())[:220]),
-               ' '.join(_pill('J%d %s' % (x.number, escape(x.name)), TEAL_50, TEAL) for x in r.jtbds.all()) or '', _button(link, 'Mark complete', small=True))
+            '<td valign="top" style="padding:11px 14px 11px 0;font-family:%s;"><div style="font-size:13px;color:%s;line-height:1.45;">%s</div>'
+            '<div style="font-size:11px;color:%s;margin-top:4px;line-height:1.5;">%s</div></td>'
+            '<td valign="middle" align="right" style="padding:11px 0;">%s</td></tr></table>'
+            % (LINE, FONT, INK, escape(' '.join(r.requirement.split())[:220]), TEAL,
+               ' &middot; '.join('<b>J%d</b> %s' % (x.number, escape(x.name)) for x in r.jtbds.all()), _outline_button(link, 'Mark complete'))
             for r in reqs)
         cards.append(
-            '<tr><td style="padding:0 0 10px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %s;border-radius:14px;"><tr>'
-            '<td style="padding:14px 16px 4px;font-family:%s;"><div style="font-size:16px;font-weight:700;color:%s;margin-bottom:8px;">%s <span style="font-size:12px;font-weight:600;color:%s;">%d open</span></div>%s</td></tr></table></td></tr>'
-            % (LINE, FONT, INK, escape(a.name), INK_2, len(reqs), rows))
-    out.append('<tr><td style="padding:0 32px 6px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%s</table></td></tr>'
-               % (''.join(cards) or '<tr><td style="padding:10px 0;font-size:14px;color:%s;font-family:%s;">No open JTBD work on any client.</td></tr>' % (INK_2, FONT)))
+            '<tr><td style="padding:0 0 12px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %s;border-left:4px solid %s;border-radius:12px;"><tr>'
+            '<td style="padding:14px 16px 3px;font-family:%s;"><div style="font-size:16px;font-weight:700;color:%s;margin-bottom:9px;">%s'
+            '&nbsp;<span style="display:inline-block;background:#FFF1E8;color:#A23B00;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:700;vertical-align:2px;">%d open</span></div>%s</td></tr></table></td></tr>'
+            % (LINE, ORANGE, FONT, INK, escape(a.name), len(reqs), rows))
+    out.append('<tr><td style="padding:14px 32px 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%s</table></td></tr>'
+               % (''.join(cards) or '<tr><td style="padding:10px 0;font-size:14px;color:%s;font-family:%s;">Nothing open: every client requirement is marked complete.</td></tr>' % (INK_2, FONT)))
     bars = []
     for r in j['chart']:
-        w = max(round(100 * r['c'] / j['top']), 6)
+        w = max(round(100 * r['c'] / j['top']), 4)
         bars.append(
-            '<tr><td style="padding:5px 0;font-family:%s;font-size:12px;color:%s;width:44%%;line-height:1.35;"><span style="color:%s;font-weight:700;">%d</span>&nbsp; %s</td>'
-            '<td style="padding:5px 0 5px 8px;"><table role="presentation" width="%d%%" cellpadding="0" cellspacing="0"><tr><td style="background:%s;border-radius:4px;height:18px;line-height:18px;font-size:11px;font-weight:700;color:#FFFFFF;text-align:center;font-family:%s;">%d</td></tr></table></td></tr>'
-            % (FONT, INK, INK_2, r['jtbd'].number, escape(r['jtbd'].name), w, TEAL, FONT, r['c']))
-    out.append(_eyebrow('Clients', 'JTBD priority'))
-    out.append('<tr><td style="padding:0 32px 6px;font-size:13px;color:%s;font-family:%s;">Clients asking for each job, most wanted first. Clients are accounts at 100%% in the pipeline tracker.</td></tr>' % (INK_2, FONT))
-    out.append('<tr><td style="padding:6px 32px 6px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%s</table></td></tr>'
+            '<tr><td style="padding:6px 8px 6px 0;font-family:%s;font-size:12px;color:%s;width:42%%;line-height:1.35;"><span style="color:%s;font-weight:700;">%d</span>&nbsp; %s</td>'
+            '<td style="padding:6px 0;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="background:#EDF2F2;border-radius:5px;"><tr>'
+            '<td width="%d%%" style="background:%s;border-radius:5px;height:14px;font-size:0;line-height:0;">&nbsp;</td><td style="font-size:0;line-height:0;">&nbsp;</td></tr></table></td>'
+            '<td width="26" align="right" style="padding:6px 0 6px 8px;font-family:%s;font-size:13px;font-weight:700;color:%s;">%d</td></tr>'
+            % (FONT, INK, INK_2, r['jtbd'].number, escape(r['jtbd'].name), w, TEAL, FONT, INK, r['c']))
+    out.append('<tr><td style="padding:22px 32px 0;font-family:%s;"><div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%s;">Clients &middot; demand</div>'
+               '<div style="font-size:20px;font-weight:700;color:%s;margin-top:6px;">JTBD priority</div>'
+               '<div style="font-size:13px;color:%s;margin-top:4px;">Clients asking for each job, most wanted first. A client is an account at 100%% in the pipeline tracker.</div></td></tr>' % (FONT, TEAL, INK, INK_2))
+    out.append('<tr><td style="padding:10px 32px 18px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%s</table></td></tr>'
                % (''.join(bars) or '<tr><td style="padding:10px 0;font-size:14px;color:%s;font-family:%s;">No client has tied a requirement to a JTBD yet.</td></tr>' % (INK_2, FONT)))
+    out.append('<tr><td style="padding:0 32px;"><div style="height:1px;background:%s;font-size:0;line-height:0;">&nbsp;</div></td></tr>' % LINE)
     return ''.join(out)
 
 
@@ -380,7 +401,8 @@ def render(data, name=''):
     legend = ''.join('<span style="white-space:nowrap;margin-right:12px;"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:%s;border:1px solid %s;"></span> %s</span>'
                      % (c, LINE, label) for c, label in ((TEAL_300, 'Action'), ('#FFFFFF', 'AI chat'), (TEAL_MARK, 'Company viewed'), (ORANGE, 'Rage click')))
     body = ''.join([
-        block(tiles(stats), '22px 28px 0'),
+        jtbd_html,
+        _eyebrow('Product usage', 'Last 24 hours'), block(tiles(stats), '0 28px'),
         note('Last 24 hours. Arrows compare with the 24 hours before.'),
         _eyebrow('Start here', 'What matters today'), block(highlights),
         _eyebrow('Last 7 days', '%s to %s' % (_date(data['week'][0]['date']), _date(data['week'][-1]['date']))), block(tiles(data['week_stats']), '0 28px'),
@@ -392,7 +414,6 @@ def render(data, name=''):
         _eyebrow('Worth watching', 'Key sessions today'), block(sessions),
         '<tr><td style="padding:0 32px;font-size:11px;color:%s;font-family:%s;">The strip under each thumbnail is the session from start to end. %s</td></tr>' % (INK_2, FONT, legend),
         _eyebrow('Last 24 hours', 'Active accounts today'), block(accounts), overflow(more),
-        jtbd_html,
         '<tr><td align="center" style="padding:22px 32px 34px;">%s</td></tr>' % _button(usage_url() + '/usage/', 'Open product usage'),
     ])
     hello = 'Hi %s, here is BioLens usage' % escape(name.split()[0]) if name else 'BioLens usage'

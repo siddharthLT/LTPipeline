@@ -112,14 +112,13 @@ def render(data=None, name=''):
 
     pcards = []
     for a, missing, total in pilot:
-        qs = ''.join('<div style="font-size:13px;color:%s;line-height:1.45;padding:2px 0;"><span style="color:%s;font-weight:700;">%02d</span>&nbsp; %s</div>' % (INK, TEAL, q['num'], escape(q['q'])) for q in missing)
+        qs = ''.join('<div style="font-size:13px;color:%s;line-height:1.5;padding:3px 0;"><span style="color:%s;font-weight:700;">%02d</span>&nbsp; %s</div>' % (INK, TEAL, q['num'], escape(q['q'])) for q in missing)
         pcards.append(
-            '<tr><td style="padding:0 0 10px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %(line)s;border-radius:14px;"><tr>'
-            '<td valign="top" style="padding:16px;font-family:%(font)s;"><div style="font-size:16px;font-weight:700;color:%(ink)s;">%(name)s</div>'
-            '<div style="margin:6px 0 8px;">%(pill)s</div>%(qs)s</td>'
-            '<td align="right" valign="middle" style="padding:16px 16px 16px 0;white-space:nowrap;">%(btn)s</td></tr></table></td></tr>'
-            % {'line': LINE, 'font': FONT, 'ink': INK, 'name': escape(a.name), 'qs': qs,
-               'pill': _pill('%d of %d answered &middot; %d%%' % (total - len(missing), total, a.score), TEAL_50, TEAL),
+            '<tr><td style="padding:0 0 12px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %(line)s;border-left:4px solid #DC5800;border-radius:12px;"><tr>'
+            '<td valign="top" style="padding:14px 12px 14px 16px;font-family:%(font)s;"><div style="font-size:16px;font-weight:700;color:%(ink)s;">%(name)s</div>'
+            '<div style="font-size:12px;color:%(ink2)s;margin:3px 0 8px;font-weight:600;">%(done)d of %(total)d answered &middot; %(score)d%% to contract</div>%(qs)s</td>'
+            '<td align="right" valign="middle" style="padding:14px 16px 14px 0;white-space:nowrap;">%(btn)s</td></tr></table></td></tr>'
+            % {'line': LINE, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'name': escape(a.name), 'qs': qs, 'done': total - len(missing), 'total': total, 'score': a.score,
                'btn': _button('%s/accounts/%d/#t-pilot' % (base, a.pk), 'Answer now', small=True)})
     pilot_html = ''.join(pcards) or '<tr><td style="padding:14px 0;font-size:14px;color:%s;font-family:%s;">Every account past the demo has answered all eight pilot questions.</td></tr>' % (INK_2, FONT)
 
@@ -151,15 +150,15 @@ def render(data=None, name=''):
 <div style="font-size:28px;font-weight:700;color:#FFFFFF;margin-top:8px;line-height:1.2;">%(hello)s</div>
 <div style="font-size:14px;color:#D7F3F4;margin-top:6px;">%(date)s</div></td></tr>
 <tr><td style="padding:22px 28px 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr>%(stats)s</tr></table></td></tr>
+<tr><td style="padding:26px 32px 0;font-family:%(font)s;"><div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%(teal)s;"><span style="display:inline-block;width:7px;height:7px;border-radius:50%%;background:#DC5800;margin-right:7px;"></span>Needs you &middot; before the pilot starts</div>
+<div style="font-size:22px;font-weight:700;color:%(ink)s;margin-top:6px;">Pilot questions still open</div>
+<div style="font-size:13px;color:%(ink2)s;margin-top:4px;line-height:1.45;">%(pn)d account%(ps)s past the demo, not yet clients. Without all eight answers a pilot has no production decision and no way to prove value.</div></td></tr>
+<tr><td style="padding:14px 32px 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(pilot)s</table></td></tr>
+<tr><td style="padding:0 32px;"><div style="height:1px;background:%(line)s;font-size:0;line-height:0;">&nbsp;</div></td></tr>
 <tr><td style="padding:26px 32px 12px;font-family:%(font)s;">
 <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%(teal)s;">Worth a closer look</div>
 <div style="font-size:20px;font-weight:700;color:%(ink)s;margin-top:6px;">Above %(min)d%% probability</div></td></tr>
 <tr><td style="padding:0 32px 6px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(accounts)s</table></td></tr>
-<tr><td style="padding:24px 32px 12px;font-family:%(font)s;">
-<div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%(teal)s;">Before the pilot starts</div>
-<div style="font-size:20px;font-weight:700;color:%(ink)s;margin-top:6px;">Pilot questions still open</div>
-<div style="font-size:13px;color:%(ink2)s;margin-top:4px;">Accounts that have had the demo and are not yet clients.</div></td></tr>
-<tr><td style="padding:0 32px 6px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(pilot)s</table></td></tr>
 <tr><td style="padding:24px 32px 12px;font-family:%(font)s;">
 <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:%(teal)s;">Most recent</div>
 <div style="font-size:20px;font-weight:700;color:%(ink)s;margin-top:6px;">Top %(top)d open actions</div></td></tr>
@@ -171,7 +170,7 @@ def render(data=None, name=''):
         'line': LINE, 'teal': TEAL, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'tint': TEAL_50, 'min': MIN_SCORE, 'top': TOP_ACTIONS,
         'hello': 'Hi %s' % escape(name.split()[0]) if name else 'Your pipeline today', 'date': today.strftime('%A, %B %-d'),
         'stats': _stat(len(accounts), 'above %d%%' % MIN_SCORE) + _stat(data['open_total'], 'open actions') + _stat(data['overdue'], 'overdue', '#B42318' if data['overdue'] else TEAL),
-        'accounts': accounts_html, 'pilot': pilot_html, 'actions': actions_html, 'all': _button(base + '/actions/', 'See all actions'),
+        'accounts': accounts_html, 'pilot': pilot_html, 'pn': len(pilot), 'ps': '' if len(pilot) == 1 else 's', 'actions': actions_html, 'all': _button(base + '/actions/', 'See all actions'),
         'more': ('<div style="font-size:12px;color:%s;margin-top:12px;">+ %d more open action%s on the actions page</div>' % (INK_2, more, '' if more == 1 else 's')) if more > 0 else ''}
 
     lines = ['Pipeline digest · %s' % today.strftime('%A, %b %-d'), '', 'Accounts above %d%% probability' % MIN_SCORE]
