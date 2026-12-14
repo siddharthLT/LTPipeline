@@ -310,19 +310,21 @@ def _jtbd_html(j):
         return ''
     base = pipeline_url()
     out = [_eyebrow('Clients', 'JTBD work still open'),
-           '<tr><td style="padding:0 32px 8px;font-size:13px;color:%s;font-family:%s;">Requirements clients asked for that are not marked complete. Mark complete opens the JTBD section of the account.</td></tr>' % (INK_2, FONT)]
+           '<tr><td style="padding:0 32px 8px;font-size:13px;color:%s;font-family:%s;">Requirements clients asked for that are not marked complete. Each Mark complete button opens the JTBD section of that account.</td></tr>' % (INK_2, FONT)]
     cards = []
     for a, reqs in j['open']:
+        link = '%s/accounts/%d/#t-jtbd' % (base, a.pk)
         rows = ''.join(
-            '<div style="padding:7px 0;border-top:1px solid %s;font-size:13px;color:%s;line-height:1.45;font-family:%s;">%s<div style="margin-top:4px;">%s</div></div>'
+            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border-top:1px solid %s;"><tr>'
+            '<td valign="top" style="padding:10px 12px 10px 0;font-size:13px;color:%s;line-height:1.45;font-family:%s;">%s<div style="margin-top:5px;">%s</div></td>'
+            '<td valign="middle" align="right" style="padding:10px 0;white-space:nowrap;">%s</td></tr></table>'
             % (LINE, INK, FONT, escape(' '.join(r.requirement.split())[:220]),
-               ' '.join(_pill('J%d %s' % (x.number, escape(x.name)), TEAL_50, TEAL) for x in r.jtbds.all()) or '')
+               ' '.join(_pill('J%d %s' % (x.number, escape(x.name)), TEAL_50, TEAL) for x in r.jtbds.all()) or '', _button(link, 'Mark complete', small=True))
             for r in reqs)
         cards.append(
             '<tr><td style="padding:0 0 10px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %s;border-radius:14px;"><tr>'
-            '<td valign="top" style="padding:14px 16px;font-family:%s;"><div style="font-size:16px;font-weight:700;color:%s;margin-bottom:6px;">%s <span style="font-size:12px;font-weight:600;color:%s;">%d open</span></div>%s</td>'
-            '<td align="right" valign="middle" style="padding:14px 16px 14px 0;white-space:nowrap;">%s</td></tr></table></td></tr>'
-            % (LINE, FONT, INK, escape(a.name), INK_2, len(reqs), rows, _button('%s/accounts/%d/#t-jtbd' % (base, a.pk), 'Mark complete', small=True)))
+            '<td style="padding:14px 16px 4px;font-family:%s;"><div style="font-size:16px;font-weight:700;color:%s;margin-bottom:8px;">%s <span style="font-size:12px;font-weight:600;color:%s;">%d open</span></div>%s</td></tr></table></td></tr>'
+            % (LINE, FONT, INK, escape(a.name), INK_2, len(reqs), rows))
     out.append('<tr><td style="padding:0 32px 6px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%s</table></td></tr>'
                % (''.join(cards) or '<tr><td style="padding:10px 0;font-size:14px;color:%s;font-family:%s;">No open JTBD work on any client.</td></tr>' % (INK_2, FONT)))
     bars = []
@@ -421,7 +423,7 @@ def render(data, name=''):
     if j:
         lines += ['', 'Client JTBD work still open']
         for a, reqs in j['open']:
-            lines += ['- %s (%d open): %s' % (a.name, len(reqs), '; '.join(' '.join(r.requirement.split())[:90] for r in reqs)), '  Mark complete: %s/accounts/%d/#t-jtbd' % (pipeline_url(), a.pk)]
+            lines += ['- %s (%d open), mark complete at %s/accounts/%d/#t-jtbd' % (a.name, len(reqs), pipeline_url(), a.pk)] + ['    * ' + ' '.join(r.requirement.split())[:110] for r in reqs]
         lines += ['', 'JTBD priority (clients asking)'] + ['- J%d %s: %d' % (r['jtbd'].number, r['jtbd'].name, r['c']) for r in j['chart']]
     lines += ['', 'Open product usage: %s/usage/' % usage_url()]
     return subject, html, '\n'.join(lines)
