@@ -33,9 +33,13 @@ def gather(today=None):
     return {'accounts': accounts, 'pilot': pilot_open(), 'tasks': tasks[:TOP_ACTIONS], 'open_total': len(tasks), 'overdue': sum(1 for t in tasks if t.due_date and t.due_date < today), 'today': today}
 
 
+# What each of the eight pilot questions is asking, in a few words, for the email
+PILOT_LABELS = {1: 'Point A: where they are today', 2: 'Point B: where they want to be', 3: 'The metric that should change', 4: 'The work BioLens takes on',
+                5: 'How credits will be consumed', 6: 'When the production decision is made', 7: 'What production costs if it works', 8: 'Which senior person decides'}
+
 RESPONSIVE_CSS = ('<style>@media (max-width:520px){.px{padding-left:18px!important;padding-right:18px!important}'
                   '.stack{display:block!important;width:auto!important}'
-                  '.stack-t{padding-bottom:6px!important}.stack-b{padding:0 0 18px 20px!important;text-align:left!important}.stack-l{padding:0 0 16px!important;border-top:0!important;text-align:left!important}'
+                  '.stack-t{padding-bottom:6px!important}.stack-b{padding:0 0 12px 20px!important;text-align:left!important}.stack-l{padding:0 0 16px!important;border-top:0!important;text-align:left!important}'
                   '.hide-sm{display:none!important}.h1{font-size:24px!important}.wrap{padding:12px 6px!important}}</style>')
 
 
@@ -130,13 +134,23 @@ def render(data=None, name=''):
 
     pcards = []
     for a, missing, total in pilot:
-        qs = ''.join('<div style="font-size:14px;color:%s;line-height:1.5;padding:4px 0;"><span style="color:%s;font-weight:700;">%02d</span>&nbsp; %s</div>' % (INK, TEAL, q['num'], escape(q['q'])) for q in missing)
+        open_nums = {q['num'] for q in missing}
+        strip = ''.join(
+            '<td width="12.5%%" style="padding:0 2px;"><div style="height:26px;line-height:26px;border-radius:6px;text-align:center;font-size:11px;font-weight:700;font-family:%s;%s">%d</div></td>'
+            % (FONT, 'background:#FFFFFF;color:#A23B00;border:1px solid #DC5800;line-height:24px;height:24px;' if n in open_nums else 'background:%s;color:#FFFFFF;' % TEAL, n)
+            for n in range(1, total + 1))
+        qs = ''.join('<tr><td width="30" valign="top" style="padding:5px 0;font-family:%s;font-size:13px;font-weight:700;color:%s;">%02d</td>'
+                     '<td valign="top" style="padding:5px 0;font-family:%s;font-size:14px;color:%s;line-height:1.45;">%s</td></tr>'
+                     % (FONT, TEAL, q['num'], FONT, INK, escape(PILOT_LABELS.get(q['num'], q['q']))) for q in missing)
         pcards.append(
-            '<tr><td style="padding:0 0 12px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %(line)s;border-left:4px solid #DC5800;border-radius:12px;"><tr>'
-            '<td class="stack stack-t" valign="top" style="padding:18px 14px 18px 20px;font-family:%(font)s;"><div style="font-size:17px;font-weight:700;color:%(ink)s;">%(name)s</div>'
-            '<div style="font-size:12px;color:%(ink2)s;margin:4px 0 10px;font-weight:600;">%(done)d of %(total)d answered &middot; %(score)d%% to contract</div>%(qs)s</td>'
-            '<td class="stack stack-b" align="right" valign="middle" style="padding:18px 20px 18px 0;white-space:nowrap;">%(btn)s</td></tr></table></td></tr>'
-            % {'line': LINE, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'name': escape(a.name), 'qs': qs, 'done': total - len(missing), 'total': total, 'score': a.score,
+            '<tr><td style="padding:0 0 14px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0" style="border:1px solid %(line)s;border-radius:12px;">'
+            '<tr><td class="stack stack-t" valign="middle" style="padding:18px 14px 12px 20px;font-family:%(font)s;"><div style="font-size:17px;font-weight:700;color:%(ink)s;">%(name)s</div>'
+            '<div style="font-size:12px;color:%(ink2)s;margin-top:4px;font-weight:600;">%(done)d of %(total)d answered &middot; %(score)d%% to contract</div></td>'
+            '<td class="stack stack-b" align="right" valign="middle" style="padding:18px 20px 12px 0;white-space:nowrap;">%(btn)s</td></tr>'
+            '<tr><td colspan="2" style="padding:0 18px 4px;"><table role="presentation" width="100%%" cellpadding="0" cellspacing="0"><tr>%(strip)s</tr></table></td></tr>'
+            '<tr><td colspan="2" style="padding:12px 20px 16px;"><div style="font-family:%(font)s;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:%(ink2)s;padding-bottom:4px;">Still to answer</div>'
+            '<table role="presentation" width="100%%" cellpadding="0" cellspacing="0">%(qs)s</table></td></tr></table></td></tr>'
+            % {'line': LINE, 'font': FONT, 'ink': INK, 'ink2': INK_2, 'name': escape(a.name), 'qs': qs, 'strip': strip, 'done': total - len(missing), 'total': total, 'score': a.score,
                'btn': _button('%s/accounts/%d/#t-pilot' % (base, a.pk), 'Answer now', small=True)})
     pilot_html = ''.join(pcards) or '<tr><td style="padding:14px 0;font-size:14px;color:%s;font-family:%s;">Every account past the demo has answered all eight pilot questions.</td></tr>' % (INK_2, FONT)
 
