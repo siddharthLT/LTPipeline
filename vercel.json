@@ -1,6 +1,3 @@
 {
-  "crons": [
-    { "path": "/digest/cron/", "schedule": "0 7 * * *" },
-    { "path": "/usage/digest/cron/", "schedule": "45 7 * * *" }
-  ]
+  "crons": []
 }
