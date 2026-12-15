@@ -1873,6 +1873,12 @@ class JtbdPriorityTests(Base):
         self.assertContains(r, 'JTBD priority')
         self.assertContains(r, 'Paying Co')
 
+    @override_settings(APP_MODE='usage', PIPELINE_URL='https://pipeline.example.test')
+    def test_usage_mode_links_accounts_to_the_pipeline_app(self):
+        # The usage deployment has no account_detail route, so account links must go through PIPELINE_URL.
+        r = self.client.get(reverse('pipeline:jtbd_priority'))
+        self.assertContains(r, 'https://pipeline.example.test/accounts/')
+
     @override_settings(APP_MODE='usage')
     def test_usage_sidebar_links_to_it(self):
         self.assertContains(self.client.get(reverse('pipeline:jtbd_priority')), reverse('pipeline:jtbd_priority'))

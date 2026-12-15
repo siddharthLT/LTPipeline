@@ -42,8 +42,8 @@
         </summary>
         <div class="jp__more">
           {% if r.total %}
-          <div><span class="t-label">Clients</span>{% if r.clients %}<ul>{% for a in r.clients %}<li><a href="{% url 'pipeline:account_detail' a.pk %}#t-jtbd">{{ a.name }}</a></li>{% endfor %}</ul>{% else %}<p class="t-meta">None</p>{% endif %}</div>
-          <div><span class="t-label">Pipeline</span>{% if r.pipeline %}<ul>{% for a in r.pipeline %}<li><a href="{% url 'pipeline:account_detail' a.pk %}#t-jtbd">{{ a.name }}</a> <span class="t-meta mono">{{ a.score }}%</span></li>{% endfor %}</ul>{% else %}<p class="t-meta">None</p>{% endif %}</div>
+          <div><span class="t-label">Clients</span>{% if r.clients %}<ul>{% for a in r.clients %}<li>{% if show_pipeline %}<a href="{% url 'pipeline:account_detail' a.pk %}#t-jtbd">{{ a.name }}</a>{% elif pipeline_url %}<a href="{{ pipeline_url }}/accounts/{{ a.pk }}/#t-jtbd">{{ a.name }}</a>{% else %}{{ a.name }}{% endif %}</li>{% endfor %}</ul>{% else %}<p class="t-meta">None</p>{% endif %}</div>
+          <div><span class="t-label">Pipeline</span>{% if r.pipeline %}<ul>{% for a in r.pipeline %}<li>{% if show_pipeline %}<a href="{% url 'pipeline:account_detail' a.pk %}#t-jtbd">{{ a.name }}</a>{% elif pipeline_url %}<a href="{{ pipeline_url }}/accounts/{{ a.pk }}/#t-jtbd">{{ a.name }}</a>{% else %}{{ a.name }}{% endif %} <span class="t-meta mono">{{ a.score }}%</span></li>{% endfor %}</ul>{% else %}<p class="t-meta">None</p>{% endif %}</div>
           {% else %}<p class="t-meta">No account has asked for this yet.</p>{% endif %}
         </div>
       </details>
