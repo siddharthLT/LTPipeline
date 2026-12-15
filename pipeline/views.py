@@ -1,4 +1,5 @@
 import datetime
+import re
 import json
 import os
 from urllib.parse import urlencode
@@ -94,11 +95,52 @@ def search_index(request):
     return JsonResponse({'accounts': rows})
 
 
-def _other_people(account):
-    """People at the company from the Company Map, minus anyone the thesis already names as buyer, champion or user."""
+def _split_named(line):
+    """'Katie Kilgour (BD Manager, US); runs the evaluation' -> ('Katie Kilgour', 'BD Manager, US; runs the evaluation')."""
+    line = line.strip().lstrip('-•').strip()
+    m = re.match(r"^([^,(:;\u2013\u2014]+?)\s*(?:[,(:;\u2013\u2014]|\s-\s)\s*(.*)$", line)
+    name, rest = (m.group(1).strip(), m.group(2).strip()) if m else (line, '')
+    if rest.endswith(')') and '(' not in rest:
+        rest = rest[:-1]
+    return name, rest
+
+
+def people_table(account):
+    """Everyone we know at the account, one row each: the buyer, champion and users written in the thesis first, then the Company Map contacts.
+    A named person who is also in the Company Map gets that row's LinkedIn, email and phone."""
     from .models import MappedCompany, people_for
-    named = ' '.join([account.buyer, account.champion, account.users, account.who_cares])
-    return people_for(account.domain, MappedCompany.objects.filter(domain=account.domain).first(), named)
+    mapped = people_for(account.domain, MappedCompany.objects.filter(domain=account.domain).first())
+    by_name = {p.name.lower(): p for p in mapped}
+    used, rows, seen = set(), [], {}
+    for role, text in (('Buyer', account.buyer), ('Champion', account.champion), ('User', account.users)):
+        for line in (text or '').splitlines():
+            if not line.strip():
+                continue
+            name, title = _split_named(line)
+            looks_like_label = re.match(r'^[^,(;]+:\s', line.strip().lstrip('-•').strip()) and len(name.split()) == 1 and len(title) > 40
+            if (not name or len(name) > 60 or len(name.split()) > 5 or re.search(r'\d|&|\band\b', name) or looks_like_label):
+                continue  # a note or a group, not one person
+            key = name.lower()
+            if key in seen:  # the same person in two boxes: one row, both roles
+                if role not in seen[key]['role'].split(', '):
+                    seen[key]['role'] += ', ' + role
+                if not seen[key]['title'] and title:
+                    seen[key]['title'] = title
+                continue
+            hit = by_name.get(key) or next((p for p in mapped if len(name) >= 4 and p.name.lower().startswith(key + ' ')), None)
+            if hit:
+                used.add(hit.pk)
+            row = {'name': hit.name if hit else name, 'title': (hit.title if hit and hit.title else title), 'role': role,
+                   'linkedin': hit.linkedin_url if hit else '', 'email': hit.email if hit else '', 'phone': hit.phone if hit else '',
+                   'warm': hit.warm_names if hit else [], 'named': True}
+            seen[key] = row
+            rows.append(row)
+    for p in mapped:
+        if p.pk in used:
+            continue
+        rows.append({'name': p.name, 'title': p.title, 'role': p.role_label, 'linkedin': p.linkedin_url, 'email': p.email, 'phone': p.phone,
+                     'warm': p.warm_names, 'named': False})
+    return rows
 
 
 PILOT_GROUPS = [('Where the pilot starts', (1, 2, 3)), ('What BioLens does', (4, 5)), ('The production decision', (6, 7, 8))]
@@ -141,7 +183,7 @@ def account_detail(request, pk):
         'nav': 'pipeline',
         'circumference': 439.82,
         'score_dash': round(account.score / 100 * 439.82, 1),
-        'other_people': _other_people(account),
+        'people_rows': people_table(account),
     })
 
 
@@ -611,7 +653,7 @@ def mapped_company(request, pk):
     company = get_object_or_404(MappedCompany, pk=pk)
     account = Account.objects.filter(domain=company.domain).first() if company.domain else None
     if account:
-        return redirect(reverse('pipeline:account_detail', args=[account.pk]) + '#other-people')
+        return redirect(reverse('pipeline:account_detail', args=[account.pk]) + '#people')
     people = people_for(company.domain, company)
     return render(request, 'pipeline/mapped_company.html', {
         'nav': 'mapped', 'company': company, 'people': people, 'warm_count': sum(1 for x in people if x.warm_via), 'form': AccountForm(),
