@@ -17,3 +17,6 @@ pipeline/seeds/
 
 # Stevanato setup page: customer content, passphrase and secret stay local
 stevanato-setup/
+
+# Build notes, local only
+decisionmakerfeature.md
