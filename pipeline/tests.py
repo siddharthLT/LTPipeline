@@ -728,14 +728,20 @@ class MappedPeopleTests(Base):
     def test_company_in_pipeline_goes_to_its_thesis(self):
         a = Account.objects.create(name='Zeta', domain='zeta.com')
         r = self.client.get(reverse('pipeline:mapped_company', args=[self.co.pk]))
-        self.assertRedirects(r, reverse('pipeline:account_detail', args=[a.pk]) + '#other-people', fetch_redirect_response=False)
+        self.assertRedirects(r, reverse('pipeline:account_detail', args=[a.pk]) + '#people', fetch_redirect_response=False)
 
-    def test_thesis_shows_other_people_and_hides_those_already_named(self):
-        a = Account.objects.create(name='Zeta', domain='zeta.com', champion='Ann Lee, VP Sales')
+    def test_people_table_lists_named_and_mapped_people_once(self):
+        a = Account.objects.create(name='Zeta', domain='zeta.com', champion='Ann Lee, VP Sales', buyer='Cal Moss (CEO): likely signer')
         r = self.client.get(reverse('pipeline:account_detail', args=[a.pk]))
-        self.assertContains(r, 'Other people in company')
+        self.assertContains(r, '<h2 class="t-h3">People</h2>', html=False)
+        self.assertNotContains(r, 'Other people in company')
         self.assertContains(r, 'Bob Ray')
-        self.assertNotContains(r, 'ann@zeta.com')  # already named as the champion
+        self.assertContains(r, 'Cal Moss')
+        self.assertContains(r, 'ann@zeta.com')  # Ann is named as champion and also mapped: one row, with her email
+        self.assertEqual(r.content.decode().count('ann@zeta.com'), 2)  # mailto and its text, not two rows
+        from .views import people_table
+        rows = people_table(a)
+        self.assertEqual([(x['name'], x['role']) for x in rows if x['named']], [('Cal Moss', 'Buyer'), ('Ann Lee', 'Champion')])
 
     def test_people_follow_a_company_that_joins_the_pipeline_even_if_its_row_goes(self):
         from .models import MappedCompany

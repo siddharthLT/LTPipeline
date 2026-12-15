@@ -381,13 +381,13 @@
     {% if account.icp_source %}<p class="note">Source: {{ account.icp_source }}</p>{% endif %}
   </div>
 </section>
-{# Other people, from the Company Map #}
-<section class="sec card sec--wide" id="other-people">
+{# People: the buyer, champion and users from the thesis, then everyone from the Company Map #}
+<section class="sec card sec--wide" id="people">
   <header class="sec__head">
-    <span class="sec__ico" aria-hidden="true">{% include "partials/acct_icon.html" with name="people" %}</span><h2 class="t-h3">Other people in company</h2>
-    <span class="t-meta">{{ other_people|length }} from the Company Map, beyond the buyer, champion and users above</span>
+    <span class="sec__ico" aria-hidden="true">{% include "partials/acct_icon.html" with name="people" %}</span><h2 class="t-h3">People</h2>
+    <span class="t-meta">{{ people_rows|length }} contact{{ people_rows|length|pluralize }}: buyer, champion and users from the thesis, plus the Company Map</span>
   </header>
-  <div class="sec__body">{% include "partials/people.html" with people=other_people %}</div>
+  <div class="sec__body">{% include "partials/people_table.html" with rows=people_rows %}</div>
 </section>
 </div>
 </div>
