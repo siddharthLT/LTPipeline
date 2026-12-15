@@ -203,9 +203,9 @@ SECTIONS += [
             ('regulatory_status', 'Regulatory status', 'Orphan, breakthrough or fast track designations, approvals by market, filing pathway.'),
             ('patent_status', 'Patent status', 'Core patent, patent expiry, exclusivity end date.'),
             ('market_availability', 'Market availability', 'Where it is sold today: approved markets, generic competitors, sales.'),
-            ('manufacturer', 'Manufacturer', 'Current API maker, country of manufacture, source (SEC filing, DMF, press release).'),
+            ('manufacturer', 'Manufacturer', 'Current maker or supplier, country of manufacture, source (SEC filing, regulatory filing, press release).'),
             ('sponsor', 'Sponsor', 'Company name, HQ country, public or private, latest funding.'),
-            ('scope_check', 'Scope check', 'Moves a molecule to a separate list before scoring: a modality you do not handle, a new formulation of an approved API, '
+            ('scope_check', 'Scope check', 'Moves a molecule to a separate list before scoring: a modality you do not handle, a new formulation of an approved product, '
                                            'an inactive program, a region you do not serve, or an existing customer.'),
         ]),
         _q(23, 'rd_extra_fields', TEXT, 'Any extra fields you want?', max=MAX_ANSWER, seconds=60, optional=True,
@@ -220,17 +220,17 @@ SECTIONS += [
     {'key': 'rdactions', 'track': 'rd', 'nav': 'R&D actions', 'tab': 'R&D actions', 'title': 'What should happen after a molecule is scored?',
      'intro': 'We write a short to-do list so your team knows what to check before a Go or No-Go.', 'questions': [
         _q(27, 'rd_action_teams', CHECK, 'Which teams should get actions?', _plain(
-            ('bd_commercial', 'BD & Commercial'), ('chemistry', 'Chemistry & Process R&D'), ('regulatory', 'Regulatory, IP & Quality'),
+            ('bd_commercial', 'BD & Commercial'), ('chemistry', 'Technical / Process R&D'), ('regulatory', 'Regulatory, IP & Quality'),
             ('supply_chain', 'Supply chain'), ('finance', 'Finance')), other_label='Other (please specify)'),
         _q(28, 'rd_bd_checks', CHECK, 'What should your BDs find out before reaching out?', _plain(
-            ('current_maker', 'Who makes the API today, and where'), ('contacts', 'Who to contact'), ('demand', 'How much API they will need, and when'),
+            ('current_maker', 'Who makes or supplies it today, and where'), ('contacts', 'Who to contact'), ('demand', 'How much they will need, and when'),
             ('other_suppliers', 'Other suppliers already in the picture'), ('funding', "The sponsor's funding and partners"),
             ('next_trigger', 'The next trigger (readout, phase change, filing)')), other_label='Other (please specify)'),
         _q(29, 'rd_tech_checks', CHECK, 'What should your technical and regulatory teams check?', _plain(
-            ('route_risks', 'Route complexity and scale-up risks'), ('potency', 'Potency and handling needs'), ('patents', 'Patent and exclusivity dates'),
-            ('filings', 'Regulatory filings and DMF status')), other_label='Other (please specify)'),
+            ('route_risks', 'Technical complexity and scale-up risks'), ('potency', 'Potency and handling needs'), ('patents', 'Patent and exclusivity dates'),
+            ('filings', 'Regulatory filings and their status')), other_label='Other (please specify)'),
         _q(30, 'rd_sources', CHECK, 'Where should actions point people to look?', _plain(
-            ('sec', 'SEC filings and annual reports'), ('press', 'Press releases'), ('clinicaltrials', 'ClinicalTrials.gov'), ('dmf_cep', 'DMF and CEP lists'),
+            ('sec', 'SEC filings and annual reports'), ('press', 'Press releases'), ('clinicaltrials', 'ClinicalTrials.gov'), ('dmf_cep', 'Regulatory filing databases'),
             ('patent_databases', 'Patent databases'), ('trade_data', 'Trade data'), ('linkedin', 'LinkedIn')), other_label='Other (please specify)'),
         _q(31, 'rd_always_check', TEXT, "Anything your team always checks that isn't listed above?", max=MAX_ANSWER, seconds=60, optional=True,
            help='Optional.', placeholder='e.g. If the current supplier is in a region at risk, flag a possible supplier switch.'),
