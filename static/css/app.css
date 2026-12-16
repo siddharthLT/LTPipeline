@@ -1247,3 +1247,11 @@ a.chip, a.chip:hover { text-decoration: none; }
 /* People table on the account page */
 .ppt__name { white-space: nowrap; }
 .ppt__title { min-width: 220px; overflow-wrap: anywhere; }
+.org__root { display: inline-block; padding: 6px 14px; border-radius: 8px; background: var(--ink, #1d2433); color: #fff; font-weight: 600; }
+.org__tier { margin: 10px 0 0 24px; padding-left: 14px; border-left: 2px solid var(--line, #dde1e8); }
+.org__level { text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+.org__lanes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.org__lane-name { margin-bottom: 4px; }
+.org__person { display: flex; flex-direction: column; gap: 2px; padding: 6px 9px; margin-bottom: 6px; border: 1px solid var(--line, #dde1e8); border-radius: 8px; overflow-wrap: anywhere; }
+.org__links { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; }
+@media (max-width: 800px) { .org__lanes { grid-template-columns: 1fr; } }

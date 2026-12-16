@@ -389,6 +389,14 @@
   </header>
   <div class="sec__body">{% include "partials/people_table.html" with rows=people_rows %}</div>
 </section>
+{# Org chart: the same people by seniority and function (Apollo has no reporting lines) #}
+<section class="sec card sec--wide" id="org-chart">
+  <header class="sec__head">
+    <span class="sec__ico" aria-hidden="true">{% include "partials/acct_icon.html" with name="people" %}</span><h2 class="t-h3">Org chart</h2>
+    <span class="t-meta">Grouped by seniority and function. We have no reporting lines, so lines show levels, not who reports to whom.</span>
+  </header>
+  <div class="sec__body">{% include "partials/org_chart.html" with tiers=org_tiers company=account.name %}</div>
+</section>
 </div>
 </div>
 

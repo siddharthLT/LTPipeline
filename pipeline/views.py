@@ -143,6 +143,38 @@ def people_table(account):
     return rows
 
 
+_TIER_NAMES = ('Leadership', 'VP and director', 'Manager and below')
+_LANE_NAMES = ('Leadership and other', 'Commercial', 'Science, tech and operations')
+
+
+def _org_tier(title):
+    t = (title or '').lower()
+    if re.search(r'vice president|\bvp\b|\bsvp\b|assistant', t):
+        return 1 if 'assistant' not in t else 2
+    if re.search(r'\bchief\b|\bc[a-z]o\b|\bceo\b|president|founder|chairman|board|owner|managing director|general manager', t):
+        return 0
+    return 1 if re.search(r'head|director', t) else 2
+
+
+def _org_lane(title):
+    t = (title or '').lower()
+    if re.search(r'sales|business development|\bbd\b|marketing|commercial|account|customer|market access|portfolio', t):
+        return 1
+    if re.search(r'scien|r&d|research|technolog|\bcto\b|\bcso\b|engineer|quality|operation|manufactur|process|develop|cmc|regulat|product|technical|supply|project', t):
+        return 2
+    return 0
+
+
+def org_chart(rows):
+    """The people table as an org chart: three seniority levels, each split into leadership, commercial and science columns.
+    Apollo has no reporting lines, so this groups by seniority and function."""
+    grid = [[[], [], []] for _ in _TIER_NAMES]
+    for r in rows:
+        grid[_org_tier(r['title'])][_org_lane(r['title'])].append(r)
+    return [{'name': _TIER_NAMES[i], 'lanes': [{'name': _LANE_NAMES[j], 'people': grid[i][j]} for j in range(3)]}
+            for i in range(3) if any(grid[i])]
+
+
 PILOT_GROUPS = [('Where the pilot starts', (1, 2, 3)), ('What BioLens does', (4, 5)), ('The production decision', (6, 7, 8))]
 
 
@@ -164,6 +196,7 @@ def account_detail(request, pk):
     schedule = account.schedule()
     path = account.path_steps()
     demo_done = account.demo_done
+    people_rows = people_table(account)
     return render(request, 'pipeline/account_detail.html', {
         'account': account,
         'schedule': schedule,
@@ -183,7 +216,8 @@ def account_detail(request, pk):
         'nav': 'pipeline',
         'circumference': 439.82,
         'score_dash': round(account.score / 100 * 439.82, 1),
-        'people_rows': people_table(account),
+        'people_rows': people_rows,
+        'org_tiers': org_chart(people_rows),
     })
 
 
