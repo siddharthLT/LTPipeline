@@ -1,0 +1,25 @@
+{% comment %}Org chart from views.org_chart: seniority levels top to bottom, function columns inside each level.{% endcomment %}
+{% if tiers %}
+<div class="org">
+  <div class="org__root">{{ company }}</div>
+  {% for t in tiers %}
+  <div class="org__tier">
+    <div class="org__level t-meta">{{ t.name }}</div>
+    <div class="org__lanes">
+      {% for l in t.lanes %}
+      <div class="org__lane">
+        {% if l.people %}<div class="org__lane-name t-meta">{{ l.name }}</div>{% endif %}
+        {% for p in l.people %}
+        <div class="org__person">
+          <strong>{{ p.name }}</strong>{% if p.role %} <span class="tag tag--outline">{{ p.role }}</span>{% endif %}
+          <span class="t-meta">{{ p.title|default:"-" }}</span>
+          <span class="org__links">{% if p.linkedin %}<a href="{{ p.linkedin }}" target="_blank" rel="noopener noreferrer">LinkedIn</a>{% endif %}{% if p.email %}<a href="mailto:{{ p.email }}">{{ p.email }}</a>{% endif %}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}<p class="t-muted t-meta">No one on record yet, so there is nothing to chart.</p>{% endif %}

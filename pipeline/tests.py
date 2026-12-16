@@ -730,6 +730,17 @@ class MappedPeopleTests(Base):
         r = self.client.get(reverse('pipeline:mapped_company', args=[self.co.pk]))
         self.assertRedirects(r, reverse('pipeline:account_detail', args=[a.pk]) + '#people', fetch_redirect_response=False)
 
+    def test_org_chart_groups_people_by_level_and_function(self):
+        from .views import org_chart
+        rows = [{'name': n, 'title': t} for n, t in [('A', 'Chief Executive Officer'), ('B', 'Vice President, Sales'), ('C', 'Director of Quality'),
+                                                    ('D', 'Marketing Manager'), ('E', 'Assistant Manager-Portfolio')]]
+        tiers = {t['name']: {l['name']: [p['name'] for p in l['people']] for l in t['lanes']} for t in org_chart(rows)}
+        self.assertEqual(tiers['Leadership']['Leadership and other'], ['A'])
+        self.assertEqual(tiers['VP and director']['Commercial'], ['B'])
+        self.assertEqual(tiers['VP and director']['Science, tech and operations'], ['C'])
+        self.assertEqual(sorted(tiers['Manager and below']['Commercial']), ['D', 'E'])
+        self.assertEqual(org_chart([]), [])
+
     def test_people_table_lists_named_and_mapped_people_once(self):
         a = Account.objects.create(name='Zeta', domain='zeta.com', champion='Ann Lee, VP Sales', buyer='Cal Moss (CEO): likely signer')
         r = self.client.get(reverse('pipeline:account_detail', args=[a.pk]))
@@ -738,7 +749,7 @@ class MappedPeopleTests(Base):
         self.assertContains(r, 'Bob Ray')
         self.assertContains(r, 'Cal Moss')
         self.assertContains(r, 'ann@zeta.com')  # Ann is named as champion and also mapped: one row, with her email
-        self.assertEqual(r.content.decode().count('ann@zeta.com'), 2)  # mailto and its text, not two rows
+        self.assertEqual(r.content.decode().count('ann@zeta.com'), 4)  # mailto and its text in the table and again in the org chart, not two rows
         from .views import people_table
         rows = people_table(a)
         self.assertEqual([(x['name'], x['role']) for x in rows if x['named']], [('Cal Moss', 'Buyer'), ('Ann Lee', 'Champion')])
