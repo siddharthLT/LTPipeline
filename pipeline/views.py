@@ -140,6 +140,17 @@ def people_table(account):
             continue
         rows.append({'name': p.name, 'title': p.title, 'role': p.role_label, 'linkedin': p.linkedin_url, 'email': p.email, 'phone': p.phone,
                      'warm': p.warm_names, 'named': False})
+    tags = {t.key: t for t in account.person_tags.all()}
+    for r in rows:
+        t = tags.get(r['name'].lower())
+        r['ai_role'] = t.role if t else ''
+        r['ai_label'] = t.label if t else ''
+        r['ai_reason'] = t.reason if t else ''
+        if t and not r['role']:
+            r['role'] = t.label
+    if tags:  # decision makers first, then champions, influencers, end users; untagged last; the original order otherwise
+        from .people_tags import RANK
+        rows.sort(key=lambda r: RANK.get(r['ai_role'], 9))
     return rows
 
 
@@ -832,6 +843,20 @@ def _cron(request, job):
     results = job()
     return JsonResponse({'sent': [e for e, r in results if not r.startswith('ERROR')], 'failed': {e: r for e, r in results if r.startswith('ERROR')}},
                         status=200 if all(not r.startswith('ERROR') for _, r in results) else 502)
+
+
+def people_tags_cron(request):
+    """Daily: tag the people of accounts above 10% that have no tags yet (OpenAI, then Groq) and email what changed."""
+    import hmac
+    from django.http import Http404, JsonResponse
+    from . import people_tags
+    secret = os.environ.get('CRON_SECRET', '')
+    if not secret:
+        raise Http404
+    if not hmac.compare_digest(request.headers.get('Authorization', ''), 'Bearer ' + secret):
+        return JsonResponse({'error': 'unauthorized'}, status=401)
+    result = people_tags.run()
+    return JsonResponse(result, status=502 if result['failed'] and not result['tagged'] else 200)
 
 
 def usage_digest_cron(request):

@@ -60,6 +60,7 @@ pipeline_urls = [
     path('demo-classic/', dm.demo_home, name='demo_classic'),
     path('demo-classic/<slug:slug>/', dm.demo_segment, name='demo_classic_segment'),
     path('digest/cron/', views.digest_cron, name='digest_cron'),
+    path('people-tags/cron/', views.people_tags_cron, name='people_tags_cron'),
     path('', views.dashboard, name='dashboard'),
     path('search.json', views.search_index, name='search'),
     path('hand-raisers/', views.hand_raisers, name='hand_raisers'),
