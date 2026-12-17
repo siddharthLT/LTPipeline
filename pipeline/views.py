@@ -105,6 +105,9 @@ def _split_named(line):
     return name, rest
 
 
+_NAME_PARTICLES = {'van', 'von', 'de', 'da', 'del', 'della', 'di', 'der', 'den', 'dos', 'du', 'la', 'le', 'bin', 'al', 'el', 'ten', 'ter', 'y', 'e'}
+
+
 def people_table(account):
     """Everyone we know at the account, one row each: the buyer, champion and users written in the thesis first, then the Company Map contacts.
     A named person who is also in the Company Map gets that row's LinkedIn, email and phone."""
@@ -118,7 +121,8 @@ def people_table(account):
                 continue
             name, title = _split_named(line)
             looks_like_label = re.match(r'^[^,(;]+:\s', line.strip().lstrip('-•').strip()) and len(name.split()) == 1 and len(title) > 40
-            if (not name or len(name) > 60 or len(name.split()) > 5 or re.search(r'\d|&|\band\b', name) or looks_like_label):
+            fragment = any(w[:1].islower() and w not in _NAME_PARTICLES for w in name.split())  # 'Jon Reed approved the trial' is a sentence, not a name
+            if (not name or len(name) > 60 or len(name.split()) > 5 or re.search(r'\d|&|\band\b', name) or looks_like_label or fragment):
                 continue  # a note or a group, not one person
             key = name.lower()
             if key in seen:  # the same person in two boxes: one row, both roles
