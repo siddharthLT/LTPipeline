@@ -1,0 +1,26 @@
+{% comment %}One person in the reporting tree, then everyone who likely reports to them (recursive). node comes from views.org_tree.{% endcomment %}
+{% with p=node.p %}
+<li class="orgt__item{% if node.kids %} has-kids{% endif %}">
+  <article class="org__card orgt__card org__lane--{{ p.lane }} orgt__role--{{ p.ai_role|default:'none' }} orgt__d{% if node.depth > 2 %}2{% else %}{{ node.depth }}{% endif %}" tabindex="0" role="button" aria-expanded="false" data-org-card data-org-fn="{{ p.lane }}">
+    <span class="org__avatar">{{ p.initials }}</span>
+    <div class="org__main">
+      <strong class="org__name">{{ p.name }}</strong>
+      <span class="org__title">{{ p.title|default:"No title on record" }}</span>
+      <span class="org__tags">
+        {% if p.ai_label %}<span class="orgt__badge orgt__badge--{{ p.ai_role }}">{{ p.ai_label }}</span>{% endif %}
+        {% if node.kids %}<span class="org__tag">{{ node.size|add:"-1" }} below</span>{% endif %}
+      </span>
+      <span class="org__more">
+        {% if p.reports_to %}<span class="t-muted">Likely reports to {{ p.reports_to }}</span>{% endif %}
+        {% if p.ai_reason %}<span>{{ p.ai_reason }}</span>{% endif %}
+        {% if p.linkedin %}<a href="{{ p.linkedin }}" target="_blank" rel="noopener noreferrer">{% include "partials/org_icon.html" with name="link" size=14 %} LinkedIn</a>{% endif %}
+        {% if p.email %}<a href="mailto:{{ p.email }}">{% include "partials/org_icon.html" with name="mail" size=14 %} {{ p.email }}</a>{% endif %}
+        {% if not p.linkedin and not p.email %}<span class="t-muted">No contact details yet</span>{% endif %}
+      </span>
+    </div>
+    <span class="org__ico">{% if p.linkedin %}{% include "partials/org_icon.html" with name="link" size=14 %}{% endif %}{% if p.email %}{% include "partials/org_icon.html" with name="mail" size=14 %}{% endif %}</span>
+    {% if node.kids %}<button type="button" class="orgt__fold" aria-label="Show or hide the people below {{ p.name }}" aria-expanded="true" data-org-fold><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>{% endif %}
+  </article>
+  {% if node.kids %}<ul class="orgt__kids">{% for k in node.kids %}{% include "partials/org_node.html" with node=k %}{% endfor %}</ul>{% endif %}
+</li>
+{% endwith %}

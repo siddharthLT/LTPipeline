@@ -1,13 +1,14 @@
 {% comment %}Everyone at an account: name, title, role, LinkedIn, email, phone. rows come from views.people_table.{% endcomment %}
 {% if rows %}
 <div class="usage__scroll"><table class="rules-table ppt">
-  <thead><tr><th>Name</th><th>Title</th><th>Role</th><th>LinkedIn</th><th>Email</th><th>Phone</th></tr></thead>
+  <thead><tr><th>Name</th><th>Title</th><th>Role</th><th>Reports to</th><th>LinkedIn</th><th>Email</th><th>Phone</th></tr></thead>
   <tbody>
   {% for p in rows %}
     <tr>
       <td class="ppt__name"><strong>{{ p.name }}</strong>{% if p.warm %} <span class="ppl__warm">Warm connection</span>{% for w in p.warm %}<span class="ppl__via">via {{ w }}</span>{% endfor %}{% endif %}</td>
       <td class="ppt__title">{{ p.title|default:"-" }}</td>
-      <td>{% if p.role %}<span class="tag tag--outline">{{ p.role }}</span>{% else %}<span class="t-muted">-</span>{% endif %}</td>
+      <td>{% if p.ai_label %}<span class="orgt__badge orgt__badge--{{ p.ai_role }}"{% if p.ai_reason %} title="{{ p.ai_reason }}"{% endif %}>{{ p.ai_label }}</span>{% if p.role %} <span class="t-muted t-meta">{{ p.role }} in the thesis</span>{% endif %}{% elif p.role %}<span class="tag tag--outline">{{ p.role }}</span>{% else %}<span class="t-muted">-</span>{% endif %}</td>
+      <td>{% if p.reports_to %}{{ p.reports_to }}{% else %}<span class="t-muted">-</span>{% endif %}</td>
       <td>{% if p.linkedin %}<a href="{{ p.linkedin }}" target="_blank" rel="noopener noreferrer">LinkedIn</a>{% else %}<span class="t-muted">-</span>{% endif %}</td>
       <td>{% if p.email %}<a href="mailto:{{ p.email }}">{{ p.email }}</a>{% else %}<span class="t-muted">-</span>{% endif %}</td>
       <td>{% if p.phone %}<a href="tel:{{ p.phone }}">{{ p.phone }}</a>{% else %}<span class="t-muted">-</span>{% endif %}</td>

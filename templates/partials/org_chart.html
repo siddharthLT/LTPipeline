@@ -1,12 +1,44 @@
 {% comment %}Org chart from views.org_chart: a tree from the company down through three seniority levels, function colours and icons, filter chips, click a card to open it.{% endcomment %}
 {% if tiers %}
 <div class="org" data-org>
+  {% if tree %}<div class="org__bar org__bar--views" role="group" aria-label="View">
+    <button type="button" class="org__chip" data-org-view="tree" aria-pressed="true">Reporting lines</button>
+    <button type="button" class="org__chip" data-org-view="levels" aria-pressed="false">By level</button>
+  </div>{% endif %}
   <div class="org__bar" role="group" aria-label="Show">
     <button type="button" class="org__chip" data-org-filter="all" aria-pressed="true">All</button>
     <button type="button" class="org__chip org__chip--lead" data-org-filter="lead">{% include "partials/org_icon.html" with name="lead" size=14 %} Leadership and other</button>
     <button type="button" class="org__chip org__chip--comm" data-org-filter="comm">{% include "partials/org_icon.html" with name="comm" size=14 %} Commercial</button>
     <button type="button" class="org__chip org__chip--sci" data-org-filter="sci">{% include "partials/org_icon.html" with name="sci" size=14 %} Science, tech and operations</button>
   </div>
+  {% if tree %}
+  <div data-org-pane="tree">
+    <div class="org__root"><span class="org__root-mark">{% include "partials/acct_icon.html" with name="company" %}</span>{{ company }}</div>
+    <ul class="orgt orgt__kids orgt__top">{% for n in tree.roots %}{% include "partials/org_node.html" with node=n %}{% endfor %}</ul>
+    {% if tree.advisors %}<div class="orgt__out">
+      <div class="orgt__out-name">Outside the company</div>
+      <div class="orgt__out-cards">
+      {% for p in tree.advisors %}
+        <article class="org__card orgt__card orgt__role--advisor org__lane--{{ p.lane }}" tabindex="0" role="button" aria-expanded="false" data-org-card data-org-fn="{{ p.lane }}">
+          <span class="org__avatar">{{ p.initials }}</span>
+          <div class="org__main">
+            <strong class="org__name">{{ p.name }}</strong>
+            <span class="org__title">{{ p.title|default:"No title on record" }}</span>
+            <span class="org__tags"><span class="orgt__badge orgt__badge--advisor">Advisor</span></span>
+            <span class="org__more">
+              {% if p.ai_reason %}<span>{{ p.ai_reason }}</span>{% endif %}
+              {% if p.linkedin %}<a href="{{ p.linkedin }}" target="_blank" rel="noopener noreferrer">{% include "partials/org_icon.html" with name="link" size=14 %} LinkedIn</a>{% endif %}
+              {% if p.email %}<a href="mailto:{{ p.email }}">{% include "partials/org_icon.html" with name="mail" size=14 %} {{ p.email }}</a>{% endif %}
+              {% if not p.linkedin and not p.email %}<span class="t-muted">No contact details yet</span>{% endif %}
+            </span>
+          </div>
+        </article>
+      {% endfor %}
+      </div>
+    </div>{% endif %}
+  </div>
+  {% endif %}
+  <div data-org-pane="levels"{% if tree %} hidden{% endif %}>
   <div class="org__root"><span class="org__root-mark">{% include "partials/acct_icon.html" with name="company" %}</span>{{ company }}</div>
   <div class="org__tree">
   {% for t in tiers %}
@@ -44,6 +76,7 @@
       </div>
     </section>
   {% endfor %}
+  </div>
   </div>
 </div>
 {% else %}<p class="t-muted t-meta">No one on record yet, so there is nothing to chart.</p>{% endif %}
