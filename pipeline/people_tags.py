@@ -81,7 +81,7 @@ def context(account, rows):
     fields = ('segment', 'deal_value', 'sales_marketing_team', 'what_they_do', 'who_they_service', 'icp', 'buyer', 'champion', 'users', 'blockers', 'next_action', 'why_buy')
     return json.dumps({
         'account': account.name, 'probability_percent': account.score, 'stage': account.furthest_stage_name,
-        'tracker': {f: (getattr(account, f) or '')[:500] for f in fields if getattr(account, f, '')},
+        'tracker': {f: str(getattr(account, f))[:500] for f in fields if getattr(account, f, None) not in (None, '')},
         'people': [{'name': r['name'], 'title': r['title'] or '', 'role_in_tracker': r['role'] or ''} for r in rows]}, ensure_ascii=False)
 
 
