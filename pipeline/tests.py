@@ -2038,6 +2038,25 @@ class PeopleTagTests(Base):
         self.assertContains(page, 'orgt__item')
         self.assertContains(page, 'Likely reports to Ann Lee')
 
+    def test_guard_enforces_the_seniority_rules(self):
+        from .people_tags import guard
+        self.assertEqual(guard('end_user', 'Senior Director of Business Development', False)[0], 'champion')
+        self.assertEqual(guard('end_user', 'Head of Project Management Office', False)[0], 'influencer')
+        self.assertEqual(guard('end_user', 'Associate Director, Marketing', False), ('end_user', ''))
+        self.assertEqual(guard('decision_maker', 'Chief Financial Officer', False)[0], 'influencer')
+        self.assertEqual(guard('decision_maker', 'Chief Financial Officer', True), ('decision_maker', ''))
+        self.assertEqual(guard('decision_maker', 'Chief Commercial Officer', False), ('decision_maker', ''))
+
+    def test_context_carries_meetings_and_separates_tracker_from_map_roles(self):
+        import json
+        from .models import MeetingNote
+        from .people_tags import context
+        MeetingNote.objects.create(account=self.account, title='Call', who='Ann Lee led', landed='Liked it')
+        got = json.loads(context(self.account, [{'name': 'A', 'title': 'CEO', 'role': 'Buyer', 'named': True}, {'name': 'B', 'title': 'VP', 'role': 'Decision maker', 'named': False}]))
+        self.assertEqual(got['meetings'][0]['attendees'], 'Ann Lee led')
+        self.assertEqual(got['people'][0]['role_in_tracker'], 'Buyer')
+        self.assertEqual(got['people'][1]['role_in_company_map'], 'Decision maker')
+
     def test_loops_are_cut_and_advisors_stay_outside(self):
         from .people_tags import clean_tree
         out = clean_tree({'a': 'b', 'b': 'a', 'c': 'a', 'd': 'a'}, {'a': 'decision_maker', 'b': 'champion', 'c': 'advisor', 'd': 'end_user'})

@@ -3,6 +3,7 @@ decision maker, champion, influencer, advisor or end user and to say who they li
 The people table sorts by the tags and the org chart draws the hierarchy. A tag with provider 'manual' keeps its role."""
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -17,22 +18,35 @@ LABEL = dict(PersonTag.ROLES)
 
 SYSTEM = (
     "You tag the people we hold at one customer account of Lunartree, which sells BioLens (commercial intelligence for CDMOs, CROs and suppliers), "
-    "and you place them in the company's likely reporting hierarchy.\n"
-    "Tag every person with exactly one role:\n"
-    "- decision_maker: the person who can sign. A CEO, CCO or other C-level commercial head, or the most senior person in the organisation. A founder or owner of a small company.\n"
-    "- champion: an employee leading the conversation with us. Usually a VP, Head or Director in business development, sales, marketing, commercial or strategy.\n"
-    "- influencer: an employee senior enough to sway the deal but not a direct commercial, marketing, BD or sales person. For example a CSO, CTO, CFO, COO, chief of quality or a board member.\n"
-    "- advisor: someone outside the company, such as a consultant, scientific advisory board member, investor or introducer, who can open doors or give a view but cannot buy or use the product. "
-    "Never an employee. If the tracker calls an outsider a champion, tag them advisor.\n"
-    "- end_user: a manager or below, or anyone who would use the product day to day.\n"
-    "A person with a role_fixed in the input has had their role set by a person: keep it and use it as given.\n"
-    "Also give reports_to for every person: the exact name, from the list, of the person they most likely report to, or an empty string for the most senior person and for advisors. "
-    "Infer it from titles and the tracker notes: C-level and founders sit at the top, VPs and Heads report to the C-level in their function (commercial to the CCO or CEO, finance to the CEO), "
-    "directors to VPs or Heads in the same function, managers and specialists to the nearest senior person in their function. "
-    "If a function has no senior person on the list, attach them to the most plausible senior person or the CEO. Everyone except the top person and advisors must report to someone, and nobody may report to themselves or in a loop. "
-    "Use the account context. If the tracker already names a buyer, champion or users, follow it unless the title clearly contradicts it. "
-    "A person can only have one role. Judge from title and context only; never invent facts. "
-    'Reply with ONLY a JSON array, one object per person, in the same order: [{"name": "...", "role": "decision_maker|champion|influencer|advisor|end_user", "reports_to": "name or empty", "reason": "one short sentence"}].')
+    "and you place them in the company's likely reporting hierarchy. Work through every person in this order.\n\n"
+    "STEP 1. Is the person outside the company? Someone the tracker or meetings describe as external, or who works at another firm (a consultant, scientific advisory board member, investor, introducer), is an advisor, "
+    "even if the tracker calls them a champion. An advisor can open doors but cannot buy or use the product. Never tag an outsider as anything else. A job title that merely contains the word consultant (for example Business Development Manager and Scientific Consultant) is an employee, not an outsider.\n\n"
+    "STEP 2. Read the seniority from the TITLE only. The tracker boxes (buyer, champion, users) tell you who someone is to us, not how senior they are, "
+    "and being listed as a user never makes a director or VP an end user.\n"
+    "- Level 0: C-level (CEO, CCO, CFO, CTO, CSO, COO, CIO, CLO, chief of anything), president, founder, owner, managing director, general manager, chairman, board member.\n"
+    "- Level 1: SVP, VP, Head of, Director, Senior Director, Executive Director.\n"
+    "- Level 2: Associate or Assistant Director, Deputy Manager, Manager, Lead, Specialist, Analyst, Scientist and anything below.\n\n"
+    "STEP 3. Pick the role.\n"
+    "- decision_maker: the people who can sign. The CEO (or the president, or the founder-owner of a small company) and the chief commercial or business officer (CCO, CBO) are decision makers, "
+    "so a CEO or CCO is never an influencer. Other chiefs (CFO, CTO, CSO, COO, CIO, CLO, chief of quality) are NOT decision makers: they are influencers. "
+    "At most two decision makers: the CEO and the CCO. If several people hold a CEO title (a group and its subsidiaries, or one who has stepped down), only the one named as buyer in the tracker, "
+    "or the one who runs the account's own company, is the decision maker; the other CEOs are influencers. "
+    "A tracker buyer who is below C-level is the person who buys day to day: tag them by their title and function (champion if commercial, otherwise influencer), not decision maker, when a CEO is on the list.\n"
+    "- champion: an employee at level 1 (or the head of a department) in business development, sales, marketing, commercial, portfolio, growth or strategy. "
+    "If the tracker or our meeting notes name who is leading the conversation with us, that person is the champion even at a lower level. "
+    "Someone who has left or is leaving is not a champion; tag them by title and say so in the reason.\n"
+    "- influencer: an employee at level 0 or level 1 who is not in a commercial function: a CFO, CTO, CSO, COO, CIO, chief of quality, a head of project management, operations, science, IT or finance, a board member or chairman.\n"
+    "- end_user: level 2 people, and anyone who would use the product day to day. Never a level 0 or level 1 person.\n"
+    "A person has exactly one role. A role_fixed in the input was set by a person: keep it and use it as given.\n\n"
+    "STEP 4. reports_to. Give the exact name, copied from the list, of the person this one most likely reports to, or an empty string for the most senior person and for advisors. "
+    "The CEO or top person has none. Chiefs and founders report to the CEO. A VP or Head reports to the chief of their function (commercial to the CCO or CEO, finance to the CEO). "
+    "A Director reports to a VP or Head in the same function, a manager or specialist to the nearest senior person in their function. "
+    "If a function has no senior person on the list, attach the person to the CEO or the most senior person. Use any reporting line the tracker or meetings state. "
+    "Nobody reports to themselves, to an advisor, or in a loop. Some names in the list are fragments of notes, not people: tag them from the text as best you can but never make one anyone's boss.\n\n"
+    "EVIDENCE. The input has the account's tracker notes, our recent meetings (who attended, what landed) and the people list. "
+    "role_in_tracker is what the buyer, champion or users box says, which is evidence of the role to us. role_in_company_map comes from the Company Map and is weak. "
+    "Judge only from title and what is written; never invent facts. "
+    'Reply with ONLY a JSON array, one object per person, in the same order: [{"name": "...", "role": "decision_maker|champion|influencer|advisor|end_user", "reports_to": "name or empty", "reason": "one short sentence that cites the title or the evidence"}].')
 
 
 class NotConfigured(Exception):
@@ -102,12 +116,39 @@ def clean_tree(bosses, roles):
 
 
 def context(account, rows):
-    """What the model sees: the account and the people we hold. Business context only."""
+    """What the model sees: the account, our recent meetings and the people we hold. Business context only."""
     fields = ('segment', 'deal_value', 'sales_marketing_team', 'what_they_do', 'who_they_service', 'icp', 'buyer', 'champion', 'users', 'blockers', 'next_action', 'why_buy')
+    meetings = [{'title': m.title, 'date': str(m.held_on or ''), 'attendees': (m.who or '')[:400], 'what_landed': (m.landed or '')[:300]}
+                for m in account.meetings.all()[:4]]
+    people = []
+    for r in rows:
+        p = {'name': r['name'], 'title': (r['title'] or '')[:300]}
+        if r['role']:
+            p['role_in_tracker' if r.get('named') else 'role_in_company_map'] = r['role']
+        if r.get('fixed'):
+            p['role_fixed'] = r['fixed']
+        people.append(p)
     return json.dumps({
         'account': account.name, 'probability_percent': account.score, 'stage': account.furthest_stage_name,
         'tracker': {f: str(getattr(account, f))[:500] for f in fields if getattr(account, f, None) not in (None, '')},
-        'people': [dict({'name': r['name'], 'title': (r['title'] or '')[:300], 'role_in_tracker': r['role'] or ''}, **({'role_fixed': r['fixed']} if r.get('fixed') else {})) for r in rows]}, ensure_ascii=False)
+        'meetings': meetings, 'people': people}, ensure_ascii=False)
+
+
+_TOP = r'\bchief\b|\bc[a-z]o\b|\bceo\b|president|founder|owner|managing director|general manager|chairman|board'
+_SENIOR = r'(?<!associate )(?<!assistant )(?<!deputy )\b(svp|vp|vice president|head of|director)\b'
+_SIGNER = r'\bceo\b|chief executive|president|founder|owner|managing director|general manager|chief commercial|chief business|\bcco\b|\bcbo\b'
+
+
+def guard(role, title, buyer_named):
+    """The rules the model must follow, enforced after it answers. Returns (role, note); note is '' when nothing changed.
+    A senior title is never an end user; only a signing title is a decision maker unless the tracker names the person as buyer."""
+    from .views import _org_lane
+    t = (title or '').lower()
+    if role == 'end_user' and re.search(_TOP, t) or role == 'end_user' and re.search(_SENIOR, t) and not re.search(r'associate|assistant|deputy', t):
+        return ('champion' if _org_lane(title) == 1 else 'influencer'), 'senior title, so not an end user'
+    if role == 'decision_maker' and not buyer_named and re.search(_TOP, t) and not re.search(_SIGNER, t):
+        return 'influencer', 'not a signing title'
+    return role, ''
 
 
 def pending():
@@ -131,9 +172,30 @@ def tag_account(account, rows):
     got = parse(text, [r['name'] for r in rows])
     if not got:
         raise RuntimeError('%s returned no usable tags' % provider)
+    named_buyer = {r['name'].lower() for r in rows if r.get('named') and 'buyer' in (r['role'] or '').lower()}
+    notes = {}
+    for r in rows:
+        k = r['name'].lower()
+        if k in got and k not in manual:
+            new, note = guard(got[k][0], r['title'], k in named_buyer)
+            if note:
+                got[k] = (new, (got[k][1] + ' (Rule: %s.)' % note).strip(), got[k][2])
+    titles = {r['name'].lower(): r['title'] or '' for r in rows}
+    for k, v in list(got.items()):  # level-2 titles never sign, unless the tracker names them as buyer; CCOs are always decision makers
+        t = titles.get(k, '').lower()
+        if k not in manual and k not in named_buyer and v[0] == 'decision_maker' and not re.search(_TOP, t) and not re.search(_SENIOR, t):
+            got[k] = ('end_user', v[1] + ' (Rule: a manager level title does not sign.)', v[2])
+        elif k not in manual and v[0] in ('influencer', 'champion', 'end_user') and re.search(r'chief commercial|chief business|\bcco\b|\bcbo\b', t) and not re.search(r'vice|deputy|assistant|associate', t):
+            got[k] = ('decision_maker', v[1] + ' (Rule: the CCO is a decision maker.)', v[2])
+    if not any(v[0] == 'decision_maker' and re.search(r'\bceo\b|chief executive', titles.get(k, '').lower()) for k, v in got.items()):
+        ceo = next((k for k, v in got.items() if k not in manual and re.search(r'\bceo\b|chief executive', titles.get(k, '').lower())
+                    and not re.search(r'vice|deputy|assistant|associate|former', titles.get(k, '').lower())), None)
+        if ceo:  # nobody holds the CEO's seat: the first CEO on the list does
+            got[ceo] = ('decision_maker', got[ceo][1] + ' (Rule: the CEO is a decision maker.)', got[ceo][2])
     roles = {k: (manual[k].role if k in manual else v[0]) for k, v in got.items()}
     bosses = clean_tree({k: v[2] for k, v in got.items()}, roles)
     names = {r['name'].lower(): r['name'] for r in rows}
+    account.person_tags.exclude(key__in=list(names)).exclude(provider='manual').delete()  # people who are no longer in the table (a note fragment, someone removed)
     done = []
     for r in rows:
         key = r['name'].lower()
