@@ -829,3 +829,24 @@ class Feature(models.Model):
         if not (self.reach and self.impact and self.confidence and self.effort_days):
             return None
         return round(self.reach / 100 * self.LEVEL_POINTS[self.impact] * self.LEVEL_POINTS[self.confidence] / float(self.effort_days), 1)
+
+
+class PersonTag(models.Model):
+    """The AI's call on one person at an account: decision maker, champion, influencer or end user, with its reason.
+    Written by the daily people-tag cron (pipeline/people_tags.py) for accounts that have none yet."""
+    ROLES = [('decision_maker', 'Decision maker'), ('champion', 'Champion'), ('influencer', 'Influencer'), ('end_user', 'End user')]
+    account = models.ForeignKey('Account', on_delete=models.CASCADE, related_name='person_tags')
+    key = models.CharField(max_length=200, help_text="The person's name, lower-cased")
+    name = models.CharField(max_length=200)
+    role = models.CharField(max_length=20, choices=ROLES)
+    reason = models.TextField(blank=True)
+    provider = models.CharField(max_length=20, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['account', 'key'], name='one_tag_per_person_per_account')]
+        ordering = ['account', 'id']
+
+    @property
+    def label(self):
+        return dict(self.ROLES)[self.role]

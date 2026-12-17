@@ -1964,3 +1964,72 @@ class DigestPilotJtbdTests(Base):
         r = self.client.get(reverse('pipeline:account_detail', args=[self.client_acct.pk]))
         self.assertContains(r, 'Mark complete')
         self.assertContains(r, 'Done &middot; Reopen')
+
+
+class PeopleTagTests(Base):
+    """The daily AI tagging of people: who is picked, how the reply is read, and how the People table uses the tags."""
+    GOOD = ('[{"name": "Ann Lee", "role": "Decision Maker", "reason": "CEO."}, {"name": "Bo Ray", "role": "champion", "reason": "VP BD."},'
+            ' {"name": "Cy Dow", "role": "end user", "reason": "Manager."}, {"name": "Made Up", "role": "champion", "reason": "x"}]')
+
+    def setUp(self):
+        super().setUp()
+        from .models import MappedPerson
+        StageProgress.objects.filter(account=self.account, stage__in=[1, 2, 3]).update(done=True)
+        self.assertGreater(Account.objects.get(pk=self.account.pk).score, 10)
+        for i, (n, t) in enumerate([('Cy Dow', 'Marketing Manager'), ('Ann Lee', 'CEO'), ('Bo Ray', 'VP Business Development')]):
+            MappedPerson.objects.create(domain='onesource.com', source_id=9000 + i, name=n, title=t)
+
+    def test_parse_keeps_only_known_people_and_valid_roles(self):
+        from .people_tags import parse
+        got = parse('Here you go: ' + self.GOOD + ' done', ['Ann Lee', 'Bo Ray', 'Cy Dow'])
+        self.assertEqual({k: v[0] for k, v in got.items()}, {'ann lee': 'decision_maker', 'bo ray': 'champion', 'cy dow': 'end_user'})
+        self.assertIsNone(parse('no json here', ['Ann Lee']))
+        self.assertIsNone(parse('[{"name": "Ann Lee", "role": "king"}]', ['Ann Lee']))
+
+    def test_only_accounts_above_ten_without_tags_are_pending(self):
+        from .models import PersonTag
+        from .people_tags import pending
+        low = Account.objects.create(name='Low', domain='low.com')
+        self.assertEqual([a.name for a, _ in pending()], ['OneSource'])
+        PersonTag.objects.create(account=self.account, key='ann lee', name='Ann Lee', role='decision_maker')
+        self.assertEqual(pending(), [])
+        self.assertNotIn(low, [a for a, _ in pending()])
+
+    def test_run_tags_sorts_the_people_table_and_emails(self):
+        from unittest import mock
+        from .models import PersonTag
+        from .people_tags import run
+        from .views import people_table
+        with mock.patch('pipeline.people_tags.ask', return_value=(self.GOOD, 'OpenAI')), \
+                mock.patch('pipeline.digest_email.send', return_value='id1') as send, \
+                mock.patch.dict('os.environ', {'PEOPLE_TAG_EMAIL': 'to@example.com'}):
+            result = run()
+        self.assertEqual(result['tagged'], {'OneSource': 3})
+        self.assertEqual(result['email'], 'sent')
+        self.assertEqual(send.call_args[0][0], 'to@example.com')
+        self.assertEqual(PersonTag.objects.filter(account=self.account).count(), 3)
+        rows = people_table(self.account)
+        self.assertEqual([r['name'] for r in rows], ['Ann Lee', 'Bo Ray', 'Cy Dow'])
+        self.assertEqual([r['role'] for r in rows], ['Decision maker', 'Champion', 'End user'])
+        with mock.patch('pipeline.people_tags.ask') as ask:
+            self.assertEqual(run()['tagged'], {})  # tagged accounts are not asked again
+            ask.assert_not_called()
+
+    def test_failure_is_reported_and_stores_nothing(self):
+        from unittest import mock
+        from .models import PersonTag
+        from .people_tags import run
+        with mock.patch('pipeline.people_tags.ask', side_effect=RuntimeError('OpenAI answered 429; Groq answered 500')), \
+                mock.patch('pipeline.digest_email.send', return_value='id1'), mock.patch.dict('os.environ', {'PEOPLE_TAG_EMAIL': 'to@example.com'}):
+            result = run()
+        self.assertEqual(result['tagged'], {})
+        self.assertIn('OneSource', result['failed'])
+        self.assertEqual(PersonTag.objects.count(), 0)
+
+    def test_cron_needs_the_secret(self):
+        from unittest import mock
+        url = reverse('pipeline:people_tags_cron')
+        with mock.patch.dict('os.environ', {'CRON_SECRET': 's3'}):
+            self.assertEqual(self.client.get(url).status_code, 401)
+            with mock.patch('pipeline.people_tags.run', return_value={'tagged': {}, 'failed': {}, 'left': 0, 'email': ''}):
+                self.assertEqual(self.client.get(url, HTTP_AUTHORIZATION='Bearer s3').status_code, 200)
