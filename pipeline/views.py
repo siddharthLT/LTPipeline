@@ -146,8 +146,11 @@ def people_table(account):
         r['ai_role'] = t.role if t else ''
         r['ai_label'] = t.label if t else ''
         r['ai_reason'] = t.reason if t else ''
-        if t and not r['role']:
-            r['role'] = t.label
+        r['boss'] = t.reports_to if t else ''
+        r['manual'] = bool(t and t.provider == 'manual')
+    names = {r['name'].lower(): r['name'] for r in rows}
+    for r in rows:
+        r['reports_to'] = names.get(r['boss'], '')
     if tags:  # decision makers first, then champions, influencers, end users; untagged last; the original order otherwise
         from .people_tags import RANK
         rows.sort(key=lambda r: RANK.get(r['ai_role'], 9))
@@ -196,6 +199,40 @@ def org_chart(rows):
             for i in range(3) if any(grid[i])]
 
 
+def org_tree(rows):
+    """The likely reporting hierarchy as nested nodes {'p': person, 'kids': [...], 'size': people below incl. this one}, plus the outside advisors.
+    Needs the AI's reports_to; returns None when nobody has been placed. People whose boss is missing or not on the list become tops."""
+    from .people_tags import RANK
+    if not any(r.get('boss') for r in rows):
+        return None
+    people = {r['name'].lower(): dict(r, initials=_initials(r['name']), lane=_LANE_KEYS[_org_lane(r['title'])]) for r in rows}
+    kids = {k: [] for k in people}
+    tops, advisors = [], []
+    for k, r in people.items():
+        if r['ai_role'] == 'advisor':
+            advisors.append(k)
+        elif r['boss'] in people and r['boss'] != k and people[r['boss']]['ai_role'] != 'advisor':
+            kids[r['boss']].append(k)
+        else:
+            tops.append(k)
+    order = lambda k: (RANK.get(people[k]['ai_role'], 9), _org_tier(people[k]['title']), people[k]['name'].lower())
+    seen = set()
+
+    def build(k, depth):
+        seen.add(k)
+        sub = [build(c, depth + 1) for c in sorted(kids[k], key=order) if c not in seen]
+        return {'p': people[k], 'kids': sub, 'depth': depth, 'size': 1 + sum(c['size'] for c in sub)}
+    roots = [build(k, 0) for k in sorted(tops, key=order)]
+    for k in sorted(people, key=order):  # anyone left in a loop
+        if k not in seen and people[k]['ai_role'] != 'advisor':
+            roots.append(build(k, 0))
+    return {'roots': roots, 'advisors': [people[k] for k in sorted(advisors, key=order)], 'levels': max([_depth(n) for n in roots] or [0]) + 1}
+
+
+def _depth(node):
+    return 1 + max((_depth(c) for c in node['kids']), default=-1) if node['kids'] else 0
+
+
 PILOT_GROUPS = [('Where the pilot starts', (1, 2, 3)), ('What BioLens does', (4, 5)), ('The production decision', (6, 7, 8))]
 
 
@@ -239,6 +276,7 @@ def account_detail(request, pk):
         'score_dash': round(account.score / 100 * 439.82, 1),
         'people_rows': people_rows,
         'org_tiers': org_chart(people_rows),
+        'org_tree': org_tree(people_rows),
     })
 
 

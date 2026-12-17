@@ -1991,7 +1991,10 @@ class PeopleTagTests(Base):
         from .people_tags import pending
         low = Account.objects.create(name='Low', domain='low.com')
         self.assertEqual([a.name for a, _ in pending()], ['OneSource'])
-        PersonTag.objects.create(account=self.account, key='ann lee', name='Ann Lee', role='decision_maker')
+        tag = PersonTag.objects.create(account=self.account, key='ann lee', name='Ann Lee', role='decision_maker')
+        self.assertEqual([a.name for a, _ in pending()], ['OneSource'])  # tagged but not placed in the hierarchy yet
+        tag.placed = True
+        tag.save()
         self.assertEqual(pending(), [])
         self.assertNotIn(low, [a for a, _ in pending()])
 
@@ -2010,10 +2013,50 @@ class PeopleTagTests(Base):
         self.assertEqual(PersonTag.objects.filter(account=self.account).count(), 3)
         rows = people_table(self.account)
         self.assertEqual([r['name'] for r in rows], ['Ann Lee', 'Bo Ray', 'Cy Dow'])
-        self.assertEqual([r['role'] for r in rows], ['Decision maker', 'Champion', 'End user'])
+        self.assertEqual([r['ai_label'] for r in rows], ['Decision maker', 'Champion', 'End user'])
         with mock.patch('pipeline.people_tags.ask') as ask:
             self.assertEqual(run()['tagged'], {})  # tagged accounts are not asked again
             ask.assert_not_called()
+
+    HIER = ('[{"name": "Ann Lee", "role": "decision_maker", "reports_to": "", "reason": "CEO."},'
+            ' {"name": "Bo Ray", "role": "champion", "reports_to": "Ann Lee", "reason": "VP BD."},'
+            ' {"name": "Cy Dow", "role": "end_user", "reports_to": "Bo Ray", "reason": "Manager."}]')
+
+    def test_hierarchy_is_stored_and_drawn_as_a_tree(self):
+        from unittest import mock
+        from .models import PersonTag
+        from .people_tags import run
+        from .views import people_table, org_tree
+        with mock.patch('pipeline.people_tags.ask', return_value=(self.HIER, 'OpenAI')), mock.patch.dict('os.environ', {'PEOPLE_TAG_EMAIL': ''}):
+            run()
+        self.assertEqual(dict(PersonTag.objects.values_list('key', 'reports_to')), {'ann lee': '', 'bo ray': 'ann lee', 'cy dow': 'bo ray'})
+        tree = org_tree(people_table(self.account))
+        self.assertEqual([n['p']['name'] for n in tree['roots']], ['Ann Lee'])
+        self.assertEqual(tree['roots'][0]['kids'][0]['kids'][0]['p']['name'], 'Cy Dow')
+        self.assertEqual(tree['levels'], 3)
+        page = self.client.get(reverse('pipeline:account_detail', args=[self.account.pk]))
+        self.assertContains(page, 'orgt__item')
+        self.assertContains(page, 'Likely reports to Ann Lee')
+
+    def test_loops_are_cut_and_advisors_stay_outside(self):
+        from .people_tags import clean_tree
+        out = clean_tree({'a': 'b', 'b': 'a', 'c': 'a', 'd': 'a'}, {'a': 'decision_maker', 'b': 'champion', 'c': 'advisor', 'd': 'end_user'})
+        self.assertEqual(out['c'], '')
+        self.assertTrue(out['a'] == '' or out['b'] == '')
+        self.assertEqual(out['d'], 'a')
+        self.assertEqual(clean_tree({'x': 'c'}, {'x': 'end_user', 'c': 'advisor'}), {'x': ''})  # nobody reports to an advisor
+
+    def test_roles_set_by_a_person_are_kept(self):
+        from unittest import mock
+        from .models import PersonTag
+        from .people_tags import run
+        PersonTag.objects.create(account=self.account, key='bo ray', name='Bo Ray', role='advisor', reason='Introduced us.', provider='manual')
+        with mock.patch('pipeline.people_tags.ask', return_value=(self.HIER, 'OpenAI')) as ask, mock.patch.dict('os.environ', {'PEOPLE_TAG_EMAIL': ''}):
+            run()
+        self.assertIn('"role_fixed": "Advisor"', ask.call_args[0][1])
+        bo = PersonTag.objects.get(account=self.account, key='bo ray')
+        self.assertEqual((bo.role, bo.reason, bo.provider, bo.placed, bo.reports_to), ('advisor', 'Introduced us.', 'manual', True, ''))
+        self.assertEqual(PersonTag.objects.get(account=self.account, key='cy dow').reports_to, '')  # the boss is an advisor, so Cy is a top
 
     def test_context_handles_numeric_tracker_fields(self):
         from .people_tags import context
