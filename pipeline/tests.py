@@ -2015,6 +2015,12 @@ class PeopleTagTests(Base):
             self.assertEqual(run()['tagged'], {})  # tagged accounts are not asked again
             ask.assert_not_called()
 
+    def test_context_handles_numeric_tracker_fields(self):
+        from .people_tags import context
+        self.account.sales_marketing_team = 6
+        self.account.save()
+        self.assertIn('"sales_marketing_team": "6"', context(self.account, []))
+
     def test_failure_is_reported_and_stores_nothing(self):
         from unittest import mock
         from .models import PersonTag
