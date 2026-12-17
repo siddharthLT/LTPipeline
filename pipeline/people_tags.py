@@ -32,10 +32,14 @@ SYSTEM = (
     "At most two decision makers: the CEO and the CCO. If several people hold a CEO title (a group and its subsidiaries, or one who has stepped down), only the one named as buyer in the tracker, "
     "or the one who runs the account's own company, is the decision maker; the other CEOs are influencers. "
     "A tracker buyer who is below C-level is the person who buys day to day: tag them by their title and function (champion if commercial, otherwise influencer), not decision maker, when a CEO is on the list.\n"
-    "- champion: an employee at level 1 (or the head of a department) in business development, sales, marketing, commercial, portfolio, growth or strategy. "
-    "If the tracker or our meeting notes name who is leading the conversation with us, that person is the champion even at a lower level. "
+    "- champion: the one or two people actually leading the conversation with us. NEVER more than two, and never everyone in sales. "
+    "Choose by evidence: the tracker's champion box, or whoever organised or led our meetings. That person is the champion at any seniority. "
+    "If nothing shows who leads, pick the one or two level 1 employees whose job would use market and account intelligence most (business development, strategy, commercial excellence, marketing, portfolio, growth), "
+    "most senior first, and write 'probable champion' in the reason. A regional, divisional or product-line sales head is not a champion unless the evidence says so, "
+    "and nobody outside the part of the business the tracker says we serve (see segment, who_they_service and icp) is a champion. "
     "Someone who has left or is leaving is not a champion; tag them by title and say so in the reason.\n"
-    "- influencer: an employee at level 0 or level 1 who is not in a commercial function: a CFO, CTO, CSO, COO, CIO, chief of quality, a head of project management, operations, science, IT or finance, a board member or chairman.\n"
+    "- influencer: every other employee at level 0 or level 1 who is not a decision maker or champion: CFO, CTO, CSO, COO, CIO, chief of quality, heads of project management, operations, science, IT or finance, "
+    "board members, and senior sales, marketing or BD leaders who are not leading the conversation. They are senior enough to sway the deal.\n"
     "- end_user: level 2 people, and anyone who would use the product day to day. Never a level 0 or level 1 person.\n"
     "A person has exactly one role. A role_fixed in the input was set by a person: keep it and use it as given.\n\n"
     "STEP 4. reports_to. Give the exact name, copied from the list, of the person this one most likely reports to, or an empty string for the most senior person and for advisors. "
@@ -134,18 +138,33 @@ def context(account, rows):
         'meetings': meetings, 'people': people}, ensure_ascii=False)
 
 
+MAX_CHAMPIONS = 2
+
+
+def _champion_rank(r):
+    """Lower is a stronger champion: named in the tracker's champion box, then its buyer box, then BD, strategy or marketing titles, then sales; then more senior first."""
+    role, t = (r.get('role') or '').lower(), (r.get('title') or '').lower()
+    tier = 0 if re.search(r'svp|vice president|\\bvp\\b|head of', t) else 1
+    if r.get('named') and 'champion' in role:
+        return (0, tier)
+    if r.get('named') and 'buyer' in role:
+        return (1, tier)
+    if re.search(r'business development|\\bbd\\b|strateg|commercial excellence|marketing|growth|portfolio|insight', t):
+        return (2, tier)
+    return (3, tier)
+
+
 _TOP = r'\bchief\b|\bc[a-z]o\b|\bceo\b|president|founder|owner|managing director|general manager|chairman|board'
-_SENIOR = r'(?<!associate )(?<!assistant )(?<!deputy )\b(svp|vp|vice president|head of|director)\b'
+_SENIOR = r'(?<!associate )(?<!assoc\. )(?<!assoc )(?<!assistant )(?<!deputy )\b(svp|vp|vice president|head of|director)\b'
 _SIGNER = r'\bceo\b|chief executive|president|founder|owner|managing director|general manager|chief commercial|chief business|\bcco\b|\bcbo\b'
 
 
 def guard(role, title, buyer_named):
     """The rules the model must follow, enforced after it answers. Returns (role, note); note is '' when nothing changed.
     A senior title is never an end user; only a signing title is a decision maker unless the tracker names the person as buyer."""
-    from .views import _org_lane
     t = (title or '').lower()
-    if role == 'end_user' and re.search(_TOP, t) or role == 'end_user' and re.search(_SENIOR, t) and not re.search(r'associate|assistant|deputy', t):
-        return ('champion' if _org_lane(title) == 1 else 'influencer'), 'senior title, so not an end user'
+    if role == 'end_user' and re.search(_TOP, t) or role == 'end_user' and re.search(_SENIOR, t) and not re.search(r'assoc|assistant|deputy', t):
+        return 'influencer', 'senior title, so not an end user'
     if role == 'decision_maker' and not buyer_named and re.search(_TOP, t) and not re.search(_SIGNER, t):
         return 'influencer', 'not a signing title'
     return role, ''
@@ -181,6 +200,7 @@ def tag_account(account, rows):
             if note:
                 got[k] = (new, (got[k][1] + ' (Rule: %s.)' % note).strip(), got[k][2])
     titles = {r['name'].lower(): r['title'] or '' for r in rows}
+    rowmap = {r['name'].lower(): r for r in rows}
     for k, v in list(got.items()):  # level-2 titles never sign, unless the tracker names them as buyer; CCOs are always decision makers
         t = titles.get(k, '').lower()
         if k not in manual and k not in named_buyer and v[0] == 'decision_maker' and not re.search(_TOP, t) and not re.search(_SENIOR, t):
@@ -192,6 +212,10 @@ def tag_account(account, rows):
                     and not re.search(r'vice|deputy|assistant|associate|former', titles.get(k, '').lower())), None)
         if ceo:  # nobody holds the CEO's seat: the first CEO on the list does
             got[ceo] = ('decision_maker', got[ceo][1] + ' (Rule: the CEO is a decision maker.)', got[ceo][2])
+    keep = MAX_CHAMPIONS - sum(1 for t in manual.values() if t.role == 'champion')
+    champs = sorted((k for k, v in got.items() if v[0] == 'champion' and k not in manual), key=lambda k: _champion_rank(rowmap[k]))
+    for k in champs[max(keep, 0):]:  # a champion leads the conversation: keep the best-evidenced two, the rest are influencers
+        got[k] = ('influencer', got[k][1] + ' (Rule: at most two champions; senior and relevant, not leading the conversation.)', got[k][2])
     roles = {k: (manual[k].role if k in manual else v[0]) for k, v in got.items()}
     bosses = clean_tree({k: v[2] for k, v in got.items()}, roles)
     names = {r['name'].lower(): r['name'] for r in rows}
