@@ -1,25 +1,49 @@
-{% comment %}Org chart from views.org_chart: seniority levels top to bottom, function columns inside each level.{% endcomment %}
+{% comment %}Org chart from views.org_chart: a tree from the company down through three seniority levels, function colours and icons, filter chips, click a card to open it.{% endcomment %}
 {% if tiers %}
-<div class="org">
-  <div class="org__root">{{ company }}</div>
+<div class="org" data-org>
+  <div class="org__bar" role="group" aria-label="Show">
+    <button type="button" class="org__chip" data-org-filter="all" aria-pressed="true">All</button>
+    <button type="button" class="org__chip org__chip--lead" data-org-filter="lead">{% include "partials/org_icon.html" with name="lead" size=14 %} Leadership and other</button>
+    <button type="button" class="org__chip org__chip--comm" data-org-filter="comm">{% include "partials/org_icon.html" with name="comm" size=14 %} Commercial</button>
+    <button type="button" class="org__chip org__chip--sci" data-org-filter="sci">{% include "partials/org_icon.html" with name="sci" size=14 %} Science, tech and operations</button>
+  </div>
+  <div class="org__root"><span class="org__root-mark">{% include "partials/acct_icon.html" with name="company" %}</span>{{ company }}</div>
+  <div class="org__tree">
   {% for t in tiers %}
-  <div class="org__tier">
-    <div class="org__level t-meta">{{ t.name }}</div>
-    <div class="org__lanes">
-      {% for l in t.lanes %}
-      <div class="org__lane">
-        {% if l.people %}<div class="org__lane-name t-meta">{{ l.name }}</div>{% endif %}
-        {% for p in l.people %}
-        <div class="org__person">
-          <strong>{{ p.name }}</strong>{% if p.role %} <span class="tag tag--outline">{{ p.role }}</span>{% endif %}
-          <span class="t-meta">{{ p.title|default:"-" }}</span>
-          <span class="org__links">{% if p.linkedin %}<a href="{{ p.linkedin }}" target="_blank" rel="noopener noreferrer">LinkedIn</a>{% endif %}{% if p.email %}<a href="mailto:{{ p.email }}">{{ p.email }}</a>{% endif %}</span>
+    <section class="org__tier org__tier--{{ t.level }}" data-org-tier>
+      <button type="button" class="org__level" aria-expanded="true" data-org-toggle>
+        <span class="org__node"></span>
+        <span class="org__level-name">{{ t.name }}</span>
+        <span class="org__count">{{ t.count }}</span>
+        <svg class="org__chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="org__lanes">
+        {% for l in t.lanes %}
+        <div class="org__lane org__lane--{{ l.key }}" data-org-lane="{{ l.key }}">
+          <div class="org__lane-name">{% include "partials/org_icon.html" with name=l.key size=14 %} {{ l.name }}</div>
+          <div class="org__cards">
+          {% for p in l.people %}
+            <article class="org__card" tabindex="0" role="button" aria-expanded="false" data-org-card>
+              <span class="org__avatar">{{ p.initials }}</span>
+              <div class="org__main">
+                <strong class="org__name">{{ p.name }}</strong>
+                <span class="org__title">{{ p.title|default:"No title on record" }}</span>
+                {% if p.roles %}<span class="org__tags">{% for r in p.roles %}<span class="org__tag{% if r == "Buyer" or r == "Champion" %} org__tag--key{% endif %}">{{ r }}</span>{% endfor %}</span>{% endif %}
+                <span class="org__more">
+                  {% if p.linkedin %}<a href="{{ p.linkedin }}" target="_blank" rel="noopener noreferrer">{% include "partials/org_icon.html" with name="link" size=14 %} LinkedIn</a>{% endif %}
+                  {% if p.email %}<a href="mailto:{{ p.email }}">{% include "partials/org_icon.html" with name="mail" size=14 %} {{ p.email }}</a>{% endif %}
+                  {% if not p.linkedin and not p.email %}<span class="t-muted">No contact details yet</span>{% endif %}
+                </span>
+              </div>
+              <span class="org__ico">{% if p.linkedin %}{% include "partials/org_icon.html" with name="link" size=14 %}{% endif %}{% if p.email %}{% include "partials/org_icon.html" with name="mail" size=14 %}{% endif %}</span>
+            </article>
+          {% endfor %}
+          </div>
         </div>
         {% endfor %}
       </div>
-      {% endfor %}
-    </div>
-  </div>
+    </section>
   {% endfor %}
+  </div>
 </div>
 {% else %}<p class="t-muted t-meta">No one on record yet, so there is nothing to chart.</p>{% endif %}

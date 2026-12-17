@@ -165,13 +165,23 @@ def _org_lane(title):
     return 0
 
 
+_LANE_KEYS = ('lead', 'comm', 'sci')
+
+
+def _initials(name):
+    words = [w for w in re.split(r'[\s\-]+', name or '') if w[:1].isalpha()]
+    return (words[0][0] + (words[-1][0] if len(words) > 1 else '')).upper() if words else '?'
+
+
 def org_chart(rows):
     """The people table as an org chart: three seniority levels, each split into leadership, commercial and science columns.
     Apollo has no reporting lines, so this groups by seniority and function."""
     grid = [[[], [], []] for _ in _TIER_NAMES]
     for r in rows:
-        grid[_org_tier(r['title'])][_org_lane(r['title'])].append(r)
-    return [{'name': _TIER_NAMES[i], 'lanes': [{'name': _LANE_NAMES[j], 'people': grid[i][j]} for j in range(3)]}
+        lane = _org_lane(r['title'])
+        grid[_org_tier(r['title'])][lane].append(dict(r, initials=_initials(r['name']), roles=[x.strip() for x in (r.get('role') or '').split(',') if x.strip()]))
+    return [{'name': _TIER_NAMES[i], 'level': i, 'count': sum(len(c) for c in grid[i]),
+             'lanes': [{'name': _LANE_NAMES[j], 'key': _LANE_KEYS[j], 'people': grid[i][j]} for j in range(3) if grid[i][j]]}
             for i in range(3) if any(grid[i])]
 
 
