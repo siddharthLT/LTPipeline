@@ -1696,6 +1696,7 @@ class JtbdAndRequirementTests(Base):
     def test_requirement_can_be_edited_and_deleted(self):
         from .models import AccountRequirement
         req = AccountRequirement.objects.create(account=self.account, requirement='x')
+        req.sync_task()
         from .models import FeatureJTBD, Task
         j = FeatureJTBD.objects.get(number=1)
         self.client.post(reverse('pipeline:item_edit', args=[self.account.pk, 'requirement', req.pk]), {'requirement': 'y', 'job': j.pk})
