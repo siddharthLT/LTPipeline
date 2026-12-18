@@ -180,28 +180,42 @@
 <section class="sec card" id="jtbd">
   <header class="sec__head">
     <span class="sec__ico" aria-hidden="true">{% include "partials/acct_icon.html" with name="jtbd" %}</span><h2 class="t-h3">JTBD for this account</h2>
-    <span class="t-meta">What they asked for, and the jobs it ties to</span>
+    <span class="t-meta">{{ jtbd_asked }} of {{ jtbd_groups|length }} jobs asked about. Green has an ask, red has none</span>
   </header>
   <div class="sec__body">
     <div class="table-scroll">
-      <table class="stage-table">
-        <thead><tr><th>Requirement asked</th><th>Tied to JTBD</th><th>Feature tracker</th><th>Status</th><th></th></tr></thead>
+      <table class="stage-table jtbd-table">
+        <thead><tr><th>Job</th><th>What they asked for</th></tr></thead>
         <tbody>
-        {% for r in account.requirements.all %}
-          <tr{% if r.done %} class="req-done"{% endif %}>
-            <td>{{ r.requirement|linebreaksbr }}</td>
-            <td>{% for j in r.jtbds.all %}<span class="tag tag--outline" title="{{ j.name }}">J{{ j.number }}</span> {{ j.name }}{% if not forloop.last %}<br>{% endif %}{% empty %}<span class="t-muted">&mdash;</span>{% endfor %}</td>
-            <td class="nowrap">{% if r.feature_id %}<a class="btn btn--ghost btn--sm" href="{% url 'pipeline:features' %}">In feature tracker</a>{% else %}<button type="button" class="btn btn--ghost btn--sm" data-toggle-url="{% url 'pipeline:requirement_to_feature' account.pk r.pk %}">Add to feature tracker</button>{% endif %}</td>
-            <td class="nowrap"><button type="button" class="btn btn--sm {% if r.done %}btn--ghost{% endif %}" data-toggle-url="{% url 'pipeline:requirement_toggle' account.pk r.pk %}">{% if r.done %}Done &middot; Reopen{% else %}Mark complete{% endif %}</button></td>
-            <td><button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:item_edit' account.pk 'requirement' r.pk %}" aria-label="Edit requirement">{% include "partials/pen.html" %}</button></td>
+        {% for g in jtbd_groups %}
+          <tr class="{% if g.asks %}jtbd-has{% else %}jtbd-none{% endif %}">
+            <td><span class="tag tag--outline">J{{ g.job.number }}</span> {{ g.job.name }}</td>
+            <td>
+              {% for r in g.asks %}
+              <div class="jtbd-ask{% if r.done %} req-done{% endif %}">
+                <span class="jtbd-ask__text">{{ r.requirement|linebreaksbr }}</span>
+                <button type="button" class="btn btn--sm {% if r.done %}btn--ghost{% endif %}" data-toggle-url="{% url 'pipeline:requirement_toggle' account.pk r.pk %}">{% if r.done %}Done &middot; Reopen{% else %}Mark complete{% endif %}</button>
+                <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:item_edit' account.pk 'requirement' r.pk %}" aria-label="Edit ask">{% include "partials/pen.html" %}</button>
+              </div>
+              {% endfor %}
+              <button type="button" class="icon-btn icon-btn--sm jtbd-add" data-edit-url="{% url 'pipeline:item_new' account.pk 'requirement' %}?job={{ g.job.pk }}" aria-label="Add what they asked for under J{{ g.job.number }}">{% include "partials/plus.html" %}</button>
+            </td>
           </tr>
-        {% empty %}
-          <tr><td colspan="5" class="t-muted">Nothing yet. Add what this account has asked for and tie it to the jobs it serves.</td></tr>
         {% endfor %}
+        {% if jtbd_unfiled %}
+          <tr>
+            <td class="t-muted">No job chosen yet</td>
+            <td>{% for r in jtbd_unfiled %}
+              <div class="jtbd-ask{% if r.done %} req-done{% endif %}">
+                <span class="jtbd-ask__text">{{ r.requirement|linebreaksbr }}</span>
+                <button type="button" class="btn btn--sm {% if r.done %}btn--ghost{% endif %}" data-toggle-url="{% url 'pipeline:requirement_toggle' account.pk r.pk %}">{% if r.done %}Done &middot; Reopen{% else %}Mark complete{% endif %}</button>
+                <button type="button" class="icon-btn icon-btn--sm" data-edit-url="{% url 'pipeline:item_edit' account.pk 'requirement' r.pk %}" aria-label="Choose a job">{% include "partials/pen.html" %}</button>
+              </div>{% endfor %}</td>
+          </tr>
+        {% endif %}
         </tbody>
       </table>
     </div>
-    <p><button type="button" class="btn btn--ghost btn--sm" data-edit-url="{% url 'pipeline:item_new' account.pk 'requirement' %}">{% include "partials/plus.html" %} Add requirement</button></p>
   </div>
 </section>
 </div>

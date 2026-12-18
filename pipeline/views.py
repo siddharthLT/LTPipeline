@@ -12,7 +12,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .forms import (SNAPSHOT_FORMS, AccountForm, ActionForm, CompanyForm, EmailForm, EventForm, IcpForm, MeetingForm, OverviewForm,
                     ProfileForm, RequirementForm, StageEditForm, UsageStageForm, meeting_part_form)
-from .models import MEETING_PARTS, SEGMENTS, Account, AccountRequirement, Feature, MeetingNote, PersonTag, SentEmail, StageProgress, Task, TimelineEvent, UsageStage
+from .models import MEETING_PARTS, SEGMENTS, Account, AccountRequirement, Feature, FeatureJTBD, MeetingNote, PersonTag, SentEmail, StageProgress, Task, TimelineEvent, UsageStage
 from . import exports
 from .forecast import build as build_forecast, advisor_names
 from .stages import CRITERIA, PATH, STAGE_DAYS, STAGE_NAMES, STAGE_WEIGHTS, STAGES, USAGE_CHECKS
@@ -236,14 +236,23 @@ def _pilot(account, contract):
 
 @login_required
 def account_detail(request, pk):
-    account = get_object_or_404(Account.objects.prefetch_related('stage_progress', 'tasks', 'requirements__jtbds', 'requirements__feature'), pk=pk)
+    account = get_object_or_404(Account.objects.prefetch_related('stage_progress', 'tasks', 'requirements__jtbds'), pk=pk)
     today = datetime.date.today()
     schedule = account.schedule()
     path = account.path_steps()
     demo_done = account.demo_done
     people_rows = people_table(account)
+    asked = {}
+    for r in account.requirements.all():
+        for j in r.jtbds.all():
+            asked.setdefault(j.pk, []).append(r)
+    jtbd_groups = sorted(({'job': j, 'asks': asked.get(j.pk, [])} for j in FeatureJTBD.objects.all()), key=lambda g: (not g['asks'], g['job'].number))  # jobs with an ask first, empty ones last
+    jtbd_unfiled = [r for r in account.requirements.all() if not r.jtbds.all()]
     return render(request, 'pipeline/account_detail.html', {
         'account': account,
+        'jtbd_groups': jtbd_groups,
+        'jtbd_asked': len(asked),
+        'jtbd_unfiled': jtbd_unfiled,
         'schedule': schedule,
         'next_stage': account.next_stage,
         'contract': schedule[11],
@@ -357,7 +366,8 @@ def edit_item(request, pk, kind, item_id=None):
         return JsonResponse({'error': 'unknown item'}, status=404)
     model, form_class, label, anchor = ITEMS[kind]
     instance = get_object_or_404(model, pk=item_id, account=account) if item_id else model(account=account)
-    form = form_class(request.POST or None, instance=instance)
+    initial = {'job': request.GET.get('job')} if kind == 'requirement' and not item_id and request.GET.get('job') else None
+    form = form_class(request.POST or None, instance=instance, initial=initial)
     delete_url = None
     if item_id:
         delete_url = reverse('pipeline:item_delete', args=[pk, kind, item_id])
@@ -384,20 +394,6 @@ def delete_item(request, pk, kind, item_id):
     model, _, _, anchor = ITEMS[kind]
     get_object_or_404(model, pk=item_id, account_id=pk).delete()
     return JsonResponse({'ok': True, 'anchor': anchor})
-
-
-@login_required
-@require_POST
-def requirement_to_feature(request, pk, item_id):
-    """Add a requirement to the feature tracker: a feature that says who asked and which jobs it ties to, left for triage."""
-    req = get_object_or_404(AccountRequirement, pk=item_id, account_id=pk)
-    if req.feature_id is None:
-        feature = Feature.objects.create(title=' '.join(req.requirement.split())[:300], area='To triage', problem=req.requirement)
-        feature.requested_by.add(req.account)
-        feature.jtbds.set(req.jtbds.all())
-        req.feature = feature
-        req.save(update_fields=['feature'])
-    return JsonResponse({'ok': True, 'anchor': 'jtbd'})
 
 
 @login_required

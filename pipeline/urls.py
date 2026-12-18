@@ -82,7 +82,6 @@ pipeline_urls = [
     path('accounts/<int:pk>/meeting/<int:meeting_id>/part/<slug:part>/', views.edit_meeting_part, name='meeting_part'),
     path('accounts/<int:pk>/action/<int:item_id>/toggle/', views.toggle_action, name='action_toggle'),
     path('accounts/<int:pk>/requirement/<int:item_id>/toggle/', views.toggle_requirement, name='requirement_toggle'),
-    path('accounts/<int:pk>/requirement/<int:item_id>/to-feature/', views.requirement_to_feature, name='requirement_to_feature'),
     path('accounts/<int:pk>/<slug:kind>/new/', views.edit_item, name='item_new'),
     path('accounts/<int:pk>/<slug:kind>/<int:item_id>/edit/', views.edit_item, name='item_edit'),
     path('accounts/<int:pk>/<slug:kind>/<int:item_id>/delete/', views.delete_item, name='item_delete'),

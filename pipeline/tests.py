@@ -1663,36 +1663,55 @@ class JtbdAndRequirementTests(Base):
         page = self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])).content.decode()
         self.assertLess(page.index('id="deal"'), page.index('id="jtbd"'))
         self.assertLess(page.index('id="jtbd"'), page.index('id="thesis"'))
-        self.assertIn('Requirement asked', page)
-        self.assertIn('Tied to JTBD', page)
+        self.assertIn('<th>Job</th>', page)
+        self.assertIn('What they asked for', page)
+        self.assertIn('J28', page)  # all 28 jobs are listed, asked about or not
 
-    def test_add_a_requirement_then_send_it_to_the_feature_tracker(self):
-        from .models import AccountRequirement, Feature, FeatureJTBD
+    def test_an_ask_belongs_to_one_job_and_is_not_an_action(self):
+        from .models import AccountRequirement, FeatureJTBD, Task
         self.finish_demo()
         j = FeatureJTBD.objects.get(number=12)
         r = self.client.post(reverse('pipeline:item_new', args=[self.account.pk, 'requirement']),
-                             {'requirement': 'Prep a call brief in under a minute', 'jtbds': [j.pk]})
+                             {'requirement': 'Prep a call brief in under a minute', 'job': j.pk})
         self.assertEqual(r.json()['ok'], True)
         req = AccountRequirement.objects.get()
-        self.assertContains(self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])), 'Add to feature tracker')
-        url = reverse('pipeline:requirement_to_feature', args=[self.account.pk, req.pk])
-        self.assertEqual(self.client.post(url).json()['ok'], True)
-        self.client.post(url)  # a second click does not make a second feature
-        f = Feature.objects.get()
+        self.assertEqual(list(req.jtbds.all()), [j])
+        self.assertFalse(Task.objects.filter(account=self.account).exists())
+        self.client.post(reverse('pipeline:requirement_toggle', args=[self.account.pk, req.pk]))
         req.refresh_from_db()
-        self.assertEqual(req.feature, f)
-        self.assertEqual(list(f.requested_by.all()), [self.account])
-        self.assertEqual(list(f.jtbds.all()), [j])
-        self.assertContains(self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])), 'In feature tracker')
+        self.assertTrue(req.done)
+
+    def test_jobs_with_an_ask_are_green_and_empty_jobs_red(self):
+        from .models import AccountRequirement, FeatureJTBD
+        self.finish_demo()
+        req = AccountRequirement.objects.create(account=self.account, requirement='Conference lists')
+        req.jtbds.add(FeatureJTBD.objects.get(number=6))
+        page = self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])).content.decode()
+        self.assertEqual(page.count('class="jtbd-has"'), 1)
+        self.assertEqual(page.count('class="jtbd-none"'), 27)
+        self.assertLess(page.rindex('class="jtbd-has"'), page.index('class="jtbd-none"'))  # empty jobs sit below the asked ones
+        self.assertNotIn('Add to feature tracker', page)
+
+    def test_the_add_button_under_a_job_preselects_it(self):
+        from .models import FeatureJTBD
+        self.finish_demo()
+        j = FeatureJTBD.objects.get(number=6)
+        page = self.client.get(reverse('pipeline:item_new', args=[self.account.pk, 'requirement']) + '?job=%d' % j.pk).content.decode()
+        self.assertIn('value="%d" selected' % j.pk, page)
 
     def test_requirement_can_be_edited_and_deleted(self):
         from .models import AccountRequirement
         req = AccountRequirement.objects.create(account=self.account, requirement='x')
-        self.client.post(reverse('pipeline:item_edit', args=[self.account.pk, 'requirement', req.pk]), {'requirement': 'y'})
+        from .models import FeatureJTBD, Task
+        j = FeatureJTBD.objects.get(number=1)
+        self.client.post(reverse('pipeline:item_edit', args=[self.account.pk, 'requirement', req.pk]), {'requirement': 'y', 'job': j.pk})
         req.refresh_from_db()
         self.assertEqual(req.requirement, 'y')
+        self.assertEqual(list(req.jtbds.values_list('number', flat=True)), [1])
+        other = Task.objects.create(account=self.account, title='an action that is not an ask')
         self.client.post(reverse('pipeline:item_delete', args=[self.account.pk, 'requirement', req.pk]))
         self.assertFalse(AccountRequirement.objects.exists())
+        self.assertEqual(list(Task.objects.values_list('pk', flat=True)), [other.pk])  # actions are never touched
 
 
 class UsageSidenavTests(Base):
@@ -1760,7 +1779,7 @@ class AccountPageLayoutTests(Base):
                                ('item_new', (a.pk, 'email')), ('item_new', (a.pk, 'requirement')), ('stage_edit', (a.pk, 1)),
                                ('meeting_part', (a.pk, m.pk, 'who')), ('edit_section', (a.pk, 'company')), ('edit_section', (a.pk, 'icp')),
                                ('edit_section', (a.pk, 'why')), ('edit_section', (a.pk, 'people')), ('edit_section', (a.pk, 'move'))):
-            self.assertIn('data-edit-url="%s"' % reverse('pipeline:' + url_name, args=args), page, url_name)
+            self.assertIn('data-edit-url="%s' % reverse('pipeline:' + url_name, args=args), page, url_name)  # the requirement one carries ?job=
         t = Task.objects.get(title='Done one')
         self.assertIn(reverse('pipeline:action_toggle', args=[a.pk, t.pk]), page)
         self.assertIn('Open one', page)
