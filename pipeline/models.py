@@ -835,12 +835,14 @@ class PersonTag(models.Model):
     """The AI's call on one person at an account: decision maker, champion, influencer or end user, with its reason.
     Written by the daily people-tag cron (pipeline/people_tags.py) for accounts that have none yet."""
     ROLES = [('decision_maker', 'Decision maker'), ('champion', 'Champion'), ('influencer', 'Influencer'), ('advisor', 'Advisor'), ('end_user', 'End user')]
+    LANES = [('c_suite', 'C-suite'), ('bd', 'BD & Commercial'), ('sci', 'Science & Technical'), ('other', 'Others')]
     account = models.ForeignKey('Account', on_delete=models.CASCADE, related_name='person_tags')
     key = models.CharField(max_length=200, help_text="The person's name, lower-cased")
     name = models.CharField(max_length=200)
     role = models.CharField(max_length=20, choices=ROLES)
     reason = models.TextField(blank=True)
     provider = models.CharField(max_length=20, blank=True, help_text="OpenAI or Groq; 'manual' means a person set the role and the AI leaves it alone")
+    lane = models.CharField(max_length=10, blank=True, choices=LANES, help_text='The column of the org chart grid; empty until the AI or a person places them')
     reports_to = models.CharField(max_length=200, blank=True, help_text="Lower-cased name of the person this one most likely reports to; empty for the top of the chart and for outside advisors")
     placed = models.BooleanField(default=False, help_text='The AI has placed this person in the hierarchy')
     created_at = models.DateTimeField(auto_now_add=True)
@@ -852,3 +854,7 @@ class PersonTag(models.Model):
     @property
     def label(self):
         return dict(self.ROLES)[self.role]
+
+    @property
+    def lane_label(self):
+        return dict(self.LANES).get(self.lane, '')

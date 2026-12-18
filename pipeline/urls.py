@@ -73,6 +73,7 @@ pipeline_urls = [
     path('playbook/', views.playbook, name='playbook'),
     path('playbook/<int:pk>/edit/', views.edit_usage_stage, name='edit_usage_stage'),
     path('accounts/<int:pk>/', views.account_detail, name='account_detail'),
+    path('accounts/<int:pk>/person-tag/', views.person_tag, name='person_tag'),
     path('accounts/<int:pk>/download.json', views.download_json, name='download_json'),
     path('accounts/<int:pk>/download.pdf', views.download_pdf, name='download_pdf'),
     path('accounts/<int:pk>/edit/<slug:section>/', views.edit_section, name='edit_section'),

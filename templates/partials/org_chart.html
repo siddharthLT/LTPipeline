@@ -1,25 +1,37 @@
-{% comment %}Org chart from views.org_chart: a tree from the company down through three seniority levels, function colours and icons, filter chips, click a card to open it.{% endcomment %}
-{% if tiers %}
-<div class="org" data-org>
+{% comment %}Org chart from views.org_grid and views.org_tree. Grid: four columns (C-suite, BD & Commercial, Science & Technical, Others) by three rows (Leadership, Influencers and champions, End users).
+Tree: likely reporting lines. Edit on a card saves through views.person_tag.{% endcomment %}
+{% if grid %}
+<div class="org" data-org data-tag-url="{% url 'pipeline:person_tag' account.pk %}">
   {% if tree %}<div class="org__bar org__bar--views" role="group" aria-label="View">
-    <button type="button" class="org__chip" data-org-view="tree" aria-pressed="true">Reporting lines</button>
-    <button type="button" class="org__chip" data-org-view="levels" aria-pressed="false">By level</button>
+    <button type="button" class="org__chip" data-org-view="grid" aria-pressed="true">Grid</button>
+    <button type="button" class="org__chip" data-org-view="tree" aria-pressed="false">Reporting lines</button>
   </div>{% endif %}
-  <div class="org__bar" role="group" aria-label="Show">
-    <button type="button" class="org__chip" data-org-filter="all" aria-pressed="true">All</button>
-    <button type="button" class="org__chip org__chip--lead" data-org-filter="lead">{% include "partials/org_icon.html" with name="lead" size=14 %} Leadership and other</button>
-    <button type="button" class="org__chip org__chip--comm" data-org-filter="comm">{% include "partials/org_icon.html" with name="comm" size=14 %} Commercial</button>
-    <button type="button" class="org__chip org__chip--sci" data-org-filter="sci">{% include "partials/org_icon.html" with name="sci" size=14 %} Science, tech and operations</button>
+
+  <div data-org-pane="grid">
+    <div class="og">
+    {% for c in grid %}
+      <section class="og__col og__col--{{ c.tone }}" aria-label="{{ c.name }}">
+        <header class="og__head">{% include "partials/org_icon.html" with name=c.tone size=16 %}<span class="og__head-name">{{ c.name }}</span><span class="og__n">{{ c.count }}</span></header>
+        {% for cell in c.cells %}
+        <div class="og__cell og__cell--{{ cell.key }}">
+          <h4 class="og__row">{{ cell.name }}</h4>
+          {% for p in cell.people %}{% include "partials/org_card.html" with p=p lane=c.key %}{% empty %}<p class="og__empty">No one here</p>{% endfor %}
+        </div>
+        {% endfor %}
+      </section>
+    {% endfor %}
+    </div>
   </div>
+
   {% if tree %}
-  <div data-org-pane="tree">
-    <div class="org__root"><span class="org__root-mark">{% include "partials/acct_icon.html" with name="company" %}</span>{{ company }}</div>
+  <div data-org-pane="tree" hidden>
+    <div class="org__root"><span class="org__root-mark">{% include "partials/acct_icon.html" with name="company" %}</span>{{ account.name }}</div>
     <ul class="orgt orgt__kids orgt__top">{% for n in tree.roots %}{% include "partials/org_node.html" with node=n %}{% endfor %}</ul>
     {% if tree.advisors %}<div class="orgt__out">
       <div class="orgt__out-name">Outside the company</div>
       <div class="orgt__out-cards">
       {% for p in tree.advisors %}
-        <article class="org__card orgt__card orgt__role--advisor org__lane--{{ p.lane }}" tabindex="0" role="button" aria-expanded="false" data-org-card data-org-fn="{{ p.lane }}">
+        <article class="org__card orgt__card orgt__role--advisor org__lane--{{ p.lane }}" tabindex="0" role="button" aria-expanded="false" data-org-card>
           <span class="org__avatar">{{ p.initials }}</span>
           <div class="org__main">
             <strong class="org__name">{{ p.name }}</strong>
@@ -27,56 +39,37 @@
             <span class="org__tags"><span class="orgt__badge orgt__badge--advisor">Advisor</span></span>
             <span class="org__more">
               {% if p.ai_reason %}<span>{{ p.ai_reason }}</span>{% endif %}
-              {% if p.linkedin %}<a href="{{ p.linkedin }}" target="_blank" rel="noopener noreferrer">{% include "partials/org_icon.html" with name="link" size=14 %} LinkedIn</a>{% endif %}
+              {% if p.linkedin %}<a href="{{ p.linkedin }}" target="_blank" rel="noopener noreferrer">{% include "partials/org_icon.html" with name="linkedin" size=14 %} LinkedIn</a>{% endif %}
               {% if p.email %}<a href="mailto:{{ p.email }}">{% include "partials/org_icon.html" with name="mail" size=14 %} {{ p.email }}</a>{% endif %}
-              {% if not p.linkedin and not p.email %}<span class="t-muted">No contact details yet</span>{% endif %}
             </span>
           </div>
         </article>
       {% endfor %}
       </div>
     </div>{% endif %}
+    <p class="t-meta t-muted og__hint">To change a manager or a tag, use Edit on a card in the Grid view.</p>
   </div>
   {% endif %}
-  <div data-org-pane="levels"{% if tree %} hidden{% endif %}>
-  <div class="org__root"><span class="org__root-mark">{% include "partials/acct_icon.html" with name="company" %}</span>{{ company }}</div>
-  <div class="org__tree">
-  {% for t in tiers %}
-    <section class="org__tier org__tier--{{ t.level }}" data-org-tier>
-      <button type="button" class="org__level" aria-expanded="true" data-org-toggle>
-        <span class="org__node"></span>
-        <span class="org__level-name">{{ t.name }}</span>
-        <span class="org__count">{{ t.count }}</span>
-        <svg class="org__chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-      </button>
-      <div class="org__lanes">
-        {% for l in t.lanes %}
-        <div class="org__lane org__lane--{{ l.key }}" data-org-lane="{{ l.key }}">
-          <div class="org__lane-name">{% include "partials/org_icon.html" with name=l.key size=14 %} {{ l.name }}</div>
-          <div class="org__cards">
-          {% for p in l.people %}
-            <article class="org__card" tabindex="0" role="button" aria-expanded="false" data-org-card>
-              <span class="org__avatar">{{ p.initials }}</span>
-              <div class="org__main">
-                <strong class="org__name">{{ p.name }}</strong>
-                <span class="org__title">{{ p.title|default:"No title on record" }}</span>
-                {% if p.roles %}<span class="org__tags">{% for r in p.roles %}<span class="org__tag{% if r == "Buyer" or r == "Champion" %} org__tag--key{% endif %}">{{ r }}</span>{% endfor %}</span>{% endif %}
-                <span class="org__more">
-                  {% if p.linkedin %}<a href="{{ p.linkedin }}" target="_blank" rel="noopener noreferrer">{% include "partials/org_icon.html" with name="link" size=14 %} LinkedIn</a>{% endif %}
-                  {% if p.email %}<a href="mailto:{{ p.email }}">{% include "partials/org_icon.html" with name="mail" size=14 %} {{ p.email }}</a>{% endif %}
-                  {% if not p.linkedin and not p.email %}<span class="t-muted">No contact details yet</span>{% endif %}
-                </span>
-              </div>
-              <span class="org__ico">{% if p.linkedin %}{% include "partials/org_icon.html" with name="link" size=14 %}{% endif %}{% if p.email %}{% include "partials/org_icon.html" with name="mail" size=14 %}{% endif %}</span>
-            </article>
-          {% endfor %}
-          </div>
-        </div>
-        {% endfor %}
+
+  <dialog class="og__dlg" data-og-dialog aria-labelledby="og-dlg-title">
+    <form class="og__form" data-og-form>
+      <h3 class="t-h3" id="og-dlg-title" data-og-title>Edit person</h3>
+      <input type="hidden" name="key">
+      <label class="og__field"><span>Tag</span>
+        <select name="role">{% for v, label in tag_roles %}<option value="{{ v }}">{{ label }}</option>{% endfor %}</select></label>
+      <label class="og__field"><span>Column</span>
+        <select name="lane">{% for v, label in tag_lanes %}<option value="{{ v }}">{{ label }}</option>{% endfor %}</select></label>
+      <label class="og__field"><span>Reports to</span>
+        <select name="reports_to"><option value="">Nobody (top of the chart)</option>{% for o in org_people %}<option value="{{ o.key }}">{{ o.name }}</option>{% endfor %}</select></label>
+      <p class="og__err" data-og-error role="alert" hidden></p>
+      <p class="t-meta t-muted">A change you make here is kept: the daily AI run will not move this person.</p>
+      <div class="og__actions">
+        <button type="button" class="btn btn--quiet btn--danger" data-og-reset>Reset to AI</button>
+        <span class="og__spacer"></span>
+        <button type="button" class="btn btn--quiet" data-og-cancel>Cancel</button>
+        <button type="submit" class="btn btn--primary">Save</button>
       </div>
-    </section>
-  {% endfor %}
-  </div>
-  </div>
+    </form>
+  </dialog>
 </div>
 {% else %}<p class="t-muted t-meta">No one on record yet, so there is nothing to chart.</p>{% endif %}

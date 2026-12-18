@@ -12,7 +12,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .forms import (SNAPSHOT_FORMS, AccountForm, ActionForm, CompanyForm, EmailForm, EventForm, IcpForm, MeetingForm, OverviewForm,
                     ProfileForm, RequirementForm, StageEditForm, UsageStageForm, meeting_part_form)
-from .models import MEETING_PARTS, SEGMENTS, Account, AccountRequirement, Feature, MeetingNote, SentEmail, StageProgress, Task, TimelineEvent, UsageStage
+from .models import MEETING_PARTS, SEGMENTS, Account, AccountRequirement, Feature, MeetingNote, PersonTag, SentEmail, StageProgress, Task, TimelineEvent, UsageStage
 from . import exports
 from .forecast import build as build_forecast, advisor_names
 from .stages import CRITERIA, PATH, STAGE_DAYS, STAGE_NAMES, STAGE_WEIGHTS, STAGES, USAGE_CHECKS
@@ -152,6 +152,8 @@ def people_table(account):
         r['ai_reason'] = t.reason if t else ''
         r['boss'] = t.reports_to if t else ''
         r['manual'] = bool(t and t.provider == 'manual')
+        r['key'] = r['name'].lower()
+        r['lane'] = t.lane if t else ''
     names = {r['name'].lower(): r['name'] for r in rows}
     for r in rows:
         r['reports_to'] = names.get(r['boss'], '')
@@ -191,16 +193,31 @@ def _initials(name):
     return (words[0][0] + (words[-1][0] if len(words) > 1 else '')).upper() if words else '?'
 
 
-def org_chart(rows):
-    """The people table as an org chart: three seniority levels, each split into leadership, commercial and science columns.
-    Apollo has no reporting lines, so this groups by seniority and function."""
-    grid = [[[], [], []] for _ in _TIER_NAMES]
+GRID_COLUMNS = [('c_suite', 'C-suite', 'lead'), ('bd', 'BD & Commercial', 'comm'), ('sci', 'Science & Technical', 'sci'), ('other', 'Others', 'oth')]
+GRID_ROWS = [('lead', 'Leadership'), ('mid', 'Influencers and champions'), ('end', 'End users')]
+
+
+def _grid_row(role):
+    return {'decision_maker': 'lead', 'end_user': 'end'}.get(role, 'mid')
+
+
+def org_grid(rows):
+    """The org chart grid: four columns (C-suite, BD & Commercial, Science & Technical, Others) by three rows (Leadership, Influencers and champions, End users).
+    A person's cell comes from the AI's tag (or a person's edit); someone not tagged yet is placed by title and shown as not tagged."""
+    from .people_tags import RANK, fallback_role, lane_for
+    cells = {(c[0], r[0]): [] for c in GRID_COLUMNS for r in GRID_ROWS}
     for r in rows:
-        lane = _org_lane(r['title'])
-        grid[_org_tier(r['title'])][lane].append(dict(r, initials=_initials(r['name']), roles=[x.strip() for x in (r.get('role') or '').split(',') if x.strip()]))
-    return [{'name': _TIER_NAMES[i], 'level': i, 'count': sum(len(c) for c in grid[i]),
-             'lanes': [{'name': _LANE_NAMES[j], 'key': _LANE_KEYS[j], 'people': grid[i][j]} for j in range(3) if grid[i][j]]}
-            for i in range(3) if any(grid[i])]
+        role = r['ai_role'] or fallback_role(r['title'])
+        lane = r['lane'] or lane_for(r['title'], role)
+        cells[(lane, _grid_row(role))].append(dict(r, role_key=role, initials=_initials(r['name']), label=r['ai_label'] or 'Not tagged yet', untagged=not r['ai_role']))
+    out = []
+    for key, name, tone in GRID_COLUMNS:
+        cols = []
+        for rkey, rname in GRID_ROWS:
+            people = sorted(cells[(key, rkey)], key=lambda p: (RANK.get(p['role_key'], 9), _org_tier(p['title']), p['name'].lower()))
+            cols.append({'key': rkey, 'name': rname, 'people': people})
+        out.append({'key': key, 'name': name, 'tone': tone, 'count': sum(len(c['people']) for c in cols), 'cells': cols})
+    return out
 
 
 def org_tree(rows):
@@ -209,7 +226,8 @@ def org_tree(rows):
     from .people_tags import RANK
     if not any(r.get('boss') for r in rows):
         return None
-    people = {r['name'].lower(): dict(r, initials=_initials(r['name']), lane=_LANE_KEYS[_org_lane(r['title'])]) for r in rows}
+    tone = {'c_suite': 'lead', 'bd': 'comm', 'sci': 'sci', 'other': 'oth'}
+    people = {r['name'].lower(): dict(r, initials=_initials(r['name']), lane=tone.get(r['lane']) or _LANE_KEYS[_org_lane(r['title'])]) for r in rows}
     kids = {k: [] for k in people}
     tops, advisors = [], []
     for k, r in people.items():
@@ -279,9 +297,47 @@ def account_detail(request, pk):
         'circumference': 439.82,
         'score_dash': round(account.score / 100 * 439.82, 1),
         'people_rows': people_rows,
-        'org_tiers': org_chart(people_rows),
+        'org_grid': org_grid(people_rows),
         'org_tree': org_tree(people_rows),
+        'org_people': sorted(({'key': r['key'], 'name': r['name']} for r in people_rows), key=lambda p: p['name'].lower()),
+        'tag_roles': PersonTag.ROLES,
+        'tag_lanes': PersonTag.LANES,
     })
+
+
+@login_required
+@require_POST
+def person_tag(request, pk):
+    """Change one person's tag, column or manager on the org chart. The change is marked manual, so the daily AI run keeps it.
+    action=reset removes the tag so the next run tags the person again."""
+    account = get_object_or_404(Account, pk=pk)
+    rows = {r['name'].lower(): r for r in people_table(account)}
+    key = request.POST.get('key', '').strip().lower()
+    if key not in rows:
+        return JsonResponse({'ok': False, 'error': 'That person is not on this account.'}, status=400)
+    if request.POST.get('action') == 'reset':
+        account.person_tags.filter(key=key).delete()
+        return JsonResponse({'ok': True})
+    role, lane, boss = request.POST.get('role', ''), request.POST.get('lane', ''), request.POST.get('reports_to', '').strip().lower()
+    if role not in dict(PersonTag.ROLES) or lane not in dict(PersonTag.LANES):
+        return JsonResponse({'ok': False, 'error': 'Choose a tag and a column.'}, status=400)
+    if role == 'advisor':
+        boss = ''
+    if boss and (boss not in rows or boss == key):
+        return JsonResponse({'ok': False, 'error': 'Choose someone else on this account as the manager.'}, status=400)
+    tags = {t.key: t.reports_to for t in account.person_tags.all()}
+    cur, seen = boss, {key}
+    while cur:
+        if cur in seen:
+            return JsonResponse({'ok': False, 'error': 'That would make a loop: %s already reports up to %s.' % (rows[boss]['name'], rows[key]['name'])}, status=400)
+        seen.add(cur)
+        cur = tags.get(cur, '')
+    tag, created = PersonTag.objects.get_or_create(account=account, key=key, defaults={'name': rows[key]['name'], 'role': role})
+    if created or tag.role != role:
+        tag.reason = 'Set by hand.'
+    tag.name, tag.role, tag.lane, tag.reports_to, tag.provider, tag.placed = rows[key]['name'], role, lane, boss, 'manual', True
+    tag.save()
+    return JsonResponse({'ok': True})
 
 
 def _export_queryset():
