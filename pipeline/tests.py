@@ -2040,7 +2040,7 @@ class PeopleTagTests(Base):
 
     def test_guard_enforces_the_seniority_rules(self):
         from .people_tags import guard
-        self.assertEqual(guard('end_user', 'Senior Director of Business Development', False)[0], 'champion')
+        self.assertEqual(guard('end_user', 'Senior Director of Business Development', False)[0], 'influencer')
         self.assertEqual(guard('end_user', 'Head of Project Management Office', False)[0], 'influencer')
         self.assertEqual(guard('end_user', 'Associate Director, Marketing', False), ('end_user', ''))
         self.assertEqual(guard('decision_maker', 'Chief Financial Officer', False)[0], 'influencer')
@@ -2056,6 +2056,24 @@ class PeopleTagTests(Base):
         self.assertEqual(got['meetings'][0]['attendees'], 'Ann Lee led')
         self.assertEqual(got['people'][0]['role_in_tracker'], 'Buyer')
         self.assertEqual(got['people'][1]['role_in_company_map'], 'Decision maker')
+
+    def test_no_more_than_two_champions_and_the_evidenced_one_stays(self):
+        from unittest import mock
+        from .models import MappedPerson, PersonTag
+        from .people_tags import run
+        self.account.champion = 'Zed Poe, Director Business Development'
+        self.account.save()
+        for i, (n, t) in enumerate([('Ann Lee', 'VP Sales Americas'), ('Bo Ray', 'Director of Sales'), ('Di Fox', 'Head of Sales Engineering Division')]):
+            MappedPerson.objects.update_or_create(domain='onesource.com', source_id=9100 + i, defaults={'name': n, 'title': t})
+        MappedPerson.objects.filter(name='Cy Dow').delete()
+        MappedPerson.objects.filter(name='Bo Ray').update(title='Director of Sales')
+        reply = ('[{"name": "Zed Poe", "role": "champion", "reports_to": "", "reason": "x"}, {"name": "Ann Lee", "role": "champion", "reports_to": "", "reason": "x"},'
+                 ' {"name": "Bo Ray", "role": "champion", "reports_to": "", "reason": "x"}, {"name": "Di Fox", "role": "champion", "reports_to": "", "reason": "x"}]')
+        with mock.patch('pipeline.people_tags.ask', return_value=(reply, 'OpenAI')), mock.patch.dict('os.environ', {'PEOPLE_TAG_EMAIL': ''}):
+            run()
+        roles = dict(PersonTag.objects.filter(account=self.account).values_list('name', 'role'))
+        self.assertEqual(sum(1 for r in roles.values() if r == 'champion'), 2)
+        self.assertEqual(roles.get('Zed Poe'), 'champion')
 
     def test_loops_are_cut_and_advisors_stay_outside(self):
         from .people_tags import clean_tree
