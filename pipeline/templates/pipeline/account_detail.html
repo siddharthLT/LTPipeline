@@ -393,9 +393,9 @@
 <section class="sec card sec--wide" id="org-chart">
   <header class="sec__head">
     <span class="sec__ico" aria-hidden="true">{% include "partials/acct_icon.html" with name="people" %}</span><h2 class="t-h3">Org chart</h2>
-    <span class="t-meta">Column by function, row by role. The AI tags and places everyone daily; edit any card to change the tag, column or manager.</span>
+    <span class="t-meta">Column by function, row by role, lines to the likely manager. The AI tags and places everyone daily; edit any card to change the tag, column or manager.</span>
   </header>
-  <div class="sec__body">{% include "partials/org_chart.html" with grid=org_grid tree=org_tree account=account %}</div>
+  <div class="sec__body">{% include "partials/org_chart.html" with grid=org_grid account=account %}</div>
 </section>
 </div>
 </div>
@@ -528,5 +528,5 @@
   <div data-modal-slot></div>
 </dialog>
 <script src="{% static 'js/account-tabs.js' %}?v=1" defer></script>
-<script src="{% static 'js/org-chart.js' %}?v=4" defer></script>
+<script src="{% static 'js/org-chart.js' %}?v=8" defer></script>
 {% endblock %}

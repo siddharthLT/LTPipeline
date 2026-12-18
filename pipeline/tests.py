@@ -2029,24 +2029,20 @@ class PeopleTagTests(Base):
             ' {"name": "Bo Ray", "role": "champion", "reports_to": "Ann Lee", "reason": "VP BD."},'
             ' {"name": "Cy Dow", "role": "end_user", "reports_to": "Bo Ray", "reason": "Manager."}]')
 
-    def test_hierarchy_is_stored_and_drawn_as_a_tree(self):
+    def test_hierarchy_is_stored_and_sent_to_the_chart(self):
         from unittest import mock
         from .models import PersonTag
         from .people_tags import run
-        from .views import people_table, org_tree
         with mock.patch('pipeline.people_tags.ask', return_value=(self.HIER, 'OpenAI')), mock.patch.dict('os.environ', {'PEOPLE_TAG_EMAIL': ''}):
             run()
         self.assertEqual(dict(PersonTag.objects.values_list('key', 'reports_to')), {'ann lee': '', 'bo ray': 'ann lee', 'cy dow': 'bo ray'})
         self.assertEqual(dict(PersonTag.objects.values_list('key', 'lane')), {'ann lee': 'c_suite', 'bo ray': 'bd', 'cy dow': 'bd'})
-        tree = org_tree(people_table(self.account))
-        self.assertEqual([n['p']['name'] for n in tree['roots']], ['Ann Lee'])
-        self.assertEqual(tree['roots'][0]['kids'][0]['kids'][0]['p']['name'], 'Cy Dow')
-        self.assertEqual(tree['levels'], 3)
         page = self.client.get(reverse('pipeline:account_detail', args=[self.account.pk]))
-        self.assertContains(page, 'orgt__item')
+        self.assertContains(page, 'data-key="bo ray"')
+        self.assertContains(page, 'data-boss="ann lee"')  # the line the chart draws from Ann to Bo
+        self.assertContains(page, 'data-og-lines-svg')
         self.assertContains(page, 'data-og-edit')
         self.assertContains(page, 'og__cell--lead')
-        self.assertContains(page, 'Likely reports to Ann Lee')
 
     def test_guard_enforces_the_seniority_rules(self):
         from .people_tags import guard

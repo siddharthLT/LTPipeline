@@ -1,14 +1,15 @@
-{% comment %}Org chart from views.org_grid and views.org_tree. Grid: four columns (C-suite, BD & Commercial, Science & Technical, Others) by three rows (Leadership, Influencers and champions, End users).
-Tree: likely reporting lines. Edit on a card saves through views.person_tag.{% endcomment %}
+{% comment %}Org chart from views.org_grid. Grid: four columns (C-suite, BD & Commercial, Science & Technical, Others) by three rows (Leadership, Influencers and champions, End users).
+Reporting lines are drawn over the grid by org-chart.js. Edit on a card saves through views.person_tag.{% endcomment %}
 {% if grid %}
 <div class="org" data-org data-tag-url="{% url 'pipeline:person_tag' account.pk %}">
-  {% if tree %}<div class="org__bar org__bar--views" role="group" aria-label="View">
-    <button type="button" class="org__chip" data-org-view="grid" aria-pressed="true">Grid</button>
-    <button type="button" class="org__chip" data-org-view="tree" aria-pressed="false">Reporting lines</button>
-  </div>{% endif %}
+  <div class="org__bar">
+    <button type="button" class="org__chip" data-og-lines aria-pressed="true" title="Draw a line from each person to who they report to">Reporting lines</button>
+    <span class="t-meta t-muted og__legend">Lines run from the manager down to the person. Hover a card to follow its lines.</span>
+  </div>
 
   <div data-org-pane="grid">
-    <div class="og">
+    <div class="og" data-og>
+    <svg class="og__lines" data-og-lines-svg aria-hidden="true" focusable="false"></svg>
     {% for c in grid %}
       <section class="og__col og__col--{{ c.tone }}" aria-label="{{ c.name }}">
         <header class="og__head">{% include "partials/org_icon.html" with name=c.tone size=16 %}<span class="og__head-name">{{ c.name }}</span><span class="og__n">{{ c.count }}</span></header>
@@ -22,34 +23,6 @@ Tree: likely reporting lines. Edit on a card saves through views.person_tag.{% e
     {% endfor %}
     </div>
   </div>
-
-  {% if tree %}
-  <div data-org-pane="tree" hidden>
-    <div class="org__root"><span class="org__root-mark">{% include "partials/acct_icon.html" with name="company" %}</span>{{ account.name }}</div>
-    <ul class="orgt orgt__kids orgt__top">{% for n in tree.roots %}{% include "partials/org_node.html" with node=n %}{% endfor %}</ul>
-    {% if tree.advisors %}<div class="orgt__out">
-      <div class="orgt__out-name">Outside the company</div>
-      <div class="orgt__out-cards">
-      {% for p in tree.advisors %}
-        <article class="org__card orgt__card orgt__role--advisor org__lane--{{ p.lane }}" tabindex="0" role="button" aria-expanded="false" data-org-card>
-          <span class="org__avatar">{{ p.initials }}</span>
-          <div class="org__main">
-            <strong class="org__name">{{ p.name }}</strong>
-            <span class="org__title">{{ p.title|default:"No title on record" }}</span>
-            <span class="org__tags"><span class="orgt__badge orgt__badge--advisor">Advisor</span></span>
-            <span class="org__more">
-              {% if p.ai_reason %}<span>{{ p.ai_reason }}</span>{% endif %}
-              {% if p.linkedin %}<a href="{{ p.linkedin }}" target="_blank" rel="noopener noreferrer">{% include "partials/org_icon.html" with name="linkedin" size=14 %} LinkedIn</a>{% endif %}
-              {% if p.email %}<a href="mailto:{{ p.email }}">{% include "partials/org_icon.html" with name="mail" size=14 %} {{ p.email }}</a>{% endif %}
-            </span>
-          </div>
-        </article>
-      {% endfor %}
-      </div>
-    </div>{% endif %}
-    <p class="t-meta t-muted og__hint">To change a manager or a tag, use Edit on a card in the Grid view.</p>
-  </div>
-  {% endif %}
 
   <dialog class="og__dlg" data-og-dialog aria-labelledby="og-dlg-title">
     <form class="og__form" data-og-form>
