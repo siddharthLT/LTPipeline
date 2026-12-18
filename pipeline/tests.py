@@ -1689,6 +1689,7 @@ class JtbdAndRequirementTests(Base):
         page = self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])).content.decode()
         self.assertEqual(page.count('class="jtbd-has"'), 1)
         self.assertEqual(page.count('class="jtbd-none"'), 27)
+        self.assertLess(page.rindex('class="jtbd-has"'), page.index('class="jtbd-none"'))  # empty jobs sit below the asked ones
         self.assertNotIn('Add to feature tracker', page)
 
     def test_the_add_button_under_a_job_preselects_it(self):

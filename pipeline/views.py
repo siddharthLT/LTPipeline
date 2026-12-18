@@ -246,7 +246,7 @@ def account_detail(request, pk):
     for r in account.requirements.all():
         for j in r.jtbds.all():
             asked.setdefault(j.pk, []).append(r)
-    jtbd_groups = [{'job': j, 'asks': asked.get(j.pk, [])} for j in FeatureJTBD.objects.all()]
+    jtbd_groups = sorted(({'job': j, 'asks': asked.get(j.pk, [])} for j in FeatureJTBD.objects.all()), key=lambda g: (not g['asks'], g['job'].number))  # jobs with an ask first, empty ones last
     jtbd_unfiled = [r for r in account.requirements.all() if not r.jtbds.all()]
     return render(request, 'pipeline/account_detail.html', {
         'account': account,
