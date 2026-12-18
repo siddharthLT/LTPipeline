@@ -172,17 +172,30 @@ class ActionForm(StyledModelForm):
 
 
 class RequirementForm(StyledModelForm):
+    """One ask belongs to one job. Saving it also puts the ask in the account's actions."""
+    job = forms.ModelChoiceField(FeatureJTBD.objects.all(), label='Job it belongs to', empty_label='Choose a job')
+
     class Meta:
         model = AccountRequirement
-        fields = ['requirement', 'jtbds']
-        labels = {'requirement': 'Requirement asked', 'jtbds': 'Tied to JTBD'}
-        widgets = {'requirement': forms.Textarea(attrs={'rows': 3, 'placeholder': 'What they asked for, in their words'}),
-                   'jtbds': forms.CheckboxSelectMultiple}
+        fields = ['requirement']
+        labels = {'requirement': 'Ask'}
+        widgets = {'requirement': forms.Textarea(attrs={'rows': 3, 'placeholder': 'What they asked for, in their words'})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['jtbds'].widget.attrs.pop('class', None)
-        self.fields['jtbds'].queryset = FeatureJTBD.objects.all()
+        self.order_fields(['job', 'requirement'])
+        if self.instance.pk and not self.initial.get('job'):
+            first = self.instance.jtbds.order_by('number').first()
+            self.initial['job'] = first.pk if first else None
+
+    def save(self, commit=True):
+        is_new = self.instance.pk is None
+        req = super().save(commit)
+        if commit:
+            req.jtbds.set([self.cleaned_data['job']])
+            if is_new or req.task_id:  # an ask kept apart from an existing action stays apart
+                req.sync_task()
+        return req
 
 
 # --- Deal snapshot, short thesis, commercial path: small forms built from a field spec ---

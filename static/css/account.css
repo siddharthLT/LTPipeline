@@ -157,3 +157,10 @@
 /* A requirement we have delivered: dimmed and struck through, so the open ones stand out */
 .req-done td:not(:nth-child(4)):not(:nth-child(5)) { color: var(--ink-2); }
 .req-done td:first-child { text-decoration: line-through; text-decoration-color: var(--ink-3); }
+
+.jtbd-table td { vertical-align: top; }
+.jtbd-quiet td:first-child { color: var(--ink-2); }
+.jtbd-ask { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; }
+.jtbd-ask + .jtbd-ask { border-top: 1px solid var(--line, #E6ECEC); }
+.jtbd-ask__text { flex: 1; }
+.jtbd-ask.req-done .jtbd-ask__text { color: var(--ink-2); text-decoration: line-through; text-decoration-color: var(--ink-3); }
