@@ -1686,6 +1686,16 @@ class JtbdAndRequirementTests(Base):
         req.refresh_from_db()
         self.assertFalse(req.done)
 
+    def test_the_pipeline_digest_skips_actions_made_from_asks(self):
+        from . import digest_email
+        from .models import AccountRequirement, FeatureJTBD, Task
+        req = AccountRequirement.objects.create(account=self.account, requirement='Conference lists')
+        req.jtbds.add(FeatureJTBD.objects.get(number=6))
+        req.sync_task()
+        Task.objects.create(account=self.account, title='Plain action')
+        titles = [t.title for t in digest_email.gather()['tasks']]
+        self.assertEqual(titles, ['Plain action'])
+
     def test_the_add_button_under_a_job_preselects_it(self):
         from .models import FeatureJTBD
         self.finish_demo()
