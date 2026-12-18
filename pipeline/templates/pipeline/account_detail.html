@@ -389,13 +389,13 @@
   </header>
   <div class="sec__body">{% include "partials/people_table.html" with rows=people_rows %}</div>
 </section>
-{# Org chart: the same people by seniority and function (Apollo has no reporting lines) #}
+{# Org chart: 4 columns by 3 rows, tagged by the AI, editable #}
 <section class="sec card sec--wide" id="org-chart">
   <header class="sec__head">
     <span class="sec__ico" aria-hidden="true">{% include "partials/acct_icon.html" with name="people" %}</span><h2 class="t-h3">Org chart</h2>
-    <span class="t-meta">{% if org_tree %}Likely reporting lines, inferred from titles and our notes (not confirmed). Switch to By level for seniority and function.{% else %}Grouped by seniority and function. We have no reporting lines, so lines show levels, not who reports to whom.{% endif %}</span>
+    <span class="t-meta">Column by function, row by role. The AI tags and places everyone daily; edit any card to change the tag, column or manager.</span>
   </header>
-  <div class="sec__body">{% include "partials/org_chart.html" with tiers=org_tiers tree=org_tree company=account.name %}</div>
+  <div class="sec__body">{% include "partials/org_chart.html" with grid=org_grid tree=org_tree account=account %}</div>
 </section>
 </div>
 </div>
@@ -528,5 +528,5 @@
   <div data-modal-slot></div>
 </dialog>
 <script src="{% static 'js/account-tabs.js' %}?v=1" defer></script>
-<script src="{% static 'js/org-chart.js' %}?v=2" defer></script>
+<script src="{% static 'js/org-chart.js' %}?v=4" defer></script>
 {% endblock %}

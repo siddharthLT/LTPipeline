@@ -1,5 +1,6 @@
-// Org chart on the account page: filter by function, collapse a level, click a card to open it.
+// Org chart on the account page: switch between the grid and the reporting lines, fold the tree, open a tree card, and edit a person's tag, column and manager.
 (function () {
+  var csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
   document.querySelectorAll('[data-org]').forEach(function (org) {
     org.querySelectorAll('[data-org-view]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -16,31 +17,7 @@
         btn.setAttribute('aria-expanded', folded ? 'false' : 'true');
       });
     });
-    var chips = org.querySelectorAll('[data-org-filter]');
-    chips.forEach(function (chip) {
-      chip.addEventListener('click', function () {
-        var key = chip.getAttribute('data-org-filter');
-        chips.forEach(function (c) { c.setAttribute('aria-pressed', c === chip ? 'true' : 'false'); });
-        org.querySelectorAll('[data-org-lane]').forEach(function (lane) {
-          lane.classList.toggle('is-dim', key !== 'all' && lane.getAttribute('data-org-lane') !== key);
-        });
-        org.querySelectorAll('[data-org-fn]').forEach(function (card) {
-          card.classList.toggle('is-faded', key !== 'all' && card.getAttribute('data-org-fn') !== key);
-        });
-        org.querySelectorAll('[data-org-tier]').forEach(function (tier) {
-          var any = tier.querySelector('[data-org-lane]:not(.is-dim)');
-          tier.style.display = any ? '' : 'none';
-        });
-      });
-    });
-    org.querySelectorAll('[data-org-toggle]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var tier = btn.closest('[data-org-tier]');
-        var collapsed = tier.classList.toggle('is-collapsed');
-        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-      });
-    });
-    org.querySelectorAll('[data-org-card]').forEach(function (card) {
+    org.querySelectorAll('.org__card[data-org-card]').forEach(function (card) {
       function flip(e) {
         if (e.target.closest('a') || e.target.closest('[data-org-fold]')) return;
         var open = card.classList.toggle('is-open');
@@ -48,6 +25,46 @@
       }
       card.addEventListener('click', flip);
       card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(e); } });
+    });
+
+    var dlg = org.querySelector('[data-og-dialog]');
+    if (!dlg) return;
+    var form = dlg.querySelector('[data-og-form]');
+    var err = dlg.querySelector('[data-og-error]');
+    var reset = dlg.querySelector('[data-og-reset]');
+    function say(msg) { err.textContent = msg || ''; err.hidden = !msg; }
+    function close() { if (dlg.close) dlg.close(); else dlg.removeAttribute('open'); }
+    function send(extra) {
+      var body = new FormData(form);
+      Object.keys(extra || {}).forEach(function (k) { body.set(k, extra[k]); });
+      return fetch(org.getAttribute('data-tag-url'), { method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-CSRFToken': csrf, 'X-Requested-With': 'fetch' } })
+        .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Could not save. Try again.' }; }); })
+        .then(function (d) {
+          if (d.ok) { location.hash = '#org-chart'; location.reload(); } else { say(d.error || 'Could not save.'); }
+        })
+        .catch(function () { say('Could not reach the server. Try again.'); });
+    }
+    org.querySelectorAll('[data-og-edit]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var card = btn.closest('[data-og-card]');
+        form.elements.key.value = card.dataset.key;
+        form.elements.role.value = card.dataset.role;
+        form.elements.lane.value = card.dataset.lane;
+        form.elements.reports_to.value = card.dataset.boss || '';
+        Array.prototype.forEach.call(form.elements.reports_to.options, function (o) { o.hidden = o.disabled = (o.value === card.dataset.key); });
+        dlg.querySelector('[data-og-title]').textContent = 'Edit ' + card.dataset.name;
+        reset.removeAttribute('data-armed'); reset.textContent = 'Reset to AI';
+        say('');
+        if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+        form.elements.role.focus();
+      });
+    });
+    form.addEventListener('submit', function (e) { e.preventDefault(); say(''); send(); });
+    dlg.querySelector('[data-og-cancel]').addEventListener('click', close);
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });
+    reset.addEventListener('click', function () {
+      if (reset.getAttribute('data-armed') !== 'true') { reset.setAttribute('data-armed', 'true'); reset.textContent = 'Click again to confirm'; return; }
+      send({ action: 'reset' });
     });
   });
 })();

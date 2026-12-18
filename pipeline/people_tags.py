@@ -41,16 +41,21 @@ SYSTEM = (
     "- influencer: every other employee at level 0 or level 1 who is not a decision maker or champion: CFO, CTO, CSO, COO, CIO, chief of quality, heads of project management, operations, science, IT or finance, "
     "board members, and senior sales, marketing or BD leaders who are not leading the conversation. They are senior enough to sway the deal.\n"
     "- end_user: level 2 people, and anyone who would use the product day to day. Never a level 0 or level 1 person.\n"
-    "A person has exactly one role. A role_fixed in the input was set by a person: keep it and use it as given.\n\n"
+    "A person has exactly one role. A person with role_fixed, reports_to_fixed or column_fixed in the input has already been placed (by a person or an earlier run): keep it exactly as given and use it to place the others.\n\n"
     "STEP 4. reports_to. Give the exact name, copied from the list, of the person this one most likely reports to, or an empty string for the most senior person and for advisors. "
     "The CEO or top person has none. Chiefs and founders report to the CEO. A VP or Head reports to the chief of their function (commercial to the CCO or CEO, finance to the CEO). "
     "A Director reports to a VP or Head in the same function, a manager or specialist to the nearest senior person in their function. "
     "If a function has no senior person on the list, attach the person to the CEO or the most senior person. Use any reporting line the tracker or meetings state. "
     "Nobody reports to themselves, to an advisor, or in a loop. Some names in the list are fragments of notes, not people: tag them from the text as best you can but never make one anyone's boss.\n\n"
+    "STEP 5. column: place the person in one column of the org chart. "
+    "c_suite: a level 0 person (C-level of any function, president, founder, owner, managing director, general manager, chairman, board member). A CFO or CTO is c_suite, not finance or science. "
+    "bd: business development, sales, marketing, commercial, strategy, portfolio, growth, market access, partnerships, customer and commercial insight. "
+    "sci: R&D, science, technology, engineering, CMC, process development, manufacturing, operations, quality, regulatory, IT, data and AI, project management. "
+    "other: finance, legal, HR, procurement, admin, anyone who fits none of those, and every advisor. A person below level 0 is never c_suite.\n\n"
     "EVIDENCE. The input has the account's tracker notes, our recent meetings (who attended, what landed) and the people list. "
     "role_in_tracker is what the buyer, champion or users box says, which is evidence of the role to us. role_in_company_map comes from the Company Map and is weak. "
     "Judge only from title and what is written; never invent facts. "
-    'Reply with ONLY a JSON array, one object per person, in the same order: [{"name": "...", "role": "decision_maker|champion|influencer|advisor|end_user", "reports_to": "name or empty", "reason": "one short sentence that cites the title or the evidence"}].')
+    'Reply with ONLY a JSON array, one object per person, in the same order: [{"name": "...", "role": "decision_maker|champion|influencer|advisor|end_user", "column": "c_suite|bd|sci|other", "reports_to": "name or empty", "reason": "one short sentence that cites the title or the evidence"}].')
 
 
 class NotConfigured(Exception):
@@ -83,6 +88,15 @@ def ask(system, user):
     raise RuntimeError('; '.join(errors))
 
 
+_LANE_WORDS = {'c_suite': 'c_suite', 'csuite': 'c_suite', 'c-suite': 'c_suite', 'c suite': 'c_suite', 'bd': 'bd', 'bd & commercial': 'bd', 'bd and commercial': 'bd', 'bd_commercial': 'bd', 'commercial': 'bd',
+               'sci': 'sci', 'science': 'sci', 'technical': 'sci', 'science & technical': 'sci', 'science and technical': 'sci', 'other': 'other', 'others': 'other'}
+
+
+def norm_lane(value):
+    v = str(value or '').strip().lower().replace('-', '_')
+    return _LANE_WORDS.get(v, '')
+
+
 def parse(text, names):
     """{lower-cased name: (role, reason, reports_to key)} for the names we sent. Ignores anything else the model added; None when nothing usable came back.
     reports_to is the lower-cased name of someone on the list, or '' (self and unknown names are dropped; loops are broken later by clean_tree)."""
@@ -101,7 +115,7 @@ def parse(text, names):
         key, role = str(it.get('name', '')).strip().lower(), str(it.get('role', '')).strip().lower().replace(' ', '_')
         boss = str(it.get('reports_to') or '').strip().lower()
         if key in wanted and role in RANK:
-            out[key] = (role, str(it.get('reason', '')).strip()[:400], boss if boss in wanted and boss != key else '')
+            out[key] = (role, str(it.get('reason', '')).strip()[:400], boss if boss in wanted and boss != key else '', norm_lane(it.get('column')))
     return out or None
 
 
@@ -131,6 +145,8 @@ def context(account, rows):
             p['role_in_tracker' if r.get('named') else 'role_in_company_map'] = r['role']
         if r.get('fixed'):
             p['role_fixed'] = r['fixed']
+            p['reports_to_fixed'] = r.get('fixed_boss', '')
+            p['column_fixed'] = r.get('fixed_lane', '')
         people.append(p)
     return json.dumps({
         'account': account.name, 'probability_percent': account.score, 'stage': account.furthest_stage_name,
@@ -170,70 +186,109 @@ def guard(role, title, buyer_named):
     return role, ''
 
 
+_C_SUITE = r'(?<!vice )\bchief\b|\bc[a-z]o\b|\bceo\b|(?<!vice )president|founder|\bowner\b|managing director|general manager|chairman|board'
+_NOT_C = r'deputy|assistant|associate|assoc\b|\bvp\b|vice president|former'
+
+
+def lane_for(title, role, ai_lane=''):
+    """The org chart column. Advisors are Others and a C-level title is C-suite whatever the AI said; nobody below C-level is C-suite; otherwise the AI's call, else the title."""
+    from .views import _org_lane
+    t = (title or '').lower()
+    if role == 'advisor':
+        return 'other'
+    if re.search(_C_SUITE, t) and not re.search(_NOT_C, t):
+        return 'c_suite'
+    if ai_lane in ('bd', 'sci', 'other'):
+        return ai_lane
+    return ('other', 'bd', 'sci')[_org_lane(title)]
+
+
+def fallback_role(title):
+    t = (title or '').lower()
+    return 'influencer' if (re.search(_C_SUITE, t) or re.search(_SENIOR, t)) and not re.search(_NOT_C.replace('\\bvp\\b|vice president|', ''), t) else 'end_user'
+
+
 def pending():
-    """Accounts above MIN_SCORE% with people on record that have no tags yet, or whose people the AI has not placed in the hierarchy yet. Best score first."""
+    """Accounts above MIN_SCORE% with people on record that have someone untagged, or someone the AI has not placed (hierarchy and column) yet. Best score first."""
     from .views import people_table
     out = []
     for a in Account.objects.all():
-        if a.score > MIN_SCORE and (not a.person_tags.exists() or a.person_tags.filter(placed=False).exists()):
-            rows = people_table(a)
-            if rows:
-                out.append((a, rows))
+        if a.score <= MIN_SCORE:
+            continue
+        rows = people_table(a)
+        if not rows:
+            continue
+        tags = {t.key: t for t in a.person_tags.all()}
+        if any(r['name'].lower() not in tags for r in rows) or any(t.key in {r['name'].lower() for r in rows} and not (t.placed and t.lane) for t in tags.values()):
+            out.append((a, rows))
     return sorted(out, key=lambda x: (-x[0].score, x[0].name.lower()))
 
 
 def tag_account(account, rows):
-    """Ask, store and return [(name, title, role, reason, reports_to name)] for one account. Roles set by a person (provider 'manual') are kept; the hierarchy is still placed.
-    Raises when the model gives nothing usable."""
-    manual = {t.key: t for t in account.person_tags.filter(provider='manual')}
-    rows = [dict(r, fixed=LABEL[manual[r['name'].lower()].role]) if r['name'].lower() in manual else r for r in rows]
-    text, provider = ask(SYSTEM, context(account, rows))
-    got = parse(text, [r['name'] for r in rows])
-    if not got:
-        raise RuntimeError('%s returned no usable tags' % provider)
-    named_buyer = {r['name'].lower() for r in rows if r.get('named') and 'buyer' in (r['role'] or '').lower()}
-    notes = {}
+    """Ask, store and return [(name, title, role, reason, reports_to name, column label)] for the people tagged now.
+    People already placed (by a person, or by an earlier run once the account is complete) are kept as they are and only given to the AI as context,
+    so a new person at a tagged account gets tagged without the others moving. Raises when the model gives nothing usable."""
+    existing = {t.key: t for t in account.person_tags.all()}
+    complete = bool(existing) and all(t.placed and t.lane for t in existing.values() if t.key in {r['name'].lower() for r in rows})
+    frozen = {k for k, t in existing.items() if t.provider == 'manual' or complete}
+    names = {r['name'].lower(): r['name'] for r in rows}
+    ctx_rows = []
     for r in rows:
         k = r['name'].lower()
-        if k in got and k not in manual:
-            new, note = guard(got[k][0], r['title'], k in named_buyer)
-            if note:
-                got[k] = (new, (got[k][1] + ' (Rule: %s.)' % note).strip(), got[k][2])
+        if k in frozen:
+            t = existing[k]
+            r = dict(r, fixed=LABEL[t.role], fixed_boss=names.get(t.reports_to, ''), fixed_lane=t.lane_label or dict(PersonTag.LANES)[lane_for(r['title'], t.role)])
+        ctx_rows.append(r)
+    text, provider = ask(SYSTEM, context(account, ctx_rows))
+    got = parse(text, list(names.values()))
+    if not got:
+        raise RuntimeError('%s returned no usable tags' % provider)
     titles = {r['name'].lower(): r['title'] or '' for r in rows}
     rowmap = {r['name'].lower(): r for r in rows}
-    for k, v in list(got.items()):  # level-2 titles never sign, unless the tracker names them as buyer; CCOs are always decision makers
-        t = titles.get(k, '').lower()
-        if k not in manual and k not in named_buyer and v[0] == 'decision_maker' and not re.search(_TOP, t) and not re.search(_SENIOR, t):
-            got[k] = ('end_user', v[1] + ' (Rule: a manager level title does not sign.)', v[2])
-        elif k not in manual and v[0] in ('influencer', 'champion', 'end_user') and re.search(r'chief commercial|chief business|\bcco\b|\bcbo\b', t) and not re.search(r'vice|deputy|assistant|associate', t):
-            got[k] = ('decision_maker', v[1] + ' (Rule: the CCO is a decision maker.)', v[2])
-    if not any(v[0] == 'decision_maker' and re.search(r'\bceo\b|chief executive', titles.get(k, '').lower()) for k, v in got.items()):
-        ceo = next((k for k, v in got.items() if k not in manual and re.search(r'\bceo\b|chief executive', titles.get(k, '').lower())
-                    and not re.search(r'vice|deputy|assistant|associate|former', titles.get(k, '').lower())), None)
-        if ceo:  # nobody holds the CEO's seat: the first CEO on the list does
-            got[ceo] = ('decision_maker', got[ceo][1] + ' (Rule: the CEO is a decision maker.)', got[ceo][2])
-    keep = MAX_CHAMPIONS - sum(1 for t in manual.values() if t.role == 'champion')
-    champs = sorted((k for k, v in got.items() if v[0] == 'champion' and k not in manual), key=lambda k: _champion_rank(rowmap[k]))
+    named_buyer = {k for k, r in rowmap.items() if r.get('named') and 'buyer' in (r['role'] or '').lower()}
+    for k, v in list(got.items()):
+        if k in frozen:
+            continue
+        role, reason = v[0], v[1]
+        t = titles[k].lower()
+        new, note = guard(role, titles[k], k in named_buyer)  # a senior title is never an end user; non-signing chiefs are not decision makers
+        if note:
+            role, reason = new, (reason + ' (Rule: %s.)' % note).strip()
+        if role == 'decision_maker' and k not in named_buyer and not re.search(_C_SUITE, t) and not re.search(_SENIOR, t):
+            role, reason = 'end_user', reason + ' (Rule: a manager level title does not sign.)'
+        elif role in ('influencer', 'champion', 'end_user') and re.search(r'chief commercial|chief business|\bcco\b|\bcbo\b', t) and not re.search(r'vice|deputy|assistant|associate', t):
+            role, reason = 'decision_maker', reason + ' (Rule: the CCO is a decision maker.)'
+        got[k] = (role, reason, v[2], v[3])
+    is_ceo = lambda k: re.search(r'\bceo\b|chief executive', titles.get(k, '').lower()) and not re.search(r'vice|deputy|assistant|associate|former', titles.get(k, '').lower())
+    seated = any(existing[k].role == 'decision_maker' and is_ceo(k) for k in frozen if k in existing) or any(v[0] == 'decision_maker' and is_ceo(k) for k, v in got.items() if k not in frozen)
+    if not seated:  # nobody holds the CEO's seat: the first CEO on the list does
+        ceo = next((k for k in got if k not in frozen and is_ceo(k)), None)
+        if ceo:
+            got[ceo] = ('decision_maker', got[ceo][1] + ' (Rule: the CEO is a decision maker.)', got[ceo][2], got[ceo][3])
+    keep = MAX_CHAMPIONS - sum(1 for k in frozen if k in existing and existing[k].role == 'champion')
+    champs = sorted((k for k, v in got.items() if v[0] == 'champion' and k not in frozen), key=lambda k: _champion_rank(rowmap[k]))
     for k in champs[max(keep, 0):]:  # a champion leads the conversation: keep the best-evidenced two, the rest are influencers
-        got[k] = ('influencer', got[k][1] + ' (Rule: at most two champions; senior and relevant, not leading the conversation.)', got[k][2])
-    roles = {k: (manual[k].role if k in manual else v[0]) for k, v in got.items()}
-    bosses = clean_tree({k: v[2] for k, v in got.items()}, roles)
-    names = {r['name'].lower(): r['name'] for r in rows}
+        got[k] = ('influencer', got[k][1] + ' (Rule: at most two champions; senior and relevant, not leading the conversation.)', got[k][2], got[k][3])
+    roles = {k: (existing[k].role if k in frozen else (got[k][0] if k in got else fallback_role(titles[k]))) for k in names}
+    bosses = clean_tree({k: (existing[k].reports_to if k in frozen else (got[k][2] if k in got else '')) for k in names}, roles)
+    bosses = {k: (b if b in names else '') for k, b in bosses.items()}
     account.person_tags.exclude(key__in=list(names)).exclude(provider='manual').delete()  # people who are no longer in the table (a note fragment, someone removed)
     done = []
     for r in rows:
         key = r['name'].lower()
-        hit = got.get(key)
-        if not hit:
+        if key in frozen:  # kept as is; only a missing column is filled in
+            t = existing[key]
+            fill = {f: v for f, v in (('lane', lane_for(r['title'], t.role, got[key][3] if key in got else '')), ('placed', True)) if not getattr(t, f)}
+            if fill:
+                PersonTag.objects.filter(pk=t.pk).update(**fill)
             continue
-        defaults = {'name': r['name'], 'reports_to': bosses.get(key, ''), 'placed': True}
-        if key in manual:
-            role, reason = manual[key].role, manual[key].reason
-        else:
-            role, reason = roles[key], hit[1]
-            defaults.update(role=role, reason=reason, provider=provider)
-        PersonTag.objects.update_or_create(account=account, key=key, defaults=defaults)
-        done.append((r['name'], r['title'] or '', role, reason, names.get(bosses.get(key, ''), '')))
+        hit = got.get(key)
+        role = roles[key]
+        reason = hit[1] if hit else 'The AI gave no call for this person, so the role comes from the title.'
+        lane = lane_for(r['title'], role, hit[3] if hit else '')
+        PersonTag.objects.update_or_create(account=account, key=key, defaults={
+            'name': r['name'], 'role': role, 'reason': reason, 'provider': provider if hit else 'rules', 'reports_to': bosses.get(key, ''), 'lane': lane, 'placed': True})
+        done.append((r['name'], r['title'] or '', role, reason, names.get(bosses.get(key, ''), ''), dict(PersonTag.LANES)[lane]))
     return done
 
 
@@ -254,6 +309,7 @@ def run(deadline=None, notify=True):
             break
         except Exception as e:
             failed[a.name] = str(e)[:300]
+    tagged = {k: v for k, v in tagged.items() if v}  # an account that only had a column filled in is not news
     emailed = _email(tagged, failed, left) if notify and (tagged or failed) else ''
     return {'tagged': {k: len(v) for k, v in tagged.items()}, 'failed': failed, 'left': left, 'email': emailed}
 
@@ -272,11 +328,11 @@ def _email(tagged, failed, left):
     for name, people in tagged.items():
         html.append('<h3 style="margin:18px 0 6px">%s</h3><table style="border-collapse:collapse;width:100%%;font-size:14px">' % e(name))
         text += ['', name]
-        for pname, title, role, reason, boss in sorted(people, key=lambda p: RANK[p[2]]):
+        for pname, title, role, reason, boss, lane in sorted(people, key=lambda p: RANK[p[2]]):
             html.append('<tr><td style="padding:4px 8px 4px 0;border-bottom:1px solid #D8DDDE"><b>%s</b><br><span style="color:#5D6668">%s</span></td>'
-                        '<td style="padding:4px 0;border-bottom:1px solid #D8DDDE;white-space:nowrap;vertical-align:top;color:#035F62"><b>%s</b>%s</td></tr>' % (
-                            e(pname), e(title[:90]), LABEL[role], ('<br><span style="color:#5D6668">reports to %s</span>' % e(boss)) if boss else ''))
-            text.append('- %s (%s): %s%s. %s' % (pname, title[:90] or 'no title', LABEL[role], (', reports to ' + boss) if boss else '', reason))
+                        '<td style="padding:4px 0;border-bottom:1px solid #D8DDDE;white-space:nowrap;vertical-align:top;color:#035F62"><b>%s</b><br><span style="color:#5D6668">%s%s</span></td></tr>' % (
+                            e(pname), e(title[:90]), LABEL[role], e(lane), (', reports to ' + e(boss)) if boss else ''))
+            text.append('- %s (%s): %s, %s%s. %s' % (pname, title[:90] or 'no title', LABEL[role], lane, (', reports to ' + boss) if boss else '', reason))
         html.append('</table>')
     if failed:
         html.append('<h3 style="margin:18px 0 6px">Could not tag</h3><ul>' + ''.join('<li>%s: %s</li>' % (e(k), e(v)) for k, v in failed.items()) + '</ul>')

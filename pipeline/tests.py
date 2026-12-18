@@ -730,16 +730,20 @@ class MappedPeopleTests(Base):
         r = self.client.get(reverse('pipeline:mapped_company', args=[self.co.pk]))
         self.assertRedirects(r, reverse('pipeline:account_detail', args=[a.pk]) + '#people', fetch_redirect_response=False)
 
-    def test_org_chart_groups_people_by_level_and_function(self):
-        from .views import org_chart
-        rows = [{'name': n, 'title': t} for n, t in [('A', 'Chief Executive Officer'), ('B', 'Vice President, Sales'), ('C', 'Director of Quality'),
-                                                    ('D', 'Marketing Manager'), ('E', 'Assistant Manager-Portfolio')]]
-        tiers = {t['name']: {l['name']: [p['name'] for p in l['people']] for l in t['lanes']} for t in org_chart(rows)}
-        self.assertEqual(tiers['Leadership']['Leadership and other'], ['A'])
-        self.assertEqual(tiers['VP and director']['Commercial'], ['B'])
-        self.assertEqual(tiers['VP and director']['Science, tech and operations'], ['C'])
-        self.assertEqual(sorted(tiers['Manager and below']['Commercial']), ['D', 'E'])
-        self.assertEqual(org_chart([]), [])
+    def test_org_grid_has_twelve_cells_and_places_untagged_people_by_title(self):
+        from .views import org_grid
+        rows = [dict(name=n, title=t, key=n.lower(), ai_role='', ai_label='', ai_reason='', lane='', boss='', reports_to='', manual=False, linkedin='', email='', role='')
+                for n, t in [('A', 'Chief Executive Officer'), ('B', 'Vice President, Sales'), ('C', 'Director of Quality'), ('D', 'Marketing Manager')]]
+        grid = org_grid(rows)
+        self.assertEqual([c['name'] for c in grid], ['C-suite', 'BD & Commercial', 'Science & Technical', 'Others'])
+        self.assertEqual(sum(len(c['cells']) for c in grid), 12)
+        where = {p['name']: (c['key'], cell['key']) for c in grid for cell in c['cells'] for p in cell['people']}
+        self.assertEqual(where['A'][0], 'c_suite')
+        self.assertEqual(where['B'], ('bd', 'mid'))
+        self.assertEqual(where['C'], ('sci', 'mid'))
+        self.assertEqual(where['D'], ('bd', 'end'))
+        tagged = [dict(r, ai_role='decision_maker', ai_label='Decision maker', lane='sci') if r['name'] == 'C' else r for r in rows]
+        self.assertEqual({p['name']: (c['key'], cell['key']) for c in org_grid(tagged) for cell in c['cells'] for p in cell['people']}['C'], ('sci', 'lead'))
 
     def test_people_table_lists_named_and_mapped_people_once(self):
         a = Account.objects.create(name='Zeta', domain='zeta.com', champion='Ann Lee, VP Sales', buyer='Cal Moss (CEO): likely signer')
@@ -1719,7 +1723,7 @@ class PendingActionsCostTests(Base):
 class AccountPageLayoutTests(Base):
     SECTION_IDS = ('deal', 'next-actions', 'timeline-strip', 'path-block', 'jtbd', 'pilot', 'thesis', 'thesis-why', 'thesis-who', 'thesis-first',
                    'thesis-before', 'thesis-expand', 'thesis-path', 'thesis-whynot', 'company', 'overview', 'profile', 'icp', 'stages',
-                   'meetings', 'timeline', 'emails', 'other-people')
+                   'meetings', 'timeline', 'emails', 'people', 'org-chart')
     PANELS = ('overview', 'jtbd', 'pilot', 'thesis', 'company', 'stages', 'meetings', 'timeline')
 
     def setUp(self):
@@ -1992,10 +1996,13 @@ class PeopleTagTests(Base):
         low = Account.objects.create(name='Low', domain='low.com')
         self.assertEqual([a.name for a, _ in pending()], ['OneSource'])
         tag = PersonTag.objects.create(account=self.account, key='ann lee', name='Ann Lee', role='decision_maker')
-        self.assertEqual([a.name for a, _ in pending()], ['OneSource'])  # tagged but not placed in the hierarchy yet
-        tag.placed = True
-        tag.save()
+        self.assertEqual([a.name for a, _ in pending()], ['OneSource'])  # tagged but not placed yet, and two people untagged
+        for k, n in (('ann lee', 'Ann Lee'), ('bo ray', 'Bo Ray'), ('cy dow', 'Cy Dow')):
+            PersonTag.objects.update_or_create(account=self.account, key=k, defaults={'name': n, 'role': 'end_user', 'placed': True, 'lane': 'bd'})
         self.assertEqual(pending(), [])
+        from .models import MappedPerson
+        MappedPerson.objects.create(domain='onesource.com', source_id=9500, name='Di New', title='Analyst')
+        self.assertEqual([a.name for a, _ in pending()], ['OneSource'])  # a new person at a tagged account
         self.assertNotIn(low, [a for a, _ in pending()])
 
     def test_run_tags_sorts_the_people_table_and_emails(self):
@@ -2030,12 +2037,15 @@ class PeopleTagTests(Base):
         with mock.patch('pipeline.people_tags.ask', return_value=(self.HIER, 'OpenAI')), mock.patch.dict('os.environ', {'PEOPLE_TAG_EMAIL': ''}):
             run()
         self.assertEqual(dict(PersonTag.objects.values_list('key', 'reports_to')), {'ann lee': '', 'bo ray': 'ann lee', 'cy dow': 'bo ray'})
+        self.assertEqual(dict(PersonTag.objects.values_list('key', 'lane')), {'ann lee': 'c_suite', 'bo ray': 'bd', 'cy dow': 'bd'})
         tree = org_tree(people_table(self.account))
         self.assertEqual([n['p']['name'] for n in tree['roots']], ['Ann Lee'])
         self.assertEqual(tree['roots'][0]['kids'][0]['kids'][0]['p']['name'], 'Cy Dow')
         self.assertEqual(tree['levels'], 3)
         page = self.client.get(reverse('pipeline:account_detail', args=[self.account.pk]))
         self.assertContains(page, 'orgt__item')
+        self.assertContains(page, 'data-og-edit')
+        self.assertContains(page, 'og__cell--lead')
         self.assertContains(page, 'Likely reports to Ann Lee')
 
     def test_guard_enforces_the_seniority_rules(self):
@@ -2074,6 +2084,44 @@ class PeopleTagTests(Base):
         roles = dict(PersonTag.objects.filter(account=self.account).values_list('name', 'role'))
         self.assertEqual(sum(1 for r in roles.values() if r == 'champion'), 2)
         self.assertEqual(roles.get('Zed Poe'), 'champion')
+
+    def test_a_new_person_is_tagged_without_moving_the_others(self):
+        from unittest import mock
+        from .models import MappedPerson, PersonTag
+        from .people_tags import run
+        with mock.patch('pipeline.people_tags.ask', return_value=(self.HIER, 'OpenAI')), mock.patch.dict('os.environ', {'PEOPLE_TAG_EMAIL': ''}):
+            run()
+        PersonTag.objects.filter(account=self.account, key='bo ray').update(role='influencer')  # as if a person had moved it
+        MappedPerson.objects.create(domain='onesource.com', source_id=9501, name='Di New', title='Marketing Analyst')
+        reply = ('[{"name": "Ann Lee", "role": "end_user", "column": "other", "reports_to": "Cy Dow", "reason": "x"}, {"name": "Bo Ray", "role": "end_user", "column": "other", "reports_to": "", "reason": "x"},'
+                 ' {"name": "Cy Dow", "role": "end_user", "column": "other", "reports_to": "", "reason": "x"}, {"name": "Di New", "role": "end_user", "column": "bd", "reports_to": "Bo Ray", "reason": "Analyst."}]')
+        with mock.patch('pipeline.people_tags.ask', return_value=(reply, 'OpenAI')) as ask, mock.patch.dict('os.environ', {'PEOPLE_TAG_EMAIL': ''}):
+            result = run()
+        self.assertEqual(result['tagged'], {'OneSource': 1})
+        self.assertIn('"role_fixed": "Decision maker"', ask.call_args[0][1])
+        tags = {t.key: (t.role, t.reports_to, t.lane) for t in PersonTag.objects.filter(account=self.account)}
+        self.assertEqual(tags['ann lee'], ('decision_maker', '', 'c_suite'))
+        self.assertEqual(tags['bo ray'], ('influencer', 'ann lee', 'bd'))
+        self.assertEqual(tags['di new'], ('end_user', 'bo ray', 'bd'))
+
+    def test_editing_a_card_saves_a_manual_tag_that_the_ai_keeps(self):
+        from unittest import mock
+        from .models import PersonTag
+        from .people_tags import run
+        url = reverse('pipeline:person_tag', args=[self.account.pk])
+        r = self.client.post(url, {'key': 'cy dow', 'role': 'champion', 'lane': 'sci', 'reports_to': 'ann lee'})
+        self.assertEqual(r.json(), {'ok': True})
+        tag = PersonTag.objects.get(account=self.account, key='cy dow')
+        self.assertEqual((tag.role, tag.lane, tag.reports_to, tag.provider, tag.placed, tag.reason), ('champion', 'sci', 'ann lee', 'manual', True, 'Set by hand.'))
+        self.assertEqual(self.client.post(url, {'key': 'ann lee', 'role': 'decision_maker', 'lane': 'c_suite', 'reports_to': 'cy dow'}).status_code, 400)  # a loop
+        self.assertEqual(self.client.post(url, {'key': 'cy dow', 'role': 'king', 'lane': 'sci'}).status_code, 400)
+        self.assertEqual(self.client.post(url, {'key': 'nobody', 'role': 'champion', 'lane': 'sci'}).status_code, 400)
+        with mock.patch('pipeline.people_tags.ask', return_value=(self.HIER, 'OpenAI')), mock.patch.dict('os.environ', {'PEOPLE_TAG_EMAIL': ''}):
+            run()
+        tag.refresh_from_db()
+        self.assertEqual((tag.role, tag.lane, tag.reports_to, tag.provider), ('champion', 'sci', 'ann lee', 'manual'))
+        self.client.post(url, {'key': 'cy dow', 'action': 'reset'})
+        self.assertFalse(PersonTag.objects.filter(account=self.account, key='cy dow').exists())
 
     def test_loops_are_cut_and_advisors_stay_outside(self):
         from .people_tags import clean_tree

@@ -1,0 +1,18 @@
+{% comment %}One person card in the org chart grid. p comes from views.org_grid, lane is the column key. The buttons are LinkedIn, email and edit.{% endcomment %}
+<article class="og__card og__role--{{ p.role_key }}{% if p.untagged %} is-untagged{% endif %}" data-og-card data-key="{{ p.key }}" data-name="{{ p.name }}" data-role="{{ p.role_key }}" data-lane="{{ lane }}" data-boss="{{ p.boss }}">
+  <span class="og__avatar" aria-hidden="true">{{ p.initials }}</span>
+  <div class="og__main">
+    <strong class="og__name">{{ p.name }}</strong>
+    <span class="og__title" title="{{ p.title }}">{{ p.title|default:"No title on record" }}</span>
+    <span class="og__meta">
+      <span class="orgt__badge orgt__badge--{{ p.role_key }}"{% if p.ai_reason %} title="{{ p.ai_reason }}"{% endif %}>{{ p.label }}</span>
+      {% if p.manual %}<span class="og__hand" title="Set by hand. The daily AI run leaves it alone.">edited</span>{% endif %}
+    </span>
+    {% if p.reports_to %}<span class="og__boss">Reports to {{ p.reports_to }}</span>{% endif %}
+  </div>
+  <div class="og__acts">
+    {% if p.linkedin %}<a class="og__btn" href="{{ p.linkedin }}" target="_blank" rel="noopener noreferrer" aria-label="{{ p.name }} on LinkedIn" title="LinkedIn">{% include "partials/org_icon.html" with name="linkedin" size=16 %}</a>{% else %}<span class="og__btn is-off" title="No LinkedIn yet">{% include "partials/org_icon.html" with name="linkedin" size=16 %}</span>{% endif %}
+    {% if p.email %}<a class="og__btn" href="mailto:{{ p.email }}" aria-label="Email {{ p.name }}" title="{{ p.email }}">{% include "partials/org_icon.html" with name="mail" size=16 %}</a>{% else %}<span class="og__btn is-off" title="No email yet">{% include "partials/org_icon.html" with name="mail" size=16 %}</span>{% endif %}
+    <button type="button" class="og__btn og__btn--edit" data-og-edit aria-label="Edit tag, column and manager for {{ p.name }}" title="Edit">{% include "partials/org_icon.html" with name="edit" size=16 %}</button>
+  </div>
+</article>
