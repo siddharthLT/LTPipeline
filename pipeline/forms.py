@@ -172,7 +172,7 @@ class ActionForm(StyledModelForm):
 
 
 class RequirementForm(StyledModelForm):
-    """One ask belongs to one job. Saving it also puts the ask in the account's actions."""
+    """One ask belongs to one job."""
     job = forms.ModelChoiceField(FeatureJTBD.objects.all(), label='Job it belongs to', empty_label='Choose a job')
 
     class Meta:
@@ -189,12 +189,9 @@ class RequirementForm(StyledModelForm):
             self.initial['job'] = first.pk if first else None
 
     def save(self, commit=True):
-        is_new = self.instance.pk is None
         req = super().save(commit)
         if commit:
             req.jtbds.set([self.cleaned_data['job']])
-            if is_new or req.task_id:  # an ask kept apart from an existing action stays apart
-                req.sync_task()
         return req
 
 

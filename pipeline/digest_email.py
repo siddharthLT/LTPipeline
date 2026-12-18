@@ -24,11 +24,11 @@ def base_url():
 
 
 def gather(today=None):
-    """{'accounts': pipeline accounts above MIN_SCORE (clients at 100% left out), best first, 'tasks': the newest open actions on accounts still in the pipeline, leaving out actions made from a client's ask (those live in the JTBD section)}."""
+    """{'accounts': pipeline accounts above MIN_SCORE (clients at 100% left out), best first, 'tasks': the newest open actions on accounts still in the pipeline}."""
     today = today or datetime.date.today()
     accounts = sorted((a for a in Account.objects.prefetch_related('stage_progress') if MIN_SCORE < a.score < 100),
                       key=lambda a: (-a.score, a.name.lower()))
-    tasks = [t for t in Task.objects.filter(done=False, requirement__isnull=True).select_related('account').prefetch_related('account__stage_progress').order_by('-created_at', '-id')
+    tasks = [t for t in Task.objects.filter(done=False).select_related('account').prefetch_related('account__stage_progress').order_by('-created_at', '-id')
              if t.account.score < 100]  # score 100 = already a client, so not pipeline
     return {'accounts': accounts, 'pilot': pilot_open(), 'tasks': tasks[:TOP_ACTIONS], 'open_total': len(tasks), 'overdue': sum(1 for t in tasks if t.due_date and t.due_date < today), 'today': today}
 

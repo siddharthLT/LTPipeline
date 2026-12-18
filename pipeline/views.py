@@ -402,8 +402,6 @@ def toggle_requirement(request, pk, item_id):
     req = get_object_or_404(AccountRequirement, pk=item_id, account_id=pk)
     req.done = not req.done
     req.save(update_fields=['done'])
-    if req.task_id:
-        req.sync_task()
     return JsonResponse({'ok': True, 'anchor': 'jtbd'})
 
 

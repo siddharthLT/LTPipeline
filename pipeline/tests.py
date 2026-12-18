@@ -1663,11 +1663,11 @@ class JtbdAndRequirementTests(Base):
         page = self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])).content.decode()
         self.assertLess(page.index('id="deal"'), page.index('id="jtbd"'))
         self.assertLess(page.index('id="jtbd"'), page.index('id="thesis"'))
-        self.assertIn('Job to be done', page)
+        self.assertIn('<th>Job</th>', page)
         self.assertIn('What they asked for', page)
         self.assertIn('J28', page)  # all 28 jobs are listed, asked about or not
 
-    def test_an_ask_belongs_to_one_job_and_lands_in_the_actions(self):
+    def test_an_ask_belongs_to_one_job_and_is_not_an_action(self):
         from .models import AccountRequirement, FeatureJTBD, Task
         self.finish_demo()
         j = FeatureJTBD.objects.get(number=12)
@@ -1676,25 +1676,20 @@ class JtbdAndRequirementTests(Base):
         self.assertEqual(r.json()['ok'], True)
         req = AccountRequirement.objects.get()
         self.assertEqual(list(req.jtbds.all()), [j])
-        self.assertEqual(req.task.title, 'J12: Prep a call brief in under a minute')
-        self.assertEqual(Task.objects.filter(account=self.account).count(), 1)
-        # ticking the ask ticks the action, and ticking the action ticks the ask
+        self.assertFalse(Task.objects.filter(account=self.account).exists())
         self.client.post(reverse('pipeline:requirement_toggle', args=[self.account.pk, req.pk]))
-        req.refresh_from_db(); req.task.refresh_from_db()
-        self.assertTrue(req.done and req.task.done)
-        self.client.post(reverse('pipeline:action_toggle', args=[self.account.pk, req.task.pk]))
         req.refresh_from_db()
-        self.assertFalse(req.done)
+        self.assertTrue(req.done)
 
-    def test_the_pipeline_digest_skips_actions_made_from_asks(self):
-        from . import digest_email
-        from .models import AccountRequirement, FeatureJTBD, Task
+    def test_jobs_with_an_ask_are_green_and_empty_jobs_red(self):
+        from .models import AccountRequirement, FeatureJTBD
+        self.finish_demo()
         req = AccountRequirement.objects.create(account=self.account, requirement='Conference lists')
         req.jtbds.add(FeatureJTBD.objects.get(number=6))
-        req.sync_task()
-        Task.objects.create(account=self.account, title='Plain action')
-        titles = [t.title for t in digest_email.gather()['tasks']]
-        self.assertEqual(titles, ['Plain action'])
+        page = self.client.get(reverse('pipeline:account_detail', args=[self.account.pk])).content.decode()
+        self.assertEqual(page.count('class="jtbd-has"'), 1)
+        self.assertEqual(page.count('class="jtbd-none"'), 27)
+        self.assertNotIn('Add to feature tracker', page)
 
     def test_the_add_button_under_a_job_preselects_it(self):
         from .models import FeatureJTBD
@@ -1706,17 +1701,16 @@ class JtbdAndRequirementTests(Base):
     def test_requirement_can_be_edited_and_deleted(self):
         from .models import AccountRequirement
         req = AccountRequirement.objects.create(account=self.account, requirement='x')
-        req.sync_task()
         from .models import FeatureJTBD, Task
         j = FeatureJTBD.objects.get(number=1)
         self.client.post(reverse('pipeline:item_edit', args=[self.account.pk, 'requirement', req.pk]), {'requirement': 'y', 'job': j.pk})
         req.refresh_from_db()
         self.assertEqual(req.requirement, 'y')
-        self.assertEqual(req.task.title, 'J1: y')
+        self.assertEqual(list(req.jtbds.values_list('number', flat=True)), [1])
         other = Task.objects.create(account=self.account, title='an action that is not an ask')
         self.client.post(reverse('pipeline:item_delete', args=[self.account.pk, 'requirement', req.pk]))
         self.assertFalse(AccountRequirement.objects.exists())
-        self.assertEqual(list(Task.objects.values_list('pk', flat=True)), [other.pk])  # only the ask's own action goes
+        self.assertEqual(list(Task.objects.values_list('pk', flat=True)), [other.pk])  # actions are never touched
 
 
 class UsageSidenavTests(Base):

@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
-from django.db.models.signals import post_delete, post_save
+from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from .stages import CRITERIA, PATH, STAGE_DAYS, STAGE_NAMES, STAGE_WEIGHTS, STAGES, USAGE_CHECKS
@@ -399,7 +399,7 @@ class AccountRequirement(models.Model):
     jtbds = models.ManyToManyField('FeatureJTBD', blank=True, related_name='requirements', verbose_name='Tied to JTBD')
     feature = models.ForeignKey('Feature', null=True, blank=True, on_delete=models.SET_NULL, related_name='from_requirements')
     done = models.BooleanField(default=False, db_default=False)  # we delivered what they asked for
-    task = models.OneToOneField('Task', null=True, blank=True, on_delete=models.SET_NULL, related_name='requirement')  # the same ask in the account's actions
+    task = models.OneToOneField('Task', null=True, blank=True, on_delete=models.SET_NULL, related_name='requirement')  # unused, asks no longer make actions
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -407,16 +407,6 @@ class AccountRequirement(models.Model):
 
     def __str__(self):
         return self.requirement[:60]
-
-    def sync_task(self):
-        """Keep this ask in the account's actions: one action per ask, titled with its job, done when the ask is done."""
-        job = self.jtbds.order_by('number').first()
-        title = (('J%d: ' % job.number if job else '') + ' '.join(self.requirement.split()))[:300]
-        if self.task_id:
-            Task.objects.filter(pk=self.task_id).update(title=title, done=self.done)
-        else:
-            self.task = Task.objects.create(account=self.account, title=title, done=self.done)
-            AccountRequirement.objects.filter(pk=self.pk).update(task=self.task)
 
 
 # --- Usage playbook: what healthy usage looks like at each stage, and where to gate or guide ---
@@ -869,16 +859,3 @@ class PersonTag(models.Model):
     @property
     def lane_label(self):
         return dict(self.LANES).get(self.lane, '')
-
-
-@receiver(post_save, sender=Task)
-def _task_done_to_requirement(sender, instance, **kwargs):
-    """Ticking the action ticks the ask it came from."""
-    AccountRequirement.objects.filter(task=instance).exclude(done=instance.done).update(done=instance.done)
-
-
-@receiver(post_delete, sender=AccountRequirement)
-def _drop_requirement_task(sender, instance, **kwargs):
-    """Deleting an ask removes the action made from it, and only that one."""
-    if instance.task_id:
-        Task.objects.filter(pk=instance.task_id).delete()

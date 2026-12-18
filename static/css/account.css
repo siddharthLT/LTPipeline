@@ -159,7 +159,9 @@
 .req-done td:first-child { text-decoration: line-through; text-decoration-color: var(--ink-3); }
 
 .jtbd-table td { vertical-align: top; }
-.jtbd-quiet td:first-child { color: var(--ink-2); }
+.jtbd-has td { background: #E8F5EE; }
+.jtbd-none td { background: #FDECEA; }
+.jtbd-add { margin-top: 4px; }
 .jtbd-ask { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; }
 .jtbd-ask + .jtbd-ask { border-top: 1px solid var(--line, #E6ECEC); }
 .jtbd-ask__text { flex: 1; }
