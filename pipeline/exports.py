@@ -200,7 +200,7 @@ class _Ctx:
         hs = self.style('th', BASE - 2, TEAL, font='Geist-Bold')
         data = [[Paragraph(escape(h.upper()), hs) for h in header]]
         data += rows
-        tbl = Table(data, colWidths=widths, repeatRows=0)
+        tbl = Table(data, colWidths=widths, repeatRows=1)  # header repeats if the table runs onto a second page
         pad = 3.6 * self.s * self.g
         tbl.setStyle(TableStyle([
             ('VALIGN', (0, 0), (-1, -1), 'TOP'),
@@ -273,7 +273,7 @@ def build_cover(c, account, ctx):
     out += [Paragraph('SUMMARY', c.label), c.gap(3), c.p(' '.join(summary), c.style('lead', 12, INK, lead=1.5)), c.gap(22),
             Paragraph('IN THIS REPORT', c.label), c.gap(5)]
     rows = []
-    for i, (title, _) in enumerate(ctx['toc'], 2):
+    for i, (title, _) in zip(ctx['starts'], ctx['toc']):
         rows.append([c.mono(f'{i:02d}', MARK), c.p(title, c.style('toc', 10.5, INK, lead=1.3))])
     from reportlab.platypus import Table, TableStyle
     tbl = Table(rows, colWidths=[34, FRAME_W - 34])
@@ -516,30 +516,53 @@ def _chrome(canvas, doc, name, title, page, total, cover=False):
     canvas.restoreState()
 
 
+def _draw(cv, account, pages, ctx, total):
+    """Draw every section, carrying what does not fit onto continuation pages. Returns each section's first page number."""
+    from reportlab.platypus import Frame
+    starts, page = [], 0
+    for title, builder, cover, c in pages:
+        flow, _ = _compose(builder, account, ctx, c)
+        top = PAGE_H - MARGIN - (8 if cover else HEAD_H)
+        starts.append(page + 1)
+        heading = title
+        while flow:
+            page += 1
+            _chrome(cv, None, account.name, heading, page, total, cover)
+            frame = Frame(MARGIN, FOOT_H + 8, FRAME_W, top - FOOT_H - 8, leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0, showBoundary=0)
+            drawn = False
+            while flow:
+                if frame.add(flow[0], cv):
+                    flow.pop(0)
+                else:
+                    parts = frame.split(flow[0], cv)
+                    if not (parts and frame.add(parts[0], cv)):
+                        break
+                    flow[0:1] = parts[1:]
+                drawn = True
+            if not drawn:
+                raise RuntimeError(f'PDF section "{title}" has a block taller than a page')
+            cv.showPage()
+            heading = f'{title} (continued)'
+            top, cover = PAGE_H - MARGIN - HEAD_H, False
+    return starts, page
+
+
 def pdf_bytes(account):
     from reportlab.pdfgen.canvas import Canvas
-    from reportlab.platypus import Frame
     _fonts()
     sections = _sections(account)
     ctx = {'next_stage': account.next_stage, 'contract': account.schedule()[11], 'stage_rows': account.stage_rows(),
-           'commercial': account.commercial_nodes(), 'toc': sections}
-    total = len(sections) + 1
+           'commercial': account.commercial_nodes(), 'toc': sections, 'starts': list(range(2, len(sections) + 2))}
+    named = [(account.name, build_cover, True)] + [(title, b, False) for title, b in sections]
+    pages = [(title, b, cover, _fit(b, account, ctx)) for title, b, cover in named]
+    # a dry run first: the contents list and "n / total" need to know where each section lands
+    starts, total = _draw(Canvas(io.BytesIO(), pagesize=(PAGE_W, PAGE_H)), account, pages, ctx, len(pages))
+    ctx['starts'] = starts[1:]
     buf = io.BytesIO()
     cv = Canvas(buf, pagesize=(PAGE_W, PAGE_H))
     cv.setTitle(f'{account.name} · Buying thesis')
     cv.setAuthor('Lunartree')
     cv.setSubject('BioLens pipeline tracker: buying thesis report')
-
-    pages = [(account.name, build_cover, True)] + [(title, b, False) for title, b in sections]
-    for i, (title, builder, cover) in enumerate(pages, 1):
-        _chrome(cv, None, account.name, title, i, total, cover)
-        c = _fit(builder, account, ctx)
-        flow, _ = _compose(builder, account, ctx, c)
-        top = PAGE_H - MARGIN - (8 if cover else HEAD_H)
-        frame = Frame(MARGIN, FOOT_H + 8, FRAME_W, top - FOOT_H - 8, leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0, showBoundary=0)
-        frame.addFromList(flow, cv)
-        if flow:
-            raise RuntimeError(f'PDF section "{title}" does not fit one page')
-        cv.showPage()
+    _draw(cv, account, pages, ctx, total)
     cv.save()
     return buf.getvalue()
